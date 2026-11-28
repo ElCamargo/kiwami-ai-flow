@@ -21,7 +21,7 @@ Toda skill começa com este bloco, literalmente. Ele resolve o pacote a partir d
 qualquer lugar do projeto, worktree inclusive:
 
 ```bash
-PACOTE="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/.agents/elcamargo-flow"
+PACOTE="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/.agents/elcamargo-ai-flow"
 F="$PACOTE/tools/flow-state/flow_state.py"
 C="$PACOTE/tools/flow-state/config.py"
 ```
@@ -121,7 +121,7 @@ acontece sobre o **valor** de uma variável.
 ### Comandos
 
 ```bash
-F=.agents/elcamargo-flow/tools/flow-state/flow_state.py
+F=.agents/elcamargo-ai-flow/tools/flow-state/flow_state.py
 
 python3 $F fluxo                       # steps e trilhas
 python3 $F iniciar 1042 --titulo '...' --trilha completa --risco padrao

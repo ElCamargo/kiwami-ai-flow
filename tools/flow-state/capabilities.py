@@ -36,7 +36,7 @@ from flow_state import (FlowStateError, raiz_de_trabalho, raiz_do_projeto,  # no
 # declarado aqui de novo de propósito: este módulo não importa aquele, e uma
 # constante duplicada é mais barata que um import que amarra a detecção à
 # ferramenta detectada.
-CAMINHO_TOKEN_FIGMA = Path.home() / ".config" / "elcamargo-flow" / "figma-token"
+CAMINHO_TOKEN_FIGMA = Path.home() / ".config" / "elcamargo-ai-flow" / "figma-token"
 
 # Figma MCP read-tool budgets, by seat. From the official rate-limit table.
 # Valem para o MCP, que é o caminho da ESCRITA. A leitura por REST não passa
@@ -71,7 +71,7 @@ def capacidade_python() -> dict:
 #
 # `~/.cache` é do usuário, não é limpo por ninguém, e continua fora do projeto —
 # que era a razão de usar `/tmp` para começo de conversa.
-VENV_RELATORIO = Path.home() / ".cache" / "elcamargo-flow" / "venv"
+VENV_RELATORIO = Path.home() / ".cache" / "elcamargo-ai-flow" / "venv"
 
 
 def capacidade_relatorio() -> dict:

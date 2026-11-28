@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Tira CPF e CNPJ do caminho antes que eles entrem num contexto.
 
-Medido em 30/09/2026, na sessão `acme-backoffice-90`: a frente de
+Medido em 30/09/2026, na sessão `acme-portal-90`: a frente de
 negócio implementado escreveu por extenso, no relatório, o CPF de teste das
 specs, que tem dígitos verificadores válidos. Quando as devoluções chegaram ao
 orquestrador, TODA chamada dele passou a voltar com *"403 Requisicao bloqueada

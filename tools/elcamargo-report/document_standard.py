@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
-"""The Elcamargo functional-specification layout.
+"""The functional-specification layout.
 
 Reproduces the house standard: full-bleed cover, addressee page with project
 members and version control, confidentiality term, table of contents with real
 page numbers, and the running header and footer on every page.
 
 Everything that identifies a project — client name, members, logo — comes from
-`[documento]` in the project's `config.toml`. The package itself carries only
-Elcamargo's own brand assets, so the same generator serves any client.
+`[documento]` in the project's `config.toml`, and so does the vendor's brand
+(`[documento.fornecedor]`: `logo`, `capa`, `marca_cabecalho`). The package
+carries no brand of its own, so the same generator serves any vendor and any
+client.
 """
 
 from __future__ import annotations
@@ -26,7 +28,7 @@ from reportlab.platypus import (BaseDocTemplate, Frame, Image, NextPageTemplate,
                                 Table, TableStyle)
 from reportlab.platypus.tableofcontents import TableOfContents
 
-ATIVOS = Path(__file__).resolve().parents[2] / "assets"
+from style import marca  # noqa: E402  -- the vendor brand, from config
 
 # Palette read off the reference document.
 TINTA = colors.HexColor("#14232B")        # body text
@@ -293,7 +295,7 @@ def regua_fina() -> Table:
 
 
 class Especificacao:
-    """A document in the Elcamargo functional-specification layout."""
+    """A document in the functional-specification layout."""
 
     def __init__(self, doc: dict, titulo: str, subtitulo: str = "",
                  logo_cliente: str | None = None,
@@ -311,8 +313,8 @@ class Especificacao:
 
     def _capa(self, canvas, doc) -> None:
         canvas.saveState()
-        fundo = ATIVOS / "cover-background.jpg"
-        if fundo.exists():
+        fundo = marca("capa")
+        if fundo:
             canvas.drawImage(str(fundo), 0, 0, width=A4[0], height=A4[1],
                              preserveAspectRatio=False, mask="auto")
         else:
@@ -324,9 +326,9 @@ class Especificacao:
 
         if self.logo_cliente and Path(self.logo_cliente).exists():
             self._centrar(canvas, self.logo_cliente, A4[1] - 78 * mm, 46 * mm)
-        marca = ATIVOS / "logo-elcamargo.png"
-        if marca.exists():
-            self._centrar(canvas, str(marca), A4[1] - 140 * mm, 62 * mm)
+        logo = marca("logo")
+        if logo:
+            self._centrar(canvas, str(logo), A4[1] - 140 * mm, 62 * mm)
 
         canvas.setFillColor(colors.white)
         canvas.setFont(FONTE, 25)
@@ -358,10 +360,10 @@ class Especificacao:
         if classificacao:
             canvas.drawString(MARGEM, A4[1] - 12 * mm, classificacao)
 
-        marca = ATIVOS / "header-mark.png"
-        if marca.exists():
+        sinal = marca("marca_cabecalho")
+        if sinal:
             from reportlab.lib.utils import ImageReader
-            img = ImageReader(str(marca))
+            img = ImageReader(str(sinal))
             lw, lh = img.getSize()
             largura = 22 * mm
             canvas.drawImage(img, MARGEM + 4 * mm, A4[1] - 27 * mm,
@@ -417,7 +419,7 @@ class Especificacao:
             title=f"{self.cfg.get('cliente', '')} - Especificação Funcional - "
                   f"{self.subtitulo} - {self.titulo}".strip(" -"),
             author=self.assinatura or self.cfg.get(
-                "fornecedor", {}).get("nome", "Elcamargo"),
+                "fornecedor", {}).get("nome", ""),
             subject=self.titulo,
         )
         doc.addPageTemplates([

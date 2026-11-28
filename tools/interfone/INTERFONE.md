@@ -14,7 +14,7 @@ no mesmo dia:
 | | O que acontecia | O que o interfone faz |
 | --- | --- | --- |
 | **Leitura destrutiva** | `ler` movia o arquivo para `_lidos`. **O primeiro leitor consumia a mensagem e o segundo nunca a via** — sem erro, sem rastro | `ler` **imprime e marca**. A marca e' por sessao, num arquivo proprio de cada uma. Arquivar virou ato deliberado, e **recusa** enquanto alguem nao leu |
-| **Um registro por papel** | O `atalho:` nomeava a sessao errada com confianca | `sessoes.json` guarda **lista**, com `visto_em`. `enviar` diz quantas sessoes ha' no destino e **quais estao frias** |
+| **Um registro por papel** | O `atalho:` nomeava a sessao errada com confianca | `_sessoes/<papel>/` guarda **um arquivo por sessao**, com `visto_em`. `enviar` diz quantas sessoes ha' no destino e **quais estao frias** |
 | **Sem endereco de sessao** | O jeito de dizer "isto e' para o chat-mobile" era escrever na linha de assunto, em prosa que a ferramenta nao le' | `--para-sessao`. Quem divide o papel ainda ve' com `--todas`: saber o que o outro recebeu importa |
 
 E um quarto, que era ausencia e nao defeito: **nada tocava**. Uma mensagem ficava
@@ -111,6 +111,51 @@ de mensagem.
 lugares para esquecer de olhar. O que existe e' **destino** (papel ou sessao) e
 **prioridade** (`--urgente`).
 
+## A caixa e' do papel, e nao da janela (3.1.0)
+
+Ate' a 3.0.1 cada janela tinha os proprios lidos. Uma janela nova do mesmo papel
+nascia com a caixa inteira como *nao lida* — e o papel `ai-flow` acusava **34
+pendentes** no dia em que so' **uma** ainda pedia algo. Medido em 25/11/2026 numa
+copia do canal: das 34, 33 ja tinham sido lidas ou respondidas por janelas irmas.
+
+Agora vale a regra de um *consumer group*: **a mensagem e' tratada pelo papel**, e
+uma vez tratada some da caixa de todas as janelas dele.
+
+    <papel>/feitas/<id>.json    { "como": "leu" | "respondeu" | "feito", "por": <sessao>, "em": ... }
+
+| como a mensagem e' tratada | quando |
+| --- | --- |
+| `leu` | `ler` de mensagem **sem** `requer_resposta` — informativa, ler basta |
+| `respondeu` | `enviar --responde-a <id>` por qualquer janela do papel |
+| `feito` | `interfone feito <papel> <id>` — tratada por fora, sem resposta escrita |
+
+**Mensagem que pede resposta nao se fecha com `ler`.** O `ler` avisa que ela segue
+aberta e diz como fechar. Fechar por engano custaria uma pergunta sem resposta, e
+isso e' pior que uma linha a mais.
+
+O arquivo e' criado com `wx` — **um escritor por arquivo, sem trava**. Duas janelas
+tratando ao mesmo tempo nao corrompem nada: a segunda so' descobre que a primeira
+chegou antes.
+
+**O historico e' reconstruido uma vez.** Papel sem `feitas/` ganha a pasta na
+primeira consulta: lida por qualquer janela do papel e sem pedido de resposta,
+ou respondida por alguem, conta como tratada. O resto continua aberto.
+
+`caixa` mostra so' o que esta' em aberto; `caixa --todas` mostra tudo, com
+`[tratada: como por quem]`. O `status` diz `TRATADA pelo papel` ou `em aberto`, e
+o `arquivar` nao pede `--forcar` para mensagem tratada.
+
+### Vencida: sem tratamento ha mais de 7 dias
+
+Mensagem em aberto ha mais de 7 dias **nao e' apagada nem movida** — deixa de ser
+listada e vira **uma linha de contagem**, anunciada **uma vez** e depois calada:
+
+    [interfone] nada recente em "app".
+      (+40 vencida(s), sem tratamento ha mais de 7 dias — interfone caixa app --todas --sessao <s>)
+
+E' o *dead-letter* de um broker, sem mover arquivo: quem quiser tratar ainda acha
+com `caixa --todas`, e a caixa do dia a dia fala so' do que e' recente.
+
 ## Travas — e isto nao e' mensagem
 
 *"Estou nesta branch ate' devolver ao step 9"* nao e' recado: e' **estado**.
@@ -127,37 +172,78 @@ consulta de tres segundos.
 
 `travas` marca como **orfa** a trava cuja sessao nao esta mais registrada.
 
-## Semear a linha de base do vigia — e a armadilha que isto fecha
+Desde a 3.2.0 cada trava e' **um arquivo** em `_travas/`, e travar e' criar esse
+arquivo de forma exclusiva: se duas sessoes tentam ao mesmo tempo, o sistema de
+arquivos deixa so' uma criar, e a outra recebe *"ja esta travado"*. Nao ha mais
+lista para ler, alterar e regravar.
 
-    interfone semear <papel> --sessao <s> [--arquivo <p>] [--forcar]
+## Esperar resposta — e nunca vigia permanente (3.1.0)
 
-**Nao semeie a partir da saida do `caixa` a' mao.** A receita antiga fazia isso, e
-ela tem uma armadilha: se houver mensagem pendente na hora de semear, ela entra na
-linha de base como *"ja avisada"* **sem nunca ter sido lida**, e o vigia jamais
-dispara sobre ela. Como o vigia existe para ninguem precisar lembrar de olhar, o
-aviso perdido nao volta.
+    interfone esperar [<papel>] --sessao <s> [--responde-a <id>] [--max <min>] [--intervalo <s>]
 
-Por isso o `semear` **recusa** quando ha' pendencia, lista o que voce nao leu, e
-sai com `1`. Com `--forcar` ele semeia e **diz quantas** vao ficar sem aviso.
+**O vigia permanente custava mais que a mensagem.** O assistente so' volta a agir
+com um prompt seu ou quando uma tarefa de fundo **termina**. Um `Monitor` tem
+teto de 30 minutos, e cada estouro acorda a janela para dizer *"a caixa segue sem
+mensagem nova"* — um turno inteiro, pago com o contexto acumulado, para nada.
+Rearmado por rotina, isso vira dezenas de turnos por dia.
 
-**O que o vigia faz com o arquivo:** compara a caixa contra ele e **acrescenta**
-o que anunciou. O arquivo guarda o ANUNCIADO, que nao e' o lido — um vigia que
-olhasse so' o `caixa` reanunciaria a mesma mensagem de 90 em 90 s ate' alguem
-ler. Estava so' implicito, e a sessao `acme-backoffice-fd` teve de
-deduzir; deduziu certo, e deduzir nao devia ser necessario.
+O `esperar` inverte a regra: **ele so' termina quando a mensagem chega.**
 
-**Uma metade do relato original nao procede, e foi medida:** a caixa **nao**
-esvazia e o `status` continua honesto — a mensagem segue listada como nao lida.
-O que se perde e' so' o aviso. O achado e' da sessao `elcamargo-ai-flow-fe`.
+- **sem `--responde-a`**, a linha de base e' o que esta' em aberto na hora: ele
+  acorda com a primeira mensagem **nova** do papel;
+- **com `--responde-a <id>`**, acorda so' com a resposta aquela pergunta — e na
+  hora, se ela ja' chegou;
+- **a janela fechada encerra a espera** (`SessionEnd` tira a sessao do registro),
+  e o `esperar` nunca a repoe;
+- **`--max`** (padrao 1440 min, um dia) e' o teto. Ao vencer ele sai dizendo para
+  **nao rearmar por rotina**.
+
+Por dentro: `fs.watch` na caixa, com 300 ms de folga para o arquivo terminar de
+ser escrito, e uma varredura a cada `--intervalo` (padrao 30 s) — que e' o que
+funciona quando a pasta esta' em rede e o evento do sistema de arquivos nao chega.
+A cada 5 minutos renova o sinal de vida da sessao.
+
+**Rode em segundo plano, como tarefa de fundo — nunca como `Monitor`.** Tarefa de
+fundo acorda a janela uma vez, quando termina; e termina so' com mensagem.
+
+**A regra pratica:** quem envia com `--requer-resposta` recebe a receita pronta do
+`esperar --responde-a`. Fora disso **nao se arma espera nenhuma** — o hook ja'
+entrega a caixa a cada prompt, e mensagem que chega com a janela parada espera
+o proximo prompt sem se perder.
+
+### `semear` e o vigia antigo
+
+O `semear` continua existindo para quem ainda usa o vigia por `caixa`, e continua
+recusando semear por cima de mensagem pendente. Mas o vigia que ele alimenta e'
+justamente o que a 3.1.0 aposenta: prefira o `esperar`.
 
 ## O sinal de vida se mantem sozinho
 
-**Olhar a caixa E' o sinal de vida.** Cada `caixa` renova o `visto_em` da sessao
-que chamou — e como o vigia chama `caixa` a cada 90 s, o frescor se mantem sem
-comando nenhum para alguem esquecer.
+**Olhar a caixa E' o sinal de vida.** Cada `caixa` e cada prompt renovam o
+`visto_em` da sessao que chamou, e o `esperar` renova a cada 5 minutos enquanto
+espera — o frescor se mantem sem comando nenhum para alguem esquecer.
 
 Antes disto toda sessao aparecia `FRIA` depois de 30 minutos, inclusive as que
 estavam trabalhando, e o aviso de frescor virava ruido que se aprende a ignorar.
+
+**Cada prompt tambem e' sinal de vida, e repoe quem foi tirado.** O `SessionEnd`
+da baixa ao fechar a janela, mas tambem ao fechar o app e no `/clear`. A janela
+reaberta tem o mesmo id e o mesmo nome, e a decisao `entrou` continua valendo:
+ate' a 3.0.1 o hook seguia entregando a caixa a ela, mas ninguem a registrava
+de novo, e ela sumia do `quem` e do `status` enquanto as FRIAS de janelas
+mortas ficavam. Agora o hook de mensagem e a `caixa` recolocam no registro quem
+entrou, e o `visto_em` mede o ultimo prompt.
+
+**Registro sem sinal ha mais de 3 dias e' podado** na proxima escrita. Janela que
+morre por crash nunca dispara `SessionEnd`; sem poda, ela ficava FRIA para
+sempre, e o `arquivar` recusava por causa dela. Quem estiver viva e voltar a
+falar e' reposta no primeiro prompt.
+
+**Nome com colisao ganha quatro caracteres.** O sufixo de dois caracteres do id
+hexadecimal da' 256 nomes por repositorio, e com 20 janelas ja e' mais provavel
+colidir do que nao. A decisao guarda o id inteiro de quem a tomou; se o nome
+curto ja e' de outro id, a janela nova vira `<repo>-<4 caracteres>`, e o hook
+imprime o `entrar` com esse nome e o `--id`. Os nomes que ja existem nao mudam.
 
 ## Onde mora o que
 
@@ -165,7 +251,7 @@ estavam trabalhando, e o aviso de frescor virava ruido que se aprende a ignorar.
 | --- | --- |
 | O programa | `~/.interfone/interfone.mjs` |
 | O comando | `~/.local/bin/interfone` — de qualquer pasta |
-| Os dados | `~/.interfone/dados/` numa instalacao nova — caixas, `topologia.json`, `_lidos/`. Quem ja tinha caixas noutra pasta continua com elas |
+| Os dados | `~/.interfone/dados/` numa instalacao nova — caixas, `topologia.json`, `_lidos/`, e desde a 3.2.0 `_sessoes/`, `_decisoes/`, `_travas/`. Quem ja tinha caixas noutra pasta continua com elas |
 | Os hooks | `~/.claude/settings.json` |
 | O papel do repo | `.interfone.json` na raiz dele |
 
@@ -179,9 +265,10 @@ vale. O caminho antigo do programa continua funcionando: virou um repasse.
 
     interfone entrar                                # ou responda a pergunta do inicio
     interfone travas                                # quem esta com o que
-    interfone caixa app                        # o que EU ainda nao li
+    interfone caixa app                        # o que o papel ainda nao tratou
     interfone ler app <id>                     # imprime e marca
-    echo '...' | interfone enviar app backoffice 'assunto que diz o que resolve'
+    interfone feito app <id>                   # tratada por fora, sem resposta escrita
+    echo '...' | interfone enviar app portal 'assunto que diz o que resolve'
     interfone status <id>                           # quem leu, quem nao
 
 **Texto livre entre aspas simples.** Entre aspas duplas o shell trata a crase
@@ -195,8 +282,111 @@ A sessao vem de `--sessao` ou de `INTERFONE_SESSAO`.
 Os arquivos moram onde sempre moraram — `<papel>/inbox/`, `_lidos/`,
 `topologia.json`. **Nenhuma mensagem foi migrada**, e o `canal.mjs` continua
 lendo e escrevendo as mesmas pastas. As duas ferramentas convivem; o que o
-`interfone` acrescenta sao `sessoes.json`, `travas.json` e `<papel>/lidos/`.
+`interfone` acrescenta sao `_sessoes/`, `_decisoes/`, `_travas/` e `<papel>/lidos/`
+(ate a 3.1.0, `sessoes.json`, `decisoes.json` e `travas.json` — ver abaixo).
 
 O `registro.json` do `canal.mjs` fica onde esta', e o `interfone` **nao o le'
 nem o escreve** — ele guarda uma sessao por papel, que e' exatamente a premissa
 que quebrou.
+
+## Pasta em rede, varias maquinas — um escritor por arquivo (3.2.0)
+
+Ate a 3.1.0 o registro, as decisoes e as travas eram tres JSON unicos, e toda
+escrita era *ler, alterar, regravar* sob uma trava de pasta. Numa maquina so',
+funciona. Numa pasta em rede usada por varios computadores, nao: a trava de pasta
+media a idade pelo relogio de cada maquina, e duas maquinas com relogios
+diferentes podiam ambas achar que a trava da outra estava velha — e a ultima a
+gravar apagava o que a primeira tinha escrito.
+
+A 3.2.0 troca isso por **um escritor por arquivo**:
+
+| Antes | Agora |
+| --- | --- |
+| `sessoes.json` | `_sessoes/<papel>/<sessao>.json` — cada janela so' escreve o seu |
+| `decisoes.json` | `_decisoes/<sessao>.json` |
+| `travas.json` | `_travas/<recurso>.json` — criado de forma exclusiva |
+
+- **Travar e' criar o arquivo com exclusividade** (`O_CREAT|O_EXCL`), que e'
+  atomico no disco local, em SMB e em NFS. Nao ha janela entre conferir e gravar.
+- **Toda escrita vai para um temporario e depois e' renomeada.** Outra maquina
+  nunca le' um JSON pela metade — nem uma mensagem pela metade, que tambem passou
+  a ser escrita assim. O nome do temporario leva maquina, pid e sorteio, porque
+  pid se repete entre computadores.
+- **Arquivo alheio ilegivel conta como ausente**, nunca como erro: um registro
+  sendo escrito do outro lado nao derruba o `quem` deste.
+- **A poda apaga registro alheio velho**, e isso e' seguro: uma janela viva
+  recria o seu no proximo prompt.
+- **So' o `topologia.json` continua sob trava de pasta**, porque muda por acao
+  humana (`entrar --novo`, `ligar`). A idade dessa trava agora e' medida pelo
+  **relogio do disco** — a data de um arquivo recem-criado nele — e nao pelo da
+  maquina.
+- O `esperar` continua com `fs.watch`, mas em pasta de rede a notificacao pode
+  nao chegar; a conferencia periodica e' o que garante.
+
+**A migracao e' sozinha e acontece uma vez.** Na primeira execucao da 3.2.0, os
+tres JSON antigos viram arquivos nas pastas novas e sao renomeados para
+`<nome>.json.migrado-3.2.0` — nada e' apagado. Se um arquivo novo ja existe, ele
+vale mais que o antigo. Um `esperar` da 3.1.0 que estiver rodando nessa hora
+termina com *"saiu do registro"*: basta abri-lo de novo.
+
+**Para usar de mais de uma maquina:**
+
+1. A pasta de dados fica no compartilhamento, e **cada maquina aponta para ela**
+   — `~/.interfone/config.json`, `INTERFONE_RAIZ`, ou `--dados <pasta>` na
+   primeira instalacao.
+2. O `repositorio` de cada papel no `topologia.json` e' um caminho **local**, que
+   so' vale na maquina que o gravou. Nas outras, o repo precisa do seu
+   `.interfone.json` na raiz.
+3. Relogio diferente entre maquinas so' afeta o *"ha N min"* que o `quem` mostra
+   (e nunca negativo); nao decide trava nem registro.
+
+**O que ainda nao foi provado:** os testes provam as garantias novas com varios
+processos na mesma maquina. Num compartilhamento real, com dois computadores,
+ainda nao rodou — o teste para isso esta pronto (abaixo).
+
+### O que a rede faz e o disco local nao (3.2.1)
+
+- **Servidor SMB pode recusar renomear por cima de arquivo que outro cliente esta
+  lendo** (`EBUSY`, `EPERM`, `EACCES`). A escrita tenta de novo por ate' ~1 s
+  antes de desistir, e nunca deixa o temporario para tras.
+- **Cada volta na porta da topologia custa mais em rede.** O limite deixou de ser
+  50 tentativas (que acabavam em ~1 s) e virou 10 s de prazo, com espera sorteada
+  para quem chegou junto nao voltar junto.
+- **Duas maquinas com o mesmo hostname de fabrica** se confundiriam no registro.
+  `INTERFONE_MAQUINA=<nome>` da' um nome a cada uma.
+
+### Teste em rede com duas maquinas (`test_rede.py`)
+
+    python3 tools/interfone/test_rede.py --simular     # prova o teste nesta maquina
+
+Para o teste de verdade:
+
+1. Monte o **mesmo** compartilhamento nas duas maquinas (no Mac: Finder, ⌘K,
+   `smb://servidor/pasta`) e crie nele uma subpasta vazia, por exemplo
+   `interfone-teste`. **Nao** aponte para a pasta do canal de verdade: o teste
+   recusa pasta que tenha `topologia.json`.
+2. As duas precisam de `node`, `python3` e da mesma versao do pacote (o teste
+   confere o sha256 do `interfone.mjs` e reprova se forem diferentes).
+3. Rode, com ate' 15 minutos de diferenca entre uma e outra:
+
+       # maquina 1
+       python3 tools/interfone/test_rede.py --pasta /Volumes/<share>/interfone-teste --maquina A
+       # maquina 2
+       python3 tools/interfone/test_rede.py --pasta /Volumes/<share>/interfone-teste --maquina B
+
+4. A maquina A escreve `interfone-teste/r1/RELATORIO.md`, com o que passou, o
+   tipo de montagem (smbfs, nfs...), o relogio de cada maquina contra o do disco,
+   e se o `esperar` acordou pelo aviso da pasta ou so' pela varredura.
+5. Para repetir, `--rodada r2` nas duas. Nada e' apagado; a rodada velha pode ir
+   para o lixo.
+
+Ele disputa, ao mesmo tempo e na mesma pasta: 30 registros, 6 travas com 8
+candidatas cada, 24 mensagens de ~130 KB com a caixa sendo varrida durante a
+escrita, uma mensagem de grupo lida na outra maquina, 16 `ligar` na topologia e
+as baixas. Nada encosta no canal de verdade: dados em `<rodada>/canal/`, HOME
+temporario, e o programa e' o `interfone.mjs` ao lado do teste. Sabotar a trava
+exclusiva numa copia faz o teste reprovar — ele pega o defeito que diz pegar.
+
+Opcional, para provar o relogio: numa segunda rodada, adiante o relogio de uma
+das maquinas alguns minutos (desligando o ajuste automatico) e confira que trava
+e topologia continuam certas. So' o *"ha N min"* do `quem` deve mudar.

@@ -82,7 +82,7 @@ Antes de tudo, este bloco, literalmente — ele acha o pacote de qualquer lugar,
 worktree inclusive:
 
 ```bash
-PACOTE="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/.agents/elcamargo-flow"
+PACOTE="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/.agents/elcamargo-ai-flow"
 F="$PACOTE/tools/flow-state/flow_state.py"
 C="$PACOTE/tools/flow-state/config.py"
 ```

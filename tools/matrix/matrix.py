@@ -119,9 +119,9 @@ def _texto_pdf(caminho: Path) -> str:
     except ImportError:
         raise MatrizError(
             f"{caminho.name} é PDF e pypdfium2 não está disponível.\n"
-            "  Instale:  python3 -m venv ~/.cache/elcamargo-flow/venv && "
-            "~/.cache/elcamargo-flow/venv/bin/python -m pip install pypdfium2\n"
-            "  E rode com ~/.cache/elcamargo-flow/venv/bin/python.\n"
+            "  Instale:  python3 -m venv ~/.cache/elcamargo-ai-flow/venv && "
+            "~/.cache/elcamargo-ai-flow/venv/bin/python -m pip install pypdfium2\n"
+            "  E rode com ~/.cache/elcamargo-ai-flow/venv/bin/python.\n"
             "  Atenção: PDF cuja seção é imagem sai vazio em silêncio — "
             "confira as seções vazias no relatório."
         )
@@ -322,7 +322,7 @@ def secoes_que_mentem(secoes: list[Secao], ocorrencias: list[Ocorrencia],
     # subtítulos (`### RF-01`, a forma normal) punha cada definição na seção do
     # próprio item. A seção de tipo, um nível acima, ficava com zero e a mesma
     # execução imprimia "2 RF" e "zero RF" — achado por
-    # `acme-backoffice-0f` em 10/09/2026, com repro de sete linhas.
+    # `acme-portal-0f` em 10/09/2026, com repro de sete linhas.
     fim: dict[int, int] = {}
     for i, s in enumerate(secoes):
         limite = 10 ** 9

@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Attach a file to a tracker item, and prove it arrived intact.
 
-    attach.py relatorio.pdf --card 1088 --comentario "Refinamento de negócio" \
+    attach.py relatorio.pdf --card 12345 --comentario "Refinamento de negócio" \
         --pendencia P-03 --pendencia P-07 --origem relatorio.md
     attach.py CAM-1081-sdd-frontend.md --card 1081 --contrato "o time mobile"
-    attach.py --conferir 1088
+    attach.py --conferir 12345
 
 Two different failures shaped this tool, and it guards against both.
 

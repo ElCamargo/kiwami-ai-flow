@@ -96,7 +96,7 @@ Extrair não custa contexto: não é preciso abrir o JSONL, que tem centenas de
 milhares de bytes.
 
 **Por que o `mtime` não serve**, medido em 18/09/2026 na sessão
-`acme-backoffice`:
+`acme-portal`:
 
 | frente | parada há | último disparo | o que era |
 | --- | --- | --- | --- |
@@ -132,7 +132,7 @@ Então o defeito exige **dois** sinais:
 
 *"Disparou em segundo plano"* é **fator de risco**; *"disparou em segundo plano
 e a última fala é uma espera"* é **o defeito**. A distinção é da sessão
-`acme-backoffice`, e ela a levantou porque a primeira versão desta
+`acme-portal`, e ela a levantou porque a primeira versão desta
 ferramenta teria mandado matar e redisparar um step 4 cujo veredicto ela já
 tinha em mãos e já havia acionado.
 
@@ -176,7 +176,7 @@ Sem ele, trocar de orquestrador é recomeçar: os 180 mil tokens do primeiro tur
 foram, em boa parte, montá-lo.
 
 **Mas isso depende de QUANDO a frente morreu, e o contra-exemplo é do mesmo
-dia.** No backoffice, a frente travada não tinha escrito nada: zero arquivos no
+dia.** No portal, a frente travada não tinha escrito nada: zero arquivos no
 scratchpad depois da hora do disparo, porque ela travou **antes** de rodar o
 `briefing.py`. Quem redisparar contando com a economia pode não tê-la.
 
@@ -201,7 +201,7 @@ retomar é pior do que recomeçar: cada tentativa relê o documento.
 - **Confira o artefato que carregou o documento** (`doc_mask.py conferir`),
   senão a volta seguinte é barrada ao lê-lo.
 
-Medido em 30/09/2026, no step 9 da `acme-backoffice-90`: o CPF entrou
+Medido em 30/09/2026, no step 9 da `acme-portal-90`: o CPF entrou
 pela SDD de negócio, saiu no relatório da volta 1, e barrou o step-runner da
 volta 2 quando ele deu `cat` nesse relatório. Caso, prevenção e o que ainda não
 se sabe em `$PACOTE/references/documents-in-context.md`.

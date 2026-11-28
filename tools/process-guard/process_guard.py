@@ -254,7 +254,7 @@ def cmd_marcar(agents: Path, ident: str) -> int:
               "medido (`medir --iniciar` / `--parar`)")
     # A MESMA razão, para a outra dívida. A limpeza do que a atividade sobe era
     # obrigação escrita em prosa — na skill, na `work-tree.md`, e no chat do
-    # Ederson em 30/09/2026 — e em 02/10/2026 dez contêineres e treze processos
+    # mantenedor em 30/09/2026 — e em 02/10/2026 dez contêineres e treze processos
     # sobreviveram dois dias às atividades que os criaram. Prosa não acontece.
     # Aqui ela vira linha na tabela de Conferências, no instante em que a
     # máquina ainda está limpa e ninguém tem nada a esconder.
@@ -575,7 +575,7 @@ def cmd_amostrador(agents: Path, ident: str, teto_min: float,
         # DEVNULL. Sem isto a morte dele e' MUDA: o arquivo fica com a
         # leitura da largada e o `--parar` a imprime como se fosse pico.
         # Foi assim que um TypeError passou por quinze medidas sem ninguem
-        # ver -- achado por `acme-backoffice-23` em 14/09/2026.
+        # ver -- achado por `acme-portal-23` em 14/09/2026.
         estado_["erro"] = f"{type(e).__name__}: {e}"
         estado_["traco"] = traceback.format_exc()[-2000:]
         estado_["fim"] = datetime.now().isoformat(timespec="seconds")
@@ -658,7 +658,7 @@ def cmd_medir(agents: Path, ident: str, iniciar: bool, teto_min: float) -> int:
         # medida — a máquina trava e leva a sessão junto, o `--parar` nunca
         # roda, e a atividade chega ao portão 10 sem uma palavra sobre memória,
         # agora com a APARÊNCIA de que o assunto foi tratado porque a
-        # ferramenta existe. Achado por `acme-backoffice-0f` em
+        # ferramenta existe. Achado por `acme-portal-0f` em
         # 11/09/2026, provado com `kill -9` no próprio amostrador.
         #
         # `exigida` segura o `concluir` em toda trilha, inclusive na `revisao`:
@@ -705,7 +705,7 @@ def cmd_medir(agents: Path, ident: str, iniciar: bool, teto_min: float) -> int:
         # A marca do `auditar` e' convencao do pacote, e quem lê a medida
         # tem de respeitá-la. Sem isto, marcar o arquivo protegeria só quem
         # abrisse o JSON com os olhos. Apontado por
-        # `acme-backoffice-23` em 14/09/2026.
+        # `acme-portal-23` em 14/09/2026.
         inv = d["invalida"]
         registrar(ident, "nao-coberta",
                   f"medida marcada como inválida por `{inv.get('por', '?')}`: "
@@ -960,7 +960,7 @@ def cmd_auditar(agents: Path) -> int:
     # `medir --iniciar`, então só a ÚLTIMA medida de cada atividade sobrevive
     # em disco. As anteriores ficam gravadas na tabela de Conferências da
     # atividade — e é lá que o estrago aparece inteiro. Apontado por
-    # `acme-backoffice-42` em 14/09/2026: 10 arquivos no disco
+    # `acme-portal-42` em 14/09/2026: 10 arquivos no disco
     # contra 18 conferências, no mesmo repositório.
     #
     # A assinatura é o texto exato `, 1 amostras |`. Procurar por

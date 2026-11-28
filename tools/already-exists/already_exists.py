@@ -21,7 +21,7 @@ O que ele NÃO faz: decidir. Ele entrega sinal; a trilha é escolha de quem lê,
 com o usuário.
 
     python3 already_exists.py --demanda "texto da demanda ou caminho de arquivo"
-    python3 already_exists.py --demanda demanda.md --card 1088
+    python3 already_exists.py --demanda demanda.md --card 12345
 """
 from __future__ import annotations
 

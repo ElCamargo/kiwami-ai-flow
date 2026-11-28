@@ -95,6 +95,14 @@ BASE = '[projeto]\nnome = "meu-repo"\n'
 
 
 def main() -> int:
+    # O token do Figma e' da MAQUINA, e o teste nao pode depender dela: sem
+    # isto, "passa limpo" so' passava onde alguem ja' tinha guardado o token.
+    # A secao do Figma, mais abaixo, troca este por um caminho proprio.
+    _token = Path(tempfile.mkdtemp(prefix="doutor-token-")) / "figma-token"
+    _token.write_text("figd_teste", encoding="utf-8")
+    _token.chmod(0o600)
+    D.caminho_do_token_figma = lambda pacote: _token
+
     print("\nO config que bate com o repositorio passa limpo")
     c, o = projeto(BASE)
     ok(c == 0 and "Nada declarado que não exista" in o, "sem achado nenhum", o)
@@ -181,7 +189,7 @@ def main() -> int:
 
     _t = Path(tempfile.mkdtemp(prefix="fontes-"))
 
-    _copia = _t / ".agents" / "elcamargo-flow"
+    _copia = _t / ".agents" / "elcamargo-ai-flow"
 
     _copia.mkdir(parents=True)
 
@@ -403,12 +411,13 @@ def main() -> int:
     import compactacao as K  # noqa: PLC0415
     import os as _os  # noqa: PLC0415
     _tmp = Path(tempfile.mkdtemp(prefix="compactacao-"))
-    _antes = {k: _os.environ.pop(k, None) for k in (K.VARIAVEL, "CLAUDE_CONFIG_DIR")}
+    _antes = {k: _os.environ.pop(k, None) for k in (
+        K.VARIAVEL, "CLAUDE_CONFIG_DIR", "GIT_CONFIG_GLOBAL", "XDG_CONFIG_HOME")}
     try:
         _alvo = _tmp / "settings.json"
-        ok(K.estado(_alvo)[0] is None, "sem settings: compactacao so' no limite")
+        ok(K.estado(_alvo, projeto=None)[0] is None, "sem settings: compactacao so' no limite")
         _alvo.write_text('{"theme": "dark", "hooks": {"Stop": []}}', encoding="utf-8")
-        ok(not K.ligada(_alvo), "settings sem a chave: desligada")
+        ok(not K.ligada(_alvo, projeto=None), "settings sem a chave: desligada")
         K.ligar(200_000, _alvo)
         _dados = json.loads(_alvo.read_text(encoding="utf-8"))
         ok(_dados.get("autoCompactWindow") == 200_000 and _dados.get("theme") == "dark"
@@ -421,7 +430,7 @@ def main() -> int:
            and "autoCompactWindow" not in _baks[0].read_text(encoding="utf-8"),
            "segundo ligar no mesmo segundo nao cobre o backup do original")
         _alvo.write_text('{"env": {"CLAUDE_CODE_AUTO_COMPACT_WINDOW": "200k"}}', encoding="utf-8")
-        ok(K.estado(_alvo)[0] == 200_000, "a variavel no env do settings conta, com sufixo k")
+        ok(K.estado(_alvo, projeto=None)[0] == 200_000, "a variavel no env do settings conta, com sufixo k")
         _alvo.write_text("{ quebrado", encoding="utf-8")
         try:
             K.ligar(200_000, _alvo)
@@ -431,7 +440,103 @@ def main() -> int:
         ok(_recusou and _alvo.read_text(encoding="utf-8") == "{ quebrado",
            "settings ilegivel: recusa e nao toca")
         _os.environ[K.VARIAVEL] = "300000"
-        ok(K.estado(_alvo)[0] == 300_000, "a variavel de ambiente tem precedencia")
+        ok(K.estado(_alvo, projeto=None)[0] == 300_000, "a variavel de ambiente tem precedencia")
+        _os.environ.pop(K.VARIAVEL)
+
+        print("\nCompactacao por projeto: camadas, modelo, worktree, exclude, limpar, recalibrar")
+        _os.environ["CLAUDE_CONFIG_DIR"] = str(_tmp / "cfg")
+        _usuario = _tmp / "cfg" / "settings.json"
+        _usuario.parent.mkdir(parents=True)
+        _usuario.write_text(json.dumps({"autoCompactWindow": 200_000, "modelSettings": {
+            "claude-opus-5-5": {"autoCompactWindow": 600_000}}}), encoding="utf-8")
+        ok(K.estado(projeto=None, modelo="claude-opus-5-5")[0] == 600_000,
+           "no mesmo arquivo, o valor por modelo vence o geral")
+        ok(K.estado(projeto=None, modelo="claude-sonnet-5-5")[0] == 200_000,
+           "outro modelo fica com o geral")
+        ok(K.estado(projeto=None, modelo="us.anthropic.claude-opus-5-5-20261001-v1:0[1m]")[0] == 600_000,
+           "a grafia Bedrock, datada e [1m] casa com a chave canonica")
+        # O ignore global da pessoa (aqui, `~/.config/git/ignore` tem `.claude/`)
+        # esconderia se o exclude foi mesmo escrito: a fumaca roda sem ele.
+        (_tmp / "xdg").mkdir()
+        _os.environ["XDG_CONFIG_HOME"] = str(_tmp / "xdg")
+        _os.environ["GIT_CONFIG_GLOBAL"] = str(_tmp / "xdg" / "gitconfig")
+        _repo = _tmp / "repo"
+        _repo.mkdir()
+        _g = lambda *a, c=_repo: subprocess.run(["git", "-C", str(c), *a], capture_output=True, text=True)  # noqa: E731
+        _g("init", "-q")
+        _g("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "i")
+        _raiz = K.raiz_do_projeto(_repo)
+        _g("worktree", "add", "-q", str(_tmp / "wt"))
+        (_repo / "sub").mkdir()
+        ok(K.raiz_do_projeto(_tmp / "wt") == _raiz and K.raiz_do_projeto(_repo / "sub") == _raiz,
+           "worktree e subpasta resolvem para o repositorio principal")
+        _saida = K.ligar("400k", projeto=_tmp / "wt")
+        _local = _raiz / ".claude" / "settings.local.json"
+        ok(json.loads(_local.read_text(encoding="utf-8")).get("autoCompactWindow") == 400_000,
+           "ligar --projeto pela worktree grava no local do principal", _saida)
+        ok(K.estado(projeto=_tmp / "wt", modelo="claude-opus-5-5")[0] == 400_000,
+           "o geral do local do projeto vence o por modelo do usuario (medido na CLI)")
+        ok(_g("check-ignore", "-q", ".claude/settings.local.json").returncode == 0,
+           "o local do projeto entra no .git/info/exclude")
+        K.ligar("300k", projeto=_repo)
+        _excl = (Path(_g("rev-parse", "--path-format=absolute", "--git-common-dir").stdout.strip())
+                 / "info" / "exclude").read_text(encoding="utf-8")
+        ok(_excl.count(".claude/settings.local.json") == 1, "ligar de novo nao duplica o exclude")
+        _local.write_text(json.dumps({"autoCompactWindow": 300_000, "modelSettings": {
+            "claude-opus-5-5": {"autoCompactWindow": 900_000}}}), encoding="utf-8")
+        _saida = K.ligar("auto", projeto=_repo)
+        _d = json.loads(_local.read_text(encoding="utf-8"))
+        ok(_d.get("autoCompactWindow") == "auto" and "modelSettings" not in _d
+           and K.estado(projeto=_repo, modelo="claude-opus-5-5")[0] == "auto",
+           "ligar tira o por modelo do mesmo arquivo, que venceria, e aceita auto", _saida)
+        try:
+            K.ligar("50k", projeto=_repo)
+            _recusou = False
+        except SystemExit:
+            _recusou = True
+        ok(_recusou, "abaixo de 100k recusa")
+        K.limpar(_repo)
+        ok(K.estado(projeto=_repo, modelo="claude-sonnet-5-5")[0] == 200_000
+           and "autoCompactWindow" not in _local.read_text(encoding="utf-8"),
+           "limpar tira o do projeto e volta o da maquina")
+        ok("não tinha" in K.limpar(_repo), "limpar sem valor diz que nao havia")
+
+        _usuario.write_text('{"autoCompactWindow": 200000}', encoding="utf-8")
+        _proj = _tmp / "cfg" / "projects"
+        def _janela(pasta, nome, cwd, pico, cortes=()):
+            d = _proj / pasta
+            (d / "s" / "subagents").mkdir(parents=True, exist_ok=True)
+            linhas = [{"type": "user", "cwd": cwd}]
+            for i, p in enumerate((pico // 2, pico)):
+                linhas.append({"type": "assistant", "cwd": cwd, "message": {"id": f"m{i}", "usage": {
+                    "input_tokens": 10, "cache_creation_input_tokens": 0, "cache_read_input_tokens": p - 10}}})
+            for c in cortes:
+                linhas.append({"type": "system", "subtype": "compact_boundary", "cwd": cwd,
+                               "compactMetadata": {"trigger": "auto", "preTokens": c}})
+            (d / f"{nome}.jsonl").write_text("\n".join(json.dumps(x) for x in linhas) + "\n", encoding="utf-8")
+        _janela("a", "1", str(_raiz), 150_000)
+        _janela("a", "2", str(_raiz / "sub"), 120_000)
+        ok(K.sugerir([K.medir_janela(_proj / "a" / "1.jsonl")], 200_000)[0] is None,
+           "com menos de 3 janelas, nao sugere mudar")
+        _janela("b", "3", str(K.raiz_do_projeto(_tmp / "wt").parent / "wt"), 199_000, (190_000,))
+        _janela("b", "4", str(_raiz), 198_000, (185_000, 192_000))
+        _janela("c", "5", str(_tmp / "outro"), 900_000, (800_000,))
+        # transcrito de subagente nao conta: a pessoa acompanha a janela principal
+        (_proj / "a" / "s" / "subagents" / "x.jsonl").write_text(
+            json.dumps({"type": "user", "cwd": str(_raiz)}) + "\n", encoding="utf-8")
+        _texto, _sug = K.recalibrar(_repo, 30, False)
+        ok("medidas nos últimos 30 dias: 4" in _texto, "recalibrar le as 4 janelas do projeto e das worktrees, e so' elas", _texto)
+        ok(_sug == 300_000 and "ligar --projeto" in _texto,
+           "metade das janelas compactou em 200k: sugere subir um degrau, sem aplicar", _texto)
+        ok(not _local.exists() or "autoCompactWindow" not in _local.read_text(encoding="utf-8"),
+           "sem --aplicar, nao grava")
+        K.recalibrar(_repo, 30, True)
+        ok(K.estado(projeto=_repo)[0] == 300_000
+           and json.loads(_usuario.read_text(encoding="utf-8"))["autoCompactWindow"] == 200_000,
+           "--aplicar grava so' no projeto, nunca na maquina")
+        _calmas = [{"pico": 90_000, "compactacoes": []}] * 4
+        ok(K.sugerir(_calmas, 600_000)[0] == 400_000, "ninguem perto do teto em 600k: sugere descer um degrau")
+        ok(K.sugerir(_calmas, 200_000)[0] is None, "nunca sugere abaixo de 200k")
     finally:
         for k, v in _antes.items():
             if v is None:

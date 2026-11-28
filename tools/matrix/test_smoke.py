@@ -117,7 +117,7 @@ print("\nRegressão F-01: o item que é SUBTÍTULO conta para a seção de tipo"
 # `o.secao`, a seção MAIS INTERNA, e com `### RF-01` cada definição ficava na
 # seção do próprio item — a de tipo, um nível acima, ficava com zero. Um
 # documento cujos itens são subtítulos é a forma NORMAL, não a exceção.
-# Repro de sete linhas, de `acme-backoffice-0f`, 10/09/2026.
+# Repro de sete linhas, de `acme-portal-0f`, 10/09/2026.
 texto = ("## 3 [RF] Requisitos Funcionais\n\n### RF-01 - um\n\ntexto\n"
          "\n### RF-02 - dois\n\ntexto\n")
 secoes, oc = varrer(texto)
@@ -511,7 +511,7 @@ import subprocess as _sp  # noqa: E402
 
 proj = tmp / "casos-proj"
 (proj / ".agents" / "atividades").mkdir(parents=True)
-(proj / ".agents" / "elcamargo-flow").mkdir()
+(proj / ".agents" / "elcamargo-ai-flow").mkdir()
 (proj / ".agents" / "config.toml").write_text('[projeto]\nnome = "t"\n', encoding="utf-8")
 (proj / "docs").mkdir()
 sdd_c = proj / "docs" / "sdd.md"

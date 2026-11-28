@@ -117,7 +117,7 @@ E contêiner não é porta: no macOS quem escuta a porta publicada é o
 VM do Docker reserva 4 GB fixos com um contêiner ou com dez.
 
 A limpeza já estava escrita em prosa aqui, na skill do step 9 e no chat do
-Ederson em 30/09/2026. **Prosa não acontece.** Desde a 2.56.0 o `marcar` abre a
+mantenedor em 30/09/2026. **Prosa não acontece.** Desde a 2.56.0 o `marcar` abre a
 dívida `sobra` como `exigida` na tabela de Conferências, e ela segura o
 `concluir` em toda trilha, inclusive na `revisao`.
 

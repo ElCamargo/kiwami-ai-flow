@@ -27,7 +27,7 @@ PACOTE = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(PACOTE / "tools" / "flow-state"))
 
 MARCAS = Path(os.environ.get("ELCAMARGO_ORQ_DIR")
-              or Path.home() / ".claude" / "elcamargo-flow" / "orquestradoras")
+              or Path.home() / ".claude" / "elcamargo-ai-flow" / "orquestradoras")
 # O fim do transcrito basta: o que importa é se a conversa recente é desta
 # atividade, não a história inteira da janela.
 CAUDA = 400_000

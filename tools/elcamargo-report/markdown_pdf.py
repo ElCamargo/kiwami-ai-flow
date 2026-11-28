@@ -98,7 +98,7 @@ def separar_front_matter(texto: str) -> tuple[dict[str, str], str]:
 #
 # ReportLab's built-in fonts use WinAnsiEncoding (cp1252). A character outside
 # it renders as a filled black rectangle — silently, in the finished PDF, which
-# is where the Linx team found theirs. So substitute what has an obvious
+# is where the earlier generator found theirs. So substitute what has an obvious
 # equivalent, and report the rest instead of shipping a page of black boxes.
 
 SUBSTITUICOES = {
@@ -335,18 +335,23 @@ def plano(texto: str) -> str:
     return re.sub(r"\*\*|__|`|(?<!\w)\*|\*(?!\w)", "", texto).strip()
 
 
-def construir(texto: str, rodape: str = "") -> tuple[Doc, set[str]]:
-    """Build the document from the full Markdown source."""
+def construir(texto: str, rodape: str = "",
+              rodape_padrao: str = "") -> tuple[Doc, set[str]]:
+    """Build the document from the full Markdown source.
+
+    The footer is `rodape`, else the front matter's, else `rodape_padrao`:
+    whoever chose a footer keeps it, and the default only fills the gap.
+    """
     meta, corpo = separar_front_matter(texto)
 
     limpo, perdidos = sanitizar(texto)
     meta, corpo = separar_front_matter(limpo)
 
     doc = Doc(
-        rodape=rodape or meta.get("rodape", ""),
+        rodape=rodape or meta.get("rodape", "") or rodape_padrao,
         cabecalho=meta["titulo"],
         titulo_pdf=meta["titulo"],
-        autor=meta.get("autor", "Elcamargo"),
+        autor=meta.get("autor", ""),
         assunto=meta.get("tipo", ""),
     )
 

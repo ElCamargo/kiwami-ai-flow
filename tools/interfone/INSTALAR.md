@@ -1,7 +1,7 @@
 # Instalar o interfone
 
 O interfone é o canal entre **janelas de chat** na mesma máquina. A sessão do
-backoffice pede algo ao ai-flow, a do ai-flow avisa quando entregou, e cada
+portal pede algo ao ai-flow, a do ai-flow avisa quando entregou, e cada
 uma recebe a caixa sozinha a cada mensagem sua. Como ele funciona, e por que
 cada regra existe, está em [INTERFONE.md](INTERFONE.md).
 
@@ -53,7 +53,7 @@ export PATH="$HOME/.local/bin:$PATH"
    manda o assistente **perguntar** se essa janela entra no interfone. O hook
    não decide: quem responde é você.
 2. **Responda que sim, e dê um nome ao papel do repositório**: o domínio, como
-   `backoffice` ou `ai-flow`. A primeira vez, o assistente roda
+   `portal` ou `ai-flow`. A primeira vez, o assistente roda
    `interfone entrar <papel> --novo --sessao <o nome que o hook sugeriu>`.
    Isso grava um `.interfone.json` na raiz do repositório, e a próxima janela
    aberta ali já sabe o papel.
@@ -61,7 +61,7 @@ export PATH="$HOME/.local/bin:$PATH"
 4. **Diga quem fala com quem**, uma vez:
 
    ```bash
-   interfone ligar backoffice ai-flow --mao-dupla
+   interfone ligar portal ai-flow --mao-dupla
    ```
 
 5. **Peça ao assistente de uma janela para mandar algo à outra.** A mensagem

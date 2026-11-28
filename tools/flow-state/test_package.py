@@ -68,7 +68,7 @@ def instalacao_completa() -> None:
     """
     # O pacote pode estar em DOIS lugares, e confundi-los sai caro.
     #
-    #   instalado   <projeto>/.agents/elcamargo-flow  -> há projeto hospedeiro
+    #   instalado   <projeto>/.agents/elcamargo-ai-flow  -> há projeto hospedeiro
     #   proprio     a raiz do repositorio da ferramenta -> não há
     #
     # `PACOTE.parent.parent` presume o primeiro. No repositório próprio ele sobe
@@ -634,7 +634,7 @@ def toda_skill_manda_ler_o_fluxo() -> None:
         texto = " ".join(arquivo.read_text(encoding="utf-8").split())
         checar("Leia `$PACOTE/FLOW.md` antes de começar" in texto
                or "Leia `$PACOTE/FLOW.md` antes de qualquer coisa" in texto
-               or "Leia `elcamargo-flow/FLOW.md`" in texto,
+               or "Leia `elcamargo-ai-flow/FLOW.md`" in texto,
                f"{skill.name.replace('elcamargo-', '')} manda ler o FLUXO")
 
     fluxo = " ".join(contrato().split())
@@ -689,7 +689,7 @@ def venv_do_relatorio_nao_mora_em_tmp() -> None:
 
     cap = (PACOTE / "tools" / "flow-state" / "capabilities.py"
            ).read_text(encoding="utf-8")
-    checar(".cache" in cap and "elcamargo-flow" in cap,
+    checar(".cache" in cap and "elcamargo-ai-flow" in cap,
            "a capacidade procura o venv num diretório durável")
     checar("/tmp/venv_report" in cap,
            "e ainda aceita o caminho herdado de quem já o tinha")
@@ -1502,7 +1502,7 @@ def suite_nao_derruba_a_maquina() -> None:
         checar("references/test-resources.md" in texto and "--maxWorkers" in texto,
                f"{rel} limita os workers e aponta a referência")
 
-    # 18/11/2026: o backoffice parou um step 8 por "swap >= 4 GB", regra da
+    # 18/11/2026: o portal parou um step 8 por "swap >= 4 GB", regra da
     # memória da sessão, com o swap parado e 54% livre -- a fila teria
     # deixado. "Pode rodar?" tem uma resposta só, a do `estado`.
     for rel in ("agents/elcamargo-quality-reviewer.md",

@@ -8,7 +8,7 @@ dizia "ajuste antes de usar". Quem não ajustava levava tudo junto. Instalado nu
 repositório VAZIO, ele saía com seis achados altos e seis médios, e todos eram
 valor de outro projeto:
 
-    [git] skill = "acme-azure-git-management"   ← o pacote entrega
+    [git] skill = "acme-git-management"   ← o pacote entrega
                                                      `elcamargo-board-git-management`
     [gates] lint/test/build = "npm run ..."        ← script que não existe ali
     [perfis] comando = "npm run perfil ..."        ← nunca foi escrito nem lá

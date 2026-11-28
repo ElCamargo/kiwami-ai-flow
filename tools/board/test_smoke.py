@@ -47,20 +47,20 @@ class CLIFalso:
 CARD_AZURE = json.dumps({
     "id": 1061,
     "fields": {
-        "System.Title": "Acesso do Cliente",
+        "System.Title": "Acesso do Parceiro",
         "System.State": "Active",
         "System.WorkItemType": "User Story",
-        "System.Description": "<div>O app precisa entrar</div>",
-        "System.AssignedTo": {"displayName": "Ederson"},
+        "System.Description": "<div>O parceiro precisa entrar</div>",
+        "System.AssignedTo": {"displayName": "Fulano"},
     },
 })
 
 CARD_GITHUB = json.dumps({
     "number": 42,
-    "title": "Acesso do Cliente",
+    "title": "Acesso do Parceiro",
     "state": "OPEN",
-    "body": "O app precisa entrar",
-    "assignees": [{"login": "edersoncamargo"}],
+    "body": "O parceiro precisa entrar",
+    "assignees": [{"login": "fulano"}],
     "labels": [{"name": "feature"}],
 })
 
@@ -78,7 +78,7 @@ def main() -> int:
        f"azure={sorted(a)} github={sorted(g)}")
     for campo in ("id", "titulo", "estado", "tipo", "corpo", "responsavel", "url"):
         ok(campo in a, f"o card traz `{campo}`")
-    ok(a["titulo"] == g["titulo"] == "Acesso do Cliente",
+    ok(a["titulo"] == g["titulo"] == "Acesso do Parceiro",
        "e o titulo sai igual dos dois", f"{a['titulo']!r} {g['titulo']!r}")
 
     print("\nItem e' escopado por ORG; consulta e' que e' por PROJETO")
@@ -86,7 +86,7 @@ def main() -> int:
     # `az boards work-item show --project X` responde `unrecognized arguments`.
     # O id do work item ja' e' unico na organizacao. So' o `query` aceita os dois.
     cli = CLIFalso({"az boards work-item show": CARD_AZURE})
-    bz = B.criar_board({"tipo": "azure", "org": "o", "projeto": "Projeto Exemplo"},
+    bz = B.criar_board({"tipo": "azure", "org": "o", "projeto": "Acme - Produto"},
                        executar=cli)
     bz.ler("1061")
     argv = cli.chamadas[0]
@@ -97,17 +97,17 @@ def main() -> int:
        "e como argumento proprio, para sobreviver a espaco no valor", str(argv))
 
     cli2 = CLIFalso({"az boards query": "[]"})
-    B.criar_board({"tipo": "azure", "org": "o", "projeto": "Projeto Exemplo"},
+    B.criar_board({"tipo": "azure", "org": "o", "projeto": "Acme - Produto"},
                   executar=cli2).listar()
     argv2 = cli2.chamadas[0]
-    ok("--project" in argv2 and "Projeto Exemplo" in argv2,
+    ok("--project" in argv2 and "Acme - Produto" in argv2,
        "a CONSULTA manda --project, com o espaco intacto", str(argv2))
 
     print("\nLer card nao exige `projeto` -- so' listar exige")
     # Exigir a chave para um comando que a ignora faria o fluxo travar a' toa.
     so_org = B.criar_board({"tipo": "azure", "org": "o"},
                            executar=CLIFalso({"az boards work-item show": CARD_AZURE}))
-    ok(so_org.ler("1061")["titulo"] == "Acesso do Cliente",
+    ok(so_org.ler("1061")["titulo"] == "Acesso do Parceiro",
        "com so' `org` declarado, ler funciona")
     erro = ""
     try:
@@ -118,7 +118,7 @@ def main() -> int:
     ok("projeto" in erro, "e listar diz que precisa de `projeto`", erro[:120])
 
     print("\nO HTML do Azure vira texto -- ninguem le' `<div>` num card")
-    ok("<div>" not in a["corpo"] and "app precisa entrar" in a["corpo"],
+    ok("<div>" not in a["corpo"] and "parceiro precisa entrar" in a["corpo"],
        "a descricao chega legivel", repr(a["corpo"]))
 
     print("\nBug nao tem `System.Description` -- o corpo dele e' ReproSteps")
@@ -211,12 +211,12 @@ def main() -> int:
     # e' etiqueta que um dia nao se poe.
     cli = CLIFalso({"az boards work-item show": json.dumps(
         {"id": 1081, "fields": {"System.Title": "FAQ",
-                                 "System.Tags": "app; urgente"}})})
+                                 "System.Tags": "parceiro; urgente"}})})
     az = B.criar_board({"tipo": "azure", "org": "o", "projeto": "p"}, executar=cli)
     az.marcar("1081", "Aguardando frontend", "[fluxo] so' o backend")
     _update = next((c for c in cli.chamadas if "update" in " ".join(c)), [])
     _campos = next((c for c in _update if c.startswith("System.Tags=")), "")
-    ok("app" in _campos and "urgente" in _campos
+    ok("parceiro" in _campos and "urgente" in _campos
        and "Aguardando frontend" in _campos,
        "no Azure a etiqueta e' SOMADA as que ja existem, nao escrita por cima",
        _campos)
@@ -227,13 +227,13 @@ def main() -> int:
            f"e ela nao toca em `{_proibido}` -- o board e' do solicitante")
 
     cli2 = CLIFalso({"az boards work-item show": json.dumps(
-        {"id": 1081, "fields": {"System.Tags": "app; Aguardando frontend"}})})
+        {"id": 1081, "fields": {"System.Tags": "parceiro; Aguardando frontend"}})})
     az2 = B.criar_board({"tipo": "azure", "org": "o", "projeto": "p"}, executar=cli2)
     az2.marcar("1081", "Aguardando frontend", "[fluxo] a tela fechou",
                remover=True)
     _u2 = next((c for c in cli2.chamadas if "update" in " ".join(c)), [])
     _c2 = next((c for c in _u2 if c.startswith("System.Tags=")), "")
-    ok("Aguardando frontend" not in _c2 and "app" in _c2,
+    ok("Aguardando frontend" not in _c2 and "parceiro" in _c2,
        "e remover tira SO' ela, deixando as outras", _c2)
 
     print()

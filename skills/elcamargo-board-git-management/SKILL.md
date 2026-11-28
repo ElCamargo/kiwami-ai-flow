@@ -39,15 +39,15 @@ de um card que não se consegue ler, não.
 
 ## Antes de qualquer coisa
 
-Leia `elcamargo-flow/FLOW.md`. Ele é o contrato — steps, trilhas e as
+Leia `elcamargo-ai-flow/FLOW.md`. Ele é o contrato — steps, trilhas e as
 obrigações de todo step.
 
 Resolva os caminhos assim, nunca por caminho relativo:
 
 ```bash
-# Onde a FERRAMENTA mora: CLAUDE_PLUGIN_ROOT, senão .agents/elcamargo-flow, senão o cache do plugin instalado (versão mais alta).
+# Onde a FERRAMENTA mora: CLAUDE_PLUGIN_ROOT, senão .agents/elcamargo-ai-flow, senão o cache do plugin instalado (versão mais alta).
 PACOTE="${CLAUDE_PLUGIN_ROOT:-}"
-[ -d "$PACOTE" ] || PACOTE="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/.agents/elcamargo-flow"
+[ -d "$PACOTE" ] || PACOTE="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/.agents/elcamargo-ai-flow"
 [ -d "$PACOTE" ] || PACOTE="$(ls -d "$HOME"/.claude/plugins/cache/*/elcamargo-ai-flow/*/ 2>/dev/null | sort -V | tail -1)"
 [ -d "$PACOTE" ] || { echo "não achei o elcamargo-ai-flow. Instale com: claude plugin install elcamargo-ai-flow@elcamargo" >&2; }
 F="$PACOTE/tools/flow-state/flow_state.py"

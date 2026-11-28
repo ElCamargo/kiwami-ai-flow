@@ -129,7 +129,7 @@ dois jeitos não está testando.
 *isto é verdade*. Elas parecem a mesma exigência e não são — e a diferença
 aparece exatamente quando você mais precisa dela, porque **a cadeia se perde**.
 
-Medido em 18/09/2026, na sessão `acme-backoffice`: um step 4 disparou
+Medido em 18/09/2026, na sessão `acme-portal`: um step 4 disparou
 duas subfrentes e entregou um relatório contendo as duas seções. Depois, ninguém
 conseguiu estabelecer se as subfrentes chegaram a voltar ou se o agente fez o
 trabalho sozinho após desistir delas — os transcritos delas não foram
@@ -149,7 +149,7 @@ casas diferentes:
 
 | face | o que passa verde | onde foi medido |
 | --- | --- | --- |
-| **endereço errado** | a citação aponta um lugar que **existe** mas não é o da afirmação — cinco numa única regra | `acme-backoffice` |
+| **endereço errado** | a citação aponta um lugar que **existe** mas não é o da afirmação — cinco numa única regra | `acme-portal` |
 | **conclusão errada** | o endereço é o **certo** e a conclusão tirada dele é falsa — o `V2-01`: a spec dava um achado por fechado com um `CHECK` de `varchar(64)` que **existe e faz o que diz**, mas o achado era sobre `uuid`, que normaliza hífen e chaves — **quatro grafias, não duas** | `acme-app` |
 
 **A segunda é a pior**, porque nenhuma conferência mecânica a alcança: o portão
@@ -207,9 +207,9 @@ Existe um segundo modo, e ela **não** o alcança: o teste é válido, fica verm
 quando você muda o comportamento, e ainda assim prova um caminho que **a
 produção nunca percorre**.
 
-Medido em 18/09/2026, achado `A-03` da sessão `acme-backoffice`: um
-teste de integração *"backoffice fora do ar responde 500"* passava. Com o
-backoffice realmente derrubado, **a auditoria do guard falha antes do handler**, e
+Medido em 18/09/2026, achado `A-03` da sessão `acme-portal`: um
+teste de integração *"portal fora do ar responde 500"* passava. Com o
+portal realmente derrubado, **a auditoria do guard falha antes do handler**, e
 o código testado nunca roda. Teste verde, requisito citado, caminho morto.
 
 O teste estava certo sobre si mesmo e errado sobre o sistema. Nenhuma leitura o

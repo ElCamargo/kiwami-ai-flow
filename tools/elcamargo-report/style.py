@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Visual language of the Elcamargo reports: palette, styles and blocks.
+"""Visual language of the reports: palette, styles and blocks.
 
 This module carries no document content, only how a document looks. Content
 comes from Markdown — see `markdown_pdf.py`.
@@ -7,8 +7,8 @@ comes from Markdown — see `markdown_pdf.py`.
 Requires ReportLab, which is only needed at the human boundary. Install it in a
 throwaway venv so the project's own environment stays untouched:
 
-    python3 -m venv ~/.cache/elcamargo-flow/venv
-    ~/.cache/elcamargo-flow/venv/bin/python -m pip install reportlab pypdfium2
+    python3 -m venv ~/.cache/elcamargo-ai-flow/venv
+    ~/.cache/elcamargo-ai-flow/venv/bin/python -m pip install reportlab pypdfium2
 """
 
 from __future__ import annotations
@@ -38,9 +38,36 @@ AMBAR = colors.HexColor("#B7791F")
 VERMELHO = colors.HexColor("#B02A2A")
 BRANCO = colors.white
 
-# The institutional cover. Same assets and cyan as the functional
-# specification (`elcamargo_standard.py`): one brand, two layouts.
-ATIVOS = Path(__file__).resolve().parents[2] / "assets"
+# The institutional cover. Same brand and cyan as the functional
+# specification (`document_standard.py`): one brand, two layouts.
+#
+# The package carries NO brand of its own. The vendor's comes from
+# `[documento.fornecedor]` in the project's config.toml -- `logo`, `capa` and
+# `marca_cabecalho`, paths relative to the project root -- and `generate.py`
+# hands it over through `definir_marca`. Absent, the cover falls back to the
+# plain dark background and no mark is drawn: a document without a vendor
+# logo is still a document, one with somebody else's logo is not.
+MARCA: dict[str, Path | None] = {"logo": None, "capa": None,
+                                 "marca_cabecalho": None}
+
+
+def definir_marca(fornecedor: dict, raiz: Path | None = None) -> None:
+    """Point the brand slots at the files `[documento.fornecedor]` declares."""
+    for chave in MARCA:
+        valor = (fornecedor or {}).get(chave)
+        if not valor:
+            MARCA[chave] = None
+            continue
+        caminho = Path(valor).expanduser()
+        if not caminho.is_absolute() and raiz is not None:
+            caminho = raiz / caminho
+        MARCA[chave] = caminho if caminho.exists() else None
+
+
+def marca(chave: str) -> Path | None:
+    """The declared brand file for `chave`, or None when there is none."""
+    return MARCA.get(chave)
+
 CAPA_FUNDO = colors.HexColor("#0B1E2D")
 CIANO = colors.HexColor("#22D3D8")
 CINZA_CAPA = colors.HexColor("#C9D3DA")
@@ -279,7 +306,7 @@ class Doc:
     def capa_institucional(self, titulo: str, subtitulo: str = "",
                            ano: str = "", projeto: str = "",
                            cliente: str = "") -> None:
-        """Page 1: the Elcamargo cover, with no header or footer.
+        """Page 1: the institutional cover, with no header or footer.
 
         Drawn straight on the canvas, so the texts are plain: no markup.
         What `capa()` lays out moves to page 2.
@@ -320,16 +347,16 @@ class Doc:
         """
         c = self._capa
         canvas.saveState()
-        fundo = ATIVOS / "cover-background.jpg"
-        if fundo.exists():
+        fundo = marca("capa")
+        if fundo:
             canvas.drawImage(str(fundo), 0, 0, width=A4[0], height=A4[1],
                              preserveAspectRatio=False, mask="auto")
         else:
             canvas.setFillColor(CAPA_FUNDO)
             canvas.rect(0, 0, A4[0], A4[1], stroke=0, fill=1)
-        marca = ATIVOS / "logo-elcamargo.png"
-        if marca.exists():
-            img = ImageReader(str(marca))
+        logo = marca("logo")
+        if logo:
+            img = ImageReader(str(logo))
             lw, lh = img.getSize()
             largura = 72 * mm
             altura = largura * lh / lw

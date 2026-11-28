@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """A perna sombra do step 9: uma frente, dois modelos, a mesma chamada.
 
-O desenho existe desde 04/09/2026 (ver `references/shadow-leg.md`) e
+O desenho existe desde 04/09/2026, num experimento anterior ao pacote, e
 nunca foi ligado: a política de modelo dizia "só desce com a comparação", e a
 comparação não tinha quem a fizesse. Medido de 29 a 30/09/2026, as frentes do
 step 9 somam mais de 30% do custo dos dois projetos, todas em Opus.

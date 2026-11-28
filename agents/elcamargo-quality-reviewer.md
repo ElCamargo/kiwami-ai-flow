@@ -35,7 +35,7 @@ Você não é acusado por escrever. É acusado por deixar.
 #
 #   1. `CLAUDE_PLUGIN_ROOT`  o harness diz. Não confie que ela SEMPRE chega
 #      aqui — ela é documentada para hook, e para skill não está confirmado.
-#   2. `.agents/elcamargo-flow`  o pacote copiado dentro do projeto.
+#   2. `.agents/elcamargo-ai-flow`  o pacote copiado dentro do projeto.
 #   3. o cache de plugin instalado, a versão mais alta.
 #
 # A terceira existe porque a primeira é incerta: sem ela, um projeto que só tem
@@ -45,7 +45,7 @@ Você não é acusado por escrever. É acusado por deixar.
 # O estado do PROJETO — `config.toml` e `atividades/` — continua no `.agents`
 # nos três casos. Só a ferramenta se move.
 PACOTE="${CLAUDE_PLUGIN_ROOT:-}"
-[ -d "$PACOTE" ] || PACOTE="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/.agents/elcamargo-flow"
+[ -d "$PACOTE" ] || PACOTE="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/.agents/elcamargo-ai-flow"
 [ -d "$PACOTE" ] || PACOTE="$(ls -d "$HOME"/.claude/plugins/cache/*/elcamargo-ai-flow/*/ 2>/dev/null | sort -V | tail -1)"
 [ -d "$PACOTE" ] || { echo "não achei o elcamargo-ai-flow. Instale com: claude plugin install elcamargo-ai-flow@elcamargo" >&2; }
 C="$PACOTE/tools/flow-state/config.py"

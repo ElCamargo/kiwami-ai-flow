@@ -49,7 +49,7 @@ O porquê destas regras, com os casos medidos:
 # Onde a FERRAMENTA mora: três lugares em ordem de confiança, cada um só
 # tentado se o anterior não existir (por quê: references/rationale/).
 PACOTE="${CLAUDE_PLUGIN_ROOT:-}"
-[ -d "$PACOTE" ] || PACOTE="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/.agents/elcamargo-flow"
+[ -d "$PACOTE" ] || PACOTE="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/.agents/elcamargo-ai-flow"
 [ -d "$PACOTE" ] || PACOTE="$(ls -d "$HOME"/.claude/plugins/cache/*/elcamargo-ai-flow/*/ 2>/dev/null | sort -V | tail -1)"
 [ -d "$PACOTE" ] || { echo "não achei o elcamargo-ai-flow. Instale com: claude plugin install elcamargo-ai-flow@elcamargo" >&2; }
 F="$PACOTE/tools/flow-state/flow_state.py"

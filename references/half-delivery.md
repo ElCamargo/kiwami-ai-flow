@@ -136,7 +136,7 @@ time que vai construir contra o contrato.
 máquina sem rede: o `concluir` vale, diz que não conseguiu marcar, e imprime a
 linha de comando que refaz só a etiqueta.
 
-> **O bloqueio É a etiqueta, e nada além dela.** Decidido pelo Ederson em
+> **O bloqueio É a etiqueta, e nada além dela.** Decidido pelo mantenedor em
 > 15/09/2026, quando a pergunta era se "bloqueado" seria um estado do card no
 > Azure. Não é: o fluxo põe a etiqueta e escreve a justificativa, e **não muda
 > estado, responsável, nem fecha nada**. Está escrito aqui para ninguém reabrir

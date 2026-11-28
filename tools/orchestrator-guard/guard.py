@@ -23,7 +23,7 @@ from pathlib import Path
 PACOTE = Path(__file__).resolve().parents[2]
 FLOW_STATE = PACOTE / "tools" / "flow-state" / "flow_state.py"
 MARCAS = Path(os.environ.get("ELCAMARGO_ORQ_DIR")
-              or Path.home() / ".claude" / "elcamargo-flow" / "orquestradoras")
+              or Path.home() / ".claude" / "elcamargo-ai-flow" / "orquestradoras")
 
 # Só a mensagem digitada pela pessoa liga ou desliga. O modelo não digita
 # mensagem de usuário, então não tem como sair da trava sozinho.

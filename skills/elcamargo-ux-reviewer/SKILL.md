@@ -46,7 +46,7 @@ aparece para a pessoa em vez de escapar calado. Regra em
 ```bash
 # Onde a FERRAMENTA mora: três lugares em ordem de confiança; o estado do PROJETO continua sempre em .agents.
 PACOTE="${CLAUDE_PLUGIN_ROOT:-}"
-[ -d "$PACOTE" ] || PACOTE="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/.agents/elcamargo-flow"
+[ -d "$PACOTE" ] || PACOTE="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/.agents/elcamargo-ai-flow"
 [ -d "$PACOTE" ] || PACOTE="$(ls -d "$HOME"/.claude/plugins/cache/*/elcamargo-ai-flow/*/ 2>/dev/null | sort -V | tail -1)"
 [ -d "$PACOTE" ] || { echo "não achei o elcamargo-ai-flow. Instale com: claude plugin install elcamargo-ai-flow@elcamargo" >&2; }
 F="$PACOTE/tools/flow-state/flow_state.py"
@@ -93,7 +93,7 @@ degradação**: é o outro caminho previsto do step.
 ### Ler o Figma NÃO usa MCP
 
 Leitura é **API REST**, pelo `$PACOTE/tools/figma/figma.py`, com um token
-pessoal em `~/.config/elcamargo-flow/figma-token`. Sem MCP, sem app desktop,
+pessoal em `~/.config/elcamargo-ai-flow/figma-token`. Sem MCP, sem app desktop,
 sem navegador logado, sem nada no repositório do cliente. O MCP é o caminho da
 **escrita**, que é decisão separada e nasce desligada.
 

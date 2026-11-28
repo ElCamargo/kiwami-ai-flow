@@ -40,8 +40,9 @@ def carregar(agents: Path | None = None) -> dict[str, Any]:
     path = config_path(agents)
     if not path.exists():
         raise FlowStateError(
-            f"Não encontrei {path}. Copie elcamargo-flow/config.example.toml "
-            "para lá e ajuste antes de rodar o fluxo."
+            f"Não encontrei {path}. Rode `/elcamargo-config`: ele cria o config "
+            "a partir do exemplo, com os comentários, e pergunta só o que o "
+            "repositório não responde."
         )
     marca = path.stat().st_mtime
     if path in _cache and _cache[path][0] == marca:
@@ -108,7 +109,7 @@ def copias_do_pacote(raiz_do_projeto: Path) -> list[tuple[str, Path, str]]:
     ter uma cópia em `.agents` e o plugin instalado, e usar a cópia sem saber.
     """
     achadas: list[tuple[str, Path, str]] = []
-    copia = raiz_do_projeto / ".agents" / "elcamargo-flow"
+    copia = raiz_do_projeto / ".agents" / "elcamargo-ai-flow"
     if copia.is_dir():
         achadas.append(("cópia em .agents", copia, versao(copia)))
     # SÓ a versão mais nova do cache, porque é só ela que as skills usam:

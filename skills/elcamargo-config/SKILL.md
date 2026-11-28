@@ -24,6 +24,7 @@ python3 $CFG detectar --raiz .          # o que não precisa ser perguntado
 python3 $CFG iniciar  --raiz .          # só se não existir config ainda
 python3 $CFG definir <chave> <valor> --raiz .
 python3 $CFG definir <chave> '<json>' --json --raiz .   # lista, número, booleano
+python3 $CFG otimizar --raiz .          # grafo, janela, workers: detectado e proposto
 ```
 
 ## Os três modos
@@ -33,13 +34,44 @@ Descubra em qual você está **antes de perguntar qualquer coisa**, rodando
 
 **Repositório novo** — o `estado` responde `configurado: false` e já diz o
 próximo comando. Rode `iniciar` e percorra os blocos na ordem dele, que é a
-ordem em que as coisas travam.
+ordem em que as coisas travam. **Termine pela Otimização**, abaixo: é o que
+mais muda custo, e é o que um config recém-criado nunca traz.
 
 **Repositório em uso** — o config existe e faltam chaves. Mostre o que falta e
 **pergunte só isso**. Ninguém quer reconfirmar onze blocos para declarar um.
 
 **Um bloco só** — a pessoa disse `/config figma`, `/config gates`. Vá direto,
-sem atravessar o resto.
+sem atravessar o resto. `/config otimizacao`, ou *"a janela está compactando
+demais"*, *"recalibra o contexto"*, vai direto à Otimização.
+
+## Otimização: três propostas, um sim cada
+
+```bash
+python3 $CFG otimizar --raiz . --json
+```
+
+Ele só **lê e propõe**: cada item traz o `detectado`, a `proposta` e os
+`comandos` que a fazem. Os itens `pronto` você nem menciona. Para cada
+pendente, **uma linha com o detectado e a recomendação, e um sim**. Com o sim,
+rode os `comandos` daquele item, na ordem, e mostre a saída. Sem o sim, siga.
+
+- **grafo** — o graphify. Lê o código por AST, sem LLM e sem chave de API, e
+  responde dependência e caminho entre conceitos com menos leitura de arquivo.
+  Instalar é software novo na máquina da pessoa: o sim é dela. O
+  `graphify-out/` vai para o `.git/info/exclude` antes de construir, e nunca
+  para o `.gitignore` do cliente. Ver `$PACOTE/references/knowledge-graph.md`.
+- **janela** — onde a conversa compacta **neste projeto**. A proposta vem da
+  medida das janelas dele dos últimos 30 dias. Subir um degrau corta menos e
+  custa mais em toda resposta; diga as duas coisas. O comando grava em
+  `.claude/settings.local.json` do repositório principal, que vale para as
+  worktrees e não entra em commit. Nunca mexa no `~/.claude/settings.json`
+  daqui: ele é da máquina inteira.
+- **workers** — `recursos.max_workers_teste`, pela memória da máquina.
+
+Recalibrar depois é o mesmo bloco: a janela muda com o uso do projeto. Se a
+pessoa disser que o `/autocompact` "não pegou", é porque ele grava na máquina
+e o valor do projeto vence: `python3 $PACOTE/tools/doctor/compactacao.py
+conferir` mostra de onde vem o que vale.
 
 ## Detecte antes de perguntar
 
@@ -47,7 +79,7 @@ Perguntar o que dá para descobrir é o que faz configuração virar formulário
 Rode `detectar` **primeiro** e use o resultado como resposta proposta, não como
 pergunta:
 
-> Peguei do repositório: board **Azure**, org `acme`, projeto
+> Peguei do repositório: board **Azure**, org `acmeorg`, projeto
 > `SoftwareStudio`. Gates `npm run lint`, `test` e `build`. Stack TypeScript
 > sobre Node, com Next e NestJS. Componentes em `frontend/components`.
 >

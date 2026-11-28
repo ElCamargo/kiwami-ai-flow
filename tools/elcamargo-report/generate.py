@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """Render a Markdown report to PDF.
 
-    ~/.cache/elcamargo-flow/venv/bin/python generate.py entrada.md
-    ~/.cache/elcamargo-flow/venv/bin/python generate.py entrada.md -o saida.pdf --conferir
+    ~/.cache/elcamargo-ai-flow/venv/bin/python generate.py entrada.md
+    ~/.cache/elcamargo-ai-flow/venv/bin/python generate.py entrada.md -o saida.pdf --conferir
 
 `--conferir` renders each page to PNG so the caller can look at the result
 before it goes to a person. Layout defects — an orphan heading, a table cut in
 half, a widow at the top of a page — are invisible in the source and obvious in
-the image. The Linx team pays this bill by rendering; so do we.
+the image. The only way to pay that bill is to render.
 """
 
 from __future__ import annotations
@@ -35,6 +35,39 @@ def carregar_documento() -> dict:
         ) from None
 
 
+def rodape_da_empresa() -> str:
+    """`razão social – CNPJ: …` do config, para o PDF que não traz rodapé próprio.
+
+    Só o layout `especificacao` lia `[documento.fornecedor]`; o `relatorio`, que
+    é o que os steps anexam ao card, saía sem a empresa que assina. Sem config
+    ou sem razão social declarada devolve vazio e o PDF sai como saía: este
+    gerador também roda fora de um projeto.
+    """
+    try:
+        forn = carregar_documento().get("fornecedor", {})
+    except ReportError:
+        return ""
+    razao, cnpj = forn.get("razao_social", ""), forn.get("cnpj", "")
+    return f"{razao} – CNPJ: {cnpj}" if razao and cnpj else razao
+
+
+def aplicar_marca() -> None:
+    """Load the vendor brand from `[documento.fornecedor]`, when there is one.
+
+    Never fatal: a report renders fine without a config, and then without a
+    brand. Paths are relative to the project root, like `logo_cliente`.
+    """
+    import style
+    try:
+        import config as cfg_mod
+        import flow_state
+        fornecedor = (cfg_mod.obter("documento", {}) or {}).get("fornecedor", {})
+        raiz = flow_state.raiz_do_projeto(flow_state.resolve_agents_dir())
+    except Exception:
+        return
+    style.definir_marca(fornecedor, raiz)
+
+
 def conferir(pdf: Path, destino: Path | None = None, escala: float = 1.4) -> list[Path]:
     """Render every page to PNG for visual inspection."""
     try:
@@ -42,7 +75,7 @@ def conferir(pdf: Path, destino: Path | None = None, escala: float = 1.4) -> lis
     except ImportError:
         raise ReportError(
             "--conferir precisa de pypdfium2:\n"
-            "  ~/.cache/elcamargo-flow/venv/bin/python -m pip install pypdfium2"
+            "  ~/.cache/elcamargo-ai-flow/venv/bin/python -m pip install pypdfium2"
         ) from None
 
     destino = destino or pdf.parent / f"{pdf.stem}-paginas"
@@ -75,7 +108,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--padrao", choices=("relatorio", "especificacao"),
                    default=None,
                    help="layout: `relatorio` (interno) ou `especificacao` "
-                        "(padrão de documentação Elcamargo). Sem isso, "
+                        "(padrão de documentação da organização). Sem isso, "
                         "decide pelo `tipo_documento` do front matter.")
     p.add_argument("--logo-cliente", default=None,
                    help="logo do cliente na capa; sem isso usa "
@@ -92,6 +125,7 @@ def main(argv: list[str] | None = None) -> int:
             if "tipo_documento: especificacao" in fonte.split("---")[1]
             else "relatorio")
 
+        aplicar_marca()
         if padrao == "especificacao":
             import specification
             cfg = carregar_documento()
@@ -109,7 +143,7 @@ def main(argv: list[str] | None = None) -> int:
                 logo = str(raiz / logo)
             doc, perdidos = specification.montar(fonte, cfg, logo)
         else:
-            doc, perdidos = construir(fonte, args.rodape)
+            doc, perdidos = construir(fonte, args.rodape, rodape_da_empresa())
         saida = args.saida or args.entrada.with_suffix(".pdf")
         saida.parent.mkdir(parents=True, exist_ok=True)
         doc.gerar(str(saida))

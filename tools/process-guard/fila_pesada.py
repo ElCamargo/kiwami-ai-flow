@@ -6,6 +6,8 @@
     fila_pesada.py estado                  quem está com a vez, há quanto tempo, quanto falta, e se pode rodar agora (sai 1 se não)
     fila_pesada.py memoria                 quem come a memória (agrupado) e o limite do Docker; só lê
     fila_pesada.py portao                  gancho PreToolUse de Bash
+    fila npm test                          o mesmo `rodar`, de qualquer terminal ou IDE
+                                           (o comando do instalar_fila.sh, desde 2.85.0)
 
 Em 19/10/2026 o Mac de referência (16 GB, 10 núcleos) travou com 14,5 GB de
 swap. O retrato tinha nove processos `node` de PIDs consecutivos, de 1,7 a
@@ -26,7 +28,7 @@ código, em três peças:
    fila não reconhece). Um comando de cada, no máximo.
 2. **O portão de swap.** Com a vez na mão, antes de rodar, lê o swap em uso.
    Acima de `ELCAMARGO_SWAP_TETO_GB` (padrão 4) recusa, para o pico ficar
-   perto dos 5 GB que o Ederson pediu como teto.
+   perto dos 5 GB que o mantenedor pediu como teto.
 3. **O gancho.** Recusa o comando pesado que chega ao Bash fora da fila, e o
    jest, vitest, playwright ou stryker chamados direto sem limite de workers.
    O `flow_state gates` não passa pelo Bash, e por isso chama a fila por
@@ -124,6 +126,9 @@ PREFIXOS = {"env", "time", "nice", "nohup", "command", "exec", "caffeinate"}
 CASCAS = {"sh", "bash", "zsh"}
 SEPARADORES = {"&&", "||", ";", "|", "&", "|&", ";;", "(", ")"}
 MARCA_DA_FILA = "fila_pesada.py"
+# O comando do `instalar_fila.sh`, e o que ele NÃO roda como comando.
+COMANDO_FILA = "fila"
+SUBCOMANDOS_DA_FILA = {"estado", "memoria", "-h", "--help", "--onde"}
 
 
 def _tokens(texto: str) -> list[str]:
@@ -278,7 +283,7 @@ def _classificar(nome: str, resto: list[str], cwd: str | None = None,
             return {"rotulo": rotulo, "runner": None, "args": resto,
                     "curto": bool(SCRIPT_CURTO.match(script))}
         # Nome neutro (`gate`, `check`, `ci`): o que pesa é o corpo dele.
-        # Em 18/11/2026 o `npm --prefix frontend run gate` do backoffice
+        # Em 18/11/2026 o `npm --prefix frontend run gate` do portal
         # rodava vitest e playwright e passava pela fila sem esperar a vez.
         corpo = _corpo_do_script(script, _pasta_do_gerenciador(resto, cwd))
         if corpo is not None and fundo < FUNDO_MAXIMO:
@@ -357,8 +362,20 @@ def raia_de(achados: list[dict]) -> str:
     return "curta" if achados and all(a.get("curto") for a in achados) else "longa"
 
 
+def _comando_de(resto: list[str]) -> str | None:
+    if not resto:
+        return None
+    return resto[0] if len(resto) == 1 else shlex.join(resto)
+
+
 def _dentro_da_fila(toks: list[str]) -> str | None:
-    """O comando que a fila vai rodar, quando este comando simples É a fila."""
+    """O comando que a fila vai rodar, quando este comando simples É a fila.
+
+    Duas formas: `fila_pesada.py rodar [opções] -- <cmd>` e, desde 2.85.0, o
+    comando `fila [opções] <cmd>` que o `instalar_fila.sh` põe no PATH. No
+    `fila`, as opções só valem ANTES do comando (é assim que ele as lê):
+    `fila npm test --raia x` passa o `--raia` ao npm.
+    """
     for i, tok in enumerate(toks):
         if os.path.basename(tok) == MARCA_DA_FILA and toks[i + 1:i + 2] == ["rodar"]:
             resto = toks[i + 2:]
@@ -374,10 +391,24 @@ def _dentro_da_fila(toks: list[str]) -> str | None:
                     elif not t.startswith(("--espera=", "--raia=")):
                         limpo.append(t)
                 resto = limpo
-            if len(resto) == 1:
-                return resto[0]
-            return shlex.join(resto)
-    return None
+            return _comando_de(resto) or ""
+    # O programa, e não um token qualquer: `grep fila log` não é a fila.
+    nome, resto = _programa(toks)
+    if nome != COMANDO_FILA or not resto or resto[0] in SUBCOMANDOS_DA_FILA:
+        return None
+    j = 0
+    while j < len(resto):
+        t = resto[j]
+        if t == "--":
+            j += 1
+            break
+        if t in ("--espera", "--raia"):
+            j += 2
+        elif t.startswith(("--espera=", "--raia=")):
+            j += 1
+        else:
+            break
+    return _comando_de(resto[j:])
 
 
 # ------------------------------------------------------------ a memória

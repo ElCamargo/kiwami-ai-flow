@@ -77,7 +77,7 @@ tentar de novo. Regra e caso medido em `$PACOTE/references/documents-in-context.
 
 ```bash
 PACOTE="${CLAUDE_PLUGIN_ROOT:-}"
-[ -d "$PACOTE" ] || PACOTE="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/.agents/elcamargo-flow"
+[ -d "$PACOTE" ] || PACOTE="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/.agents/elcamargo-ai-flow"
 [ -d "$PACOTE" ] || PACOTE="$(ls -d "$HOME"/.claude/plugins/cache/*/elcamargo-ai-flow/*/ 2>/dev/null | sort -V | tail -1)"
 F="$PACOTE/tools/flow-state/flow_state.py"
 python3 $F status <id>

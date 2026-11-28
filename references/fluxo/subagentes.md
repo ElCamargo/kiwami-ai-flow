@@ -68,12 +68,28 @@ continua crescendo. Conferido no binário da versão 2.1.281. O handoff por
 arquivo é o que torna a compactação segura aqui: o que o step seguinte precisa
 está no artefato, não na conversa.
 
-**Ela é da máquina, e reinstalar o pacote não a leva.** O `install.sh` confere e
-avisa em toda instalação; `install.sh --compactar` grava `autoCompactWindow:
-200000` no `~/.claude/settings.json`, com backup ao lado. Quem usa o pacote como
-plugin, sem `install.sh`, roda `python3 tools/doctor/compactacao.py ligar`. Só
-roda quando a pessoa pede: mexer na configuração global de alguém não é papel de
+**Ela é da máquina, e reinstalar o pacote não a leva.** O `install.sh` confere
+em toda instalação e, com alguém no teclado e nada configurado, pergunta uma vez
+(200 mil, 400 mil, `auto` ou não mexer); `install.sh --compactar [N|auto]` grava
+no `~/.claude/settings.json`, com backup ao lado. Quem usa o pacote como plugin,
+sem `install.sh`, roda `python3 tools/doctor/compactacao.py ligar`. Só roda
+quando a pessoa pede: mexer na configuração global de alguém não é papel de
 instalador.
+
+**E pode ser do projeto (desde 2.86.0).** Um repositório cujas janelas vivem
+batendo no teto precisa de mais que os outros, e isso muda com o uso.
+`compactacao.py recalibrar --projeto <repo>` mede as janelas principais dele e
+das worktrees nos últimos 30 dias e sugere um degrau (200, 300, 400, 600 mil, 1
+milhão): sobe se um quarto ou mais compactou sozinho, sugere descer se ninguém
+passou da metade. `--aplicar`, ou `ligar --projeto <repo> --valor N`, grava em
+`<repo>/.claude/settings.local.json` do repositório principal, posto no
+`.git/info/exclude`; `limpar --projeto` devolve o da máquina. A ordem do Claude
+Code, **medida na CLI 2.1.322**: a variável vence tudo; depois o arquivo mais
+específico (local do projeto, projeto, usuário), e o valor geral do local vence
+até o valor por modelo do usuário; dentro de um arquivo, o por modelo vence o
+geral. A worktree lê o local do repositório principal. **O `/autocompact` nativo
+grava por modelo no settings do usuário**: muda a máquina inteira, e não vence o
+valor de um projeto. `compactacao.py conferir` diz qual vale e de onde.
 
 **Remedido de 02 a 15/11/2026, já com a compactação em 200 mil:** 36.703
 respostas, todos os repositórios desta máquina. Nenhuma janela principal passou

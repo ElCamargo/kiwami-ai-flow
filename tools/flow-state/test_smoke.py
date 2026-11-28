@@ -81,7 +81,7 @@ def erra(descricao: str, *argv: str) -> None:
 def main_teste() -> int:
     # `.resolve()` because on macOS /tmp is a symlink to /private/tmp and
     # `resolve_agents_dir` normalises what it returns.
-    tmp = Path(tempfile.mkdtemp(prefix="elcamargo-flow-")).resolve()
+    tmp = Path(tempfile.mkdtemp(prefix="elcamargo-ai-flow-")).resolve()
     agents = tmp / ".agents"
     (agents / "atividades").mkdir(parents=True)
     anterior = os.environ.get("ELCAMARGO_AGENTS_DIR")
@@ -311,7 +311,7 @@ def main_teste() -> int:
                "ela vai direto ao step 8 — MESMA forma da curta, e a diferenca "
                "inteira e o que herdou")
 
-        # O CONTROLE que a sessao do backoffice propos: abrir uma `construcao`
+        # O CONTROLE que a sessao do portal propos: abrir uma `construcao`
         # herdando de cada uma das duas especificacoes e ver se a lista de
         # frentes muda. Se sair igual nas duas, o numero esta fixo — e uma
         # frente sem baseline nao fica quieta, ela INFERE.
@@ -442,7 +442,7 @@ def main_teste() -> int:
                "as bandeiras declaram o lugar de quem ja o conhece")
 
         # O guarda tem de alcancar TODAS as trilhas, nao so o par novo: o caso
-        # que disparou no backoffice era uma `sistema` comum — cinco frentes
+        # que disparou no portal era uma `sistema` comum — cinco frentes
         # pela tabela, "seis rodaram" no relatorio, zero nomeadas.
         rodar("iniciar", "77003", "--titulo", "Sistema sem negocio",
               "--trilha", "sistema")
@@ -539,7 +539,7 @@ def main_teste() -> int:
         # MESMA sessao, com datas disjuntas, reivindicavam cada uma o total.
         #
         # E o caso e' a MAIORIA: das sessoes que escrevem estado, 41% no
-        # backoffice e 80% no app operam mais de uma atividade. Numa janela
+        # portal e 80% no app operam mais de uma atividade. Numa janela
         # so', em sequencia -- como trabalha quem tem maquina fraca.
         import metrics as _m  # noqa: PLC0415
         _reg = {"comandos": "python3 flow_state.py avancar ABC-1 --nota x"}
@@ -1657,7 +1657,7 @@ def main_teste() -> int:
 
     _sp.run(["git", "init", "-q"], cwd=_tmp, capture_output=True)
 
-    (_tmp / ".agents" / "elcamargo-flow").mkdir(parents=True)
+    (_tmp / ".agents" / "elcamargo-ai-flow").mkdir(parents=True)
 
     _F = str(Path(__file__).resolve().parent / "flow_state.py")
 
@@ -1749,7 +1749,7 @@ def main_teste() -> int:
     _sp.run(["git", "init", "-q"], cwd=_t2, capture_output=True)
     _sp.run(["git", "-c", "user.email=t@t", "-c", "user.name=t", "commit",
              "-q", "--allow-empty", "-m", "base"], cwd=_t2, capture_output=True)
-    (_t2 / ".agents" / "elcamargo-flow").mkdir(parents=True)
+    (_t2 / ".agents" / "elcamargo-ai-flow").mkdir(parents=True)
 
     def _roda2(cmd):
         r = _sp.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", cwd=str(_t2))
@@ -1899,7 +1899,7 @@ def main_teste() -> int:
     _t4 = Path(tempfile.mkdtemp(prefix="gates-")).resolve()
     try:
         _ag = _t4 / ".agents"
-        (_ag / "elcamargo-flow").mkdir(parents=True)
+        (_ag / "elcamargo-ai-flow").mkdir(parents=True)
         (_ag / "config.toml").write_text(
             '[projeto]\nnome = "t"\n[gates]\nlint = "true"\n'
             'test = "python3 -c \\"import sys; print(\'w={max_workers}\'); '
@@ -1976,13 +1976,13 @@ def main_teste() -> int:
         shutil.rmtree(_t4, ignore_errors=True)
 
     print("\nCatraca no portão: vermelho só vira `ok` com falha conhecida E nada pulado")
-    # A 1103 do backoffice gravou `ok` com saída 1 em dois casos que não
+    # A 1103 do portal gravou `ok` com saída 1 em dois casos que não
     # provavam nada: etapa caída sem teste nomeado, e cadeia `&&` parada numa
     # falha conhecida com os elos seguintes sem rodar.
     _t6 = Path(tempfile.mkdtemp(prefix="catraca-gate-")).resolve()
     try:
         _ag6 = _t6 / ".agents"
-        (_ag6 / "elcamargo-flow").mkdir(parents=True)
+        (_ag6 / "elcamargo-ai-flow").mkdir(parents=True)
         (_ag6 / "config.toml").write_text(
             '[projeto]\nnome = "t"\n[gates]\n'
             'test = "python3 e1.py && python3 e2.py"\n'
@@ -2057,7 +2057,7 @@ def main_teste() -> int:
     _t5 = Path(tempfile.mkdtemp(prefix="risco-")).resolve()
     try:
         _ag5 = _t5 / ".agents"
-        (_ag5 / "elcamargo-flow").mkdir(parents=True)
+        (_ag5 / "elcamargo-ai-flow").mkdir(parents=True)
         _cfg5 = _ag5 / "config.toml"
         _cfg5.write_text('[projeto]\nnome = "t"\n[gates]\nlint = "true"\nsast = "true"\n',
                          encoding="utf-8")
@@ -2165,7 +2165,7 @@ def main_teste() -> int:
     _t6 = Path(tempfile.mkdtemp(prefix="portao-")).resolve()
     try:
         _ag6 = _t6 / ".agents"
-        (_ag6 / "elcamargo-flow").mkdir(parents=True)
+        (_ag6 / "elcamargo-ai-flow").mkdir(parents=True)
         (_ag6 / "config.toml").write_text('[projeto]\nnome = "t"\n', encoding="utf-8")
         (_t6 / "docs").mkdir()
         (_t6 / "docs" / "sdd.md").write_text("linha 1\nlinha 2\nlinha 3\n", encoding="utf-8")
@@ -2273,7 +2273,7 @@ def main_teste() -> int:
     _t7 = Path(tempfile.mkdtemp(prefix="contexto-")).resolve()
     try:
         _ag7 = _t7 / ".agents"
-        (_ag7 / "elcamargo-flow").mkdir(parents=True)
+        (_ag7 / "elcamargo-ai-flow").mkdir(parents=True)
         _cfg7 = _ag7 / "config.toml"
         _cfg7.write_text('[projeto]\nnome = "t"\n[fluxo]\nsegundos_de_step_relampago = 0\n'
                          '[gates]\nlint = "true"\n', encoding="utf-8")
@@ -2387,7 +2387,7 @@ def main_teste() -> int:
     _t8 = Path(tempfile.mkdtemp(prefix="escala-")).resolve()
     try:
         _ag8 = _t8 / ".agents"
-        (_ag8 / "elcamargo-flow").mkdir(parents=True)
+        (_ag8 / "elcamargo-ai-flow").mkdir(parents=True)
         (_ag8 / "config.toml").write_text('[projeto]\nnome = "t"\n', encoding="utf-8")
         _sp4.run(["git", "init", "-q"], cwd=_t8, capture_output=True)
         _env8 = {**os.environ, "ELCAMARGO_AGENTS_DIR": str(_ag8)}
@@ -2518,13 +2518,13 @@ def main_teste() -> int:
     _longo = _at("s-2026-11-12-leitura-saude-heartbeat", 5, "2026-11-17 10:00:00")
     _p3 = "\n".join(flow_state.linhas_do_painel(
         [_longo, _ats[2]], _agora,
-        projeto_de={id(_longo): "globex-gateway-manager", id(_ats[2]): "acme-backoffice"}))
-    checar(any(l.split()[:2] == ["globex-gateway-manager", "s-2026-11-12-leitura-saude-heartbeat"]
+        projeto_de={id(_longo): "globex-gateway", id(_ats[2]): "acme-portal"}))
+    checar(any(l.split()[:2] == ["globex-gateway", "s-2026-11-12-leitura-saude-heartbeat"]
                for l in _p3.splitlines())
-           and any(l.split()[:2] == ["acme-backoffice", "1003"] for l in _p3.splitlines()),
+           and any(l.split()[:2] == ["acme-portal", "1003"] for l in _p3.splitlines()),
            "nome de projeto e id longos saem inteiros", _p3)
     _proj = [l for l in _p3.splitlines()
-             if l.split()[:1] in (["globex-gateway-manager"], ["acme-backoffice"])
+             if l.split()[:1] in (["globex-gateway"], ["acme-portal"])
              and " fase " in l]
     _cols = [l.index(l.split()[1]) for l in _proj]
     checar(len(set(_cols)) == 1, "e as colunas continuam alinhadas", _p3)

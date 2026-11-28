@@ -129,8 +129,8 @@ REENTRADA_MIN = 3
 # hora precisa de um mês de tamanho fixo — senão fevereiro sai mais caro por
 # hora que março, e a comparação entre atividades passa a depender do mês.
 HORAS_POR_MES = 730
-# Estimativa APF: horas por ponto de função, nas duas produtividades que a
-# Elcamargo usa para orçar. Não são medida — são a régua de mercado contra a
+# Estimativa APF: horas por ponto de função, nas duas produtividades de
+# mercado usadas para orçar. Não são medida — são a régua de mercado contra a
 # qual o medido é comparado.
 PRODUTIVIDADES_APF = (6, 10)
 
@@ -169,7 +169,7 @@ def raiz_principal(raiz: Path) -> Path:
     diretório atual. As duas discordavam dentro de uma worktree, **e a
     discordância era silenciosa**.
 
-    O estrago medido em 12/09/2026, no `acme-backoffice`:
+    O estrago medido em 12/09/2026, no `acme-portal`:
 
         da raiz principal        13 pastas, 52 transcritos
         de dentro de worktree     2 pastas, 39 transcritos
@@ -330,7 +330,7 @@ class Corpus:
     **Não é cache, e a diferença é o ponto.** Ele não sobrevive à rodada, logo
     não tem chave de invalidação para errar. Um cache por (arquivo, mtime,
     tamanho) resolveria o mesmo tempo e traria de volta a família de defeito
-    mais cara deste pacote: transcrito acrescido dentro da mesma
+    que o `CHANGELOG.md` cataloga: transcrito acrescido dentro da mesma
     granularidade de mtime serviria número velho em silêncio, e persistiria
     entre rodadas — que é pior que lento.
     """
@@ -506,7 +506,7 @@ def operou_a_atividade(registro: dict, ident: str) -> bool:
     inteira virando prova, duas atividades declarando a MESMA sessão, com datas
     disjuntas, reivindicaram cada uma a sessão inteira — a soma deu 36.138
     turnos onde a sessão tinha 24.780. E o caso é a maioria, não a exceção: das
-    sessões que escrevem estado, 41% no backoffice e 80% no app operam mais
+    sessões que escrevem estado, 41% no portal e 80% no app operam mais
     de uma atividade. Numa janela só, em sequência — que é como trabalha quem
     tem máquina fraca.
 
@@ -548,7 +548,7 @@ def prova_de_vinculo(registro: dict, branch: str, worktree: str, ident: str,
 
     O motivo é estrutural: esta função responde pela SESSÃO inteira, não pelo
     registro. Um comando basta para a sessão toda contar — o que é razoável
-    para branch e `cwd`, e frágil demais para "citou o id". Achado por `acme-backoffice-0f` em
+    para branch e `cwd`, e frágil demais para "citou o id". Achado por `acme-portal-0f` em
     11/09/2026, ao regerar as métricas e ver a primeira revisão da trilha
     `revisao` sair como *não atribuída*: zero turno, zero custo, zero hora
     humana, para a atividade que gerou oito correções no pacote.
@@ -805,7 +805,7 @@ def entrega_da_branch(raiz: Path, branch: str, base: str = "main",
     +0` — e zero aqui se lê como "não entregou nada", que é o contrário de
     "entregou e foi mesclado".
 
-    Medido no `acme-backoffice`: SEIS das onze atividades — todas as
+    Medido no `acme-portal`: SEIS das onze atividades — todas as
     concluídas e mescladas — reportavam entrega zerada, e o total do projeto
     somava só as branches ainda abertas.
 
@@ -1589,7 +1589,7 @@ def _sobreposicoes(todas: list[dict]) -> list[dict]:
     procurava o defeito num eixo em que ele não acontece — e atividade sem
     branch no front-matter nunca era sequer comparada.
 
-    Medido em 12/09/2026, no `acme-backoffice`: `sobreposicoes` saía
+    Medido em 12/09/2026, no `acme-portal`: `sobreposicoes` saía
     **vazio** enquanto o custo publicado passava em 3,3x o teto físico do
     próprio corpus. Dos 107.352 registros reivindicados, **72.542 (68%) eram
     reivindicados por mais de uma atividade** — até seis delas sobre o mesmo
@@ -1637,7 +1637,7 @@ def teto_do_corpus(raiz: Path, corpus: "Corpus", precos: dict) -> dict:
         # que tornava esta função uma promessa falsa. Medido em 21/09/2026: o
         # teto lia 22 arquivos no `app` enquanto a coleta por atividade
         # lia 792, e o corpus invisível era **metade do custo** — 49,4% ali,
-        # 47,5% no `backoffice`.
+        # 47,5% no `portal`.
         #
         # A consequência é pior que um número baixo. O docblock acima promete
         # que nenhuma soma por atividade pode passar do teto e que, se passar,
@@ -1662,7 +1662,7 @@ def teto_do_corpus(raiz: Path, corpus: "Corpus", precos: dict) -> dict:
     # `requestId` concordaram em 0,00% enquanto as duas somavam 48% a menos,
     # porque o defeito é anterior ao ponto em que elas divergem. **Duas medidas
     # que compartilham um estágio não conferem aquele estágio.** A leitura é da
-    # sessão `acme-backoffice`, 21/09/2026.
+    # sessão `acme-portal`, 21/09/2026.
     raizes = pastas_de_sessao(raiz)
     no_disco = sum(1 for p_ in raizes for _ in p_.rglob("*.jsonl"))
     cego = {"lidos": len(vistos), "no_disco": no_disco} if no_disco != len(vistos) else None
@@ -1859,7 +1859,7 @@ def cmd_coletar(args) -> int:
     nao = [a for a in todas if a.get("atribuicao") == "sem-prova"]
 
     # `raiz` é o REPOSITÓRIO, não o diretório da chamada. Gravar o cwd fez um
-    # `projeto.json` do backoffice sair com `raiz` apontando para uma worktree
+    # `projeto.json` do portal sair com `raiz` apontando para uma worktree
     # de revisão, e quem leu entendeu que as duas rodadas tinham a mesma raiz —
     # não tinham, e a diferença de cobertura foi atribuída a não determinismo.
     # `chamado_de` fica ao lado, porque a informação é útil e o engano vinha de
@@ -1885,7 +1885,7 @@ def cmd_coletar(args) -> int:
         # Três números do mesmo arquivo contam conjuntos DIFERENTES, e o nome
         # `atividades_no_total` se lê como "total de atividades" — não é: é
         # quantas entraram no total de CUSTO. Em 20/09/2026 uma sessão do
-        # backoffice leu 46 / 49 / 51 e concluiu, com razão, que o arquivo não
+        # portal leu 46 / 49 / 51 e concluiu, com razão, que o arquivo não
         # reconcilia: `concluidas` conta sobre TODAS e `atividades_no_total`
         # sobre as atribuídas. A aritmética estava certa; o que faltava era
         # dizer o denominador de cada uma.
@@ -1937,7 +1937,7 @@ def cmd_coletar(args) -> int:
     #
     # `coletar --atividade X` recolhe só X e reagrega o projeto a partir dos
     # JSON que já estavam no disco — inclusive os gravados por versões
-    # anteriores do pacote. Medido no `acme-backoffice`: o total dizia
+    # anteriores do pacote. Medido no `acme-portal`: o total dizia
     # US$ 10.544,99 somando um registro novo com dez feitos pela 2.13.0, que
     # cobrava pela tabela do Opus 4.1 APOSENTADO. O custo por turno saía 2,73×
     # o real — e o número foi lido como se fosse de hoje.
@@ -2631,7 +2631,7 @@ def cmd_publicar(args) -> int:
     if args.auto and not C.obter("metricas.publicar_no_repo", False, agents):
         # As outras duas recusas de publicar — trilha `revisao` e worktree —
         # FALAM. Esta era muda, e a assimetria tinha consequência medida em
-        # 20/09/2026 no `acme-backoffice`: o `concluir` regravou o
+        # 20/09/2026 no `acme-portal`: o `concluir` regravou o
         # `projeto.json` e deixou o README publicando a coleta do dia anterior,
         # ao lado dele. Quem leu o README acreditou numa coleta que o JSON já
         # contradizia.

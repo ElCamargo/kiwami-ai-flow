@@ -49,11 +49,11 @@ fala dos steps no chat, o limite de voltas entre quem faz e quem revisa, e o que
 todo step deve ao próximo.
 
 ```bash
-# Onde a FERRAMENTA mora: CLAUDE_PLUGIN_ROOT, senão .agents/elcamargo-flow,
+# Onde a FERRAMENTA mora: CLAUDE_PLUGIN_ROOT, senão .agents/elcamargo-ai-flow,
 # senão o cache de plugin mais novo — cada linha só roda se a anterior não
 # achou pasta.
 PACOTE="${CLAUDE_PLUGIN_ROOT:-}"
-[ -d "$PACOTE" ] || PACOTE="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/.agents/elcamargo-flow"
+[ -d "$PACOTE" ] || PACOTE="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/.agents/elcamargo-ai-flow"
 [ -d "$PACOTE" ] || PACOTE="$(ls -d "$HOME"/.claude/plugins/cache/*/elcamargo-ai-flow/*/ 2>/dev/null | sort -V | tail -1)"
 [ -d "$PACOTE" ] || { echo "não achei o elcamargo-ai-flow. Instale com: claude plugin install elcamargo-ai-flow@elcamargo" >&2; }
 F="$PACOTE/tools/flow-state/flow_state.py"

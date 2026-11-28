@@ -10,6 +10,7 @@ skills, subagentes e ferramentas de comando — nunca estado de atividade.
 - **[FLOW.md](FLOW.md)** — o contrato: os steps, as trilhas, as obrigações de
   cada skill. Comece por aí.
 - **[config.example.toml](config.example.toml)** — o que cada projeto declara.
+- **[CHANGELOG.md](CHANGELOG.md)** — o que mudou em cada versão.
 - **[references/](references/)** — o manual do ofício, e em
   [`references/rationale/`](references/rationale/) o porquê de cada skill.
 
@@ -106,7 +107,10 @@ claude plugin install elcamargo-ai-flow@elcamargo
 ```
 
 Depois, no projeto, rode `/elcamargo-config`: ele detecta o board pelo host do
-`git remote`, escreve o `.agents/config.toml` e confere com o doutor.
+`git remote`, escreve o `.agents/config.toml` e confere com o doutor. Num
+repositório sem config, a própria porta (`/elcamargo-ai-flow`) passa pela
+configuração antes: pergunta só o que o repositório não responde e termina
+propondo o grafo, a janela de contexto e os workers do projeto.
 
 Atualizar é `claude plugin update elcamargo-ai-flow@elcamargo`.
 
@@ -144,6 +148,19 @@ acrescenta três hooks ao `~/.claude/settings.json` global, sem duplicar nem mex
 nos de outras ferramentas. Exige Node. O passo a passo está em
 [`tools/interfone/INSTALAR.md`](tools/interfone/INSTALAR.md) e o funcionamento em
 [`tools/interfone/INTERFONE.md`](tools/interfone/INTERFONE.md).
+
+## A fila de comandos pesados, também fora do Claude Code
+
+Dentro do Claude Code, o gancho do Bash põe o teste e o build na fila da máquina
+(`tools/process-guard/fila_pesada.py`). No seu terminal, na IDE ou num script,
+nada põe. Para entrar na mesma fila de lá, instale o comando `fila`, uma vez por
+máquina:
+
+```bash
+bash tools/process-guard/instalar_fila.sh
+```
+
+Depois, `fila npm test`, `fila 'npm run build && npm test'` ou `fila estado`.
 
 ## Dependências
 

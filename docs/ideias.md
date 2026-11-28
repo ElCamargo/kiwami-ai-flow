@@ -5,7 +5,7 @@ de validar antes de virar padrão.
 
 ## Trilha de definição do projeto (`definicao`)
 
-Anotada em 17/11/2026, a pedido do Ederson, ao receber uma demanda para avaliar
+Anotada em 17/11/2026, a pedido do mantenedor, ao receber uma demanda para avaliar
 alguns pontos no projeto da Acme.
 
 **O problema.** O pacote **lê** decisões de projeto (o step 3 confronta as ADRs

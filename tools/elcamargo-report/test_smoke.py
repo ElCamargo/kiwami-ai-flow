@@ -143,6 +143,55 @@ Fim.
         checar("codigo aqui" in texto, "bloco de código renderiza")
         checar("rodapé de teste" in texto, "rodapé aplicado")
 
+        print("\nRodapé padrão: a empresa do config")
+        # Sem --rodape e sem `rodape:` no front matter, o PDF do layout
+        # `relatorio` leva a razão social e o CNPJ de [documento.fornecedor].
+        # Quem escolheu um rodapé mantém o seu: --rodape > front matter > config.
+        padrao = "EMPRESA TESTE LTDA – CNPJ: 00.000.000/0001-00"
+
+        def texto_do_pdf(doc_, nome):
+            alvo = tmp / nome
+            doc_.gerar(str(alvo))
+            return "".join(p.get_textpage().get_text_range()
+                           for p in pdfium.PdfDocument(str(alvo)))
+
+        t_padrao = texto_do_pdf(construir(fonte, "", padrao)[0], "padrao.pdf")
+        checar("EMPRESA TESTE LTDA" in t_padrao and "00.000.000/0001-00" in t_padrao,
+               "sem rodapé próprio, sai a razão social e o CNPJ do config")
+        t_cli = texto_do_pdf(construir(fonte, "rodapé de teste", padrao)[0], "cli.pdf")
+        checar("rodapé de teste" in t_cli and "EMPRESA TESTE" not in t_cli,
+               "--rodape vence o config")
+        t_fm = texto_do_pdf(construir(fonte.replace("---\n", "---\nrodape: rodapé da capa\n", 1), "", padrao)[0], "fm.pdf")
+        checar("rodapé da capa" in t_fm and "EMPRESA TESTE" not in t_fm,
+               "o rodapé do front matter vence o config")
+        t_sem = texto_do_pdf(construir(fonte)[0], "sem.pdf")
+        checar("EMPRESA TESTE" not in t_sem and "CNPJ" not in t_sem,
+               "sem config, o PDF sai como saía: nada inventado")
+
+        import generate as _G
+        _orig = _G.carregar_documento
+        try:
+            _G.carregar_documento = lambda: {"fornecedor": {
+                "razao_social": "ACME LTDA", "cnpj": "11.111.111/0001-11"}}
+            checar(_G.rodape_da_empresa() == "ACME LTDA – CNPJ: 11.111.111/0001-11",
+                   "razão social e CNPJ viram a linha do rodapé")
+            _G.carregar_documento = lambda: {"fornecedor": {"razao_social": "ACME LTDA"}}
+            checar(_G.rodape_da_empresa() == "ACME LTDA",
+                   "sem CNPJ, só a razão social")
+            _G.carregar_documento = lambda: {"fornecedor": {"cnpj": "11.111.111/0001-11"}}
+            checar(_G.rodape_da_empresa() == "",
+                   "CNPJ sem razão social não vira rodapé solto")
+            _G.carregar_documento = lambda: {}
+            checar(_G.rodape_da_empresa() == "", "config sem fornecedor: vazio")
+
+            def _sem_config():
+                raise _G.ReportError("sem config")
+            _G.carregar_documento = _sem_config
+            checar(_G.rodape_da_empresa() == "",
+                   "fora de um projeto, o gerador segue sem a empresa")
+        finally:
+            _G.carregar_documento = _orig
+
         print("\nTítulo órfão")
         # A heading placed just above the page break must travel with its
         # content instead of being stranded at the foot of the page.
@@ -172,7 +221,7 @@ titulo: Análise de **Negócio** Inicial
 subtitulo: Escopo e `decisões`
 data: 2026-10-26
 projeto: Portal Exemplo
-cliente: ClienteExemplo
+cliente: Initech
 objetivo: Conferir a capa.
 conclusao: A capa vem antes do resumo.
 mudancas: Capa nova.
@@ -190,7 +239,7 @@ Texto.
         capa = p4[0]
         checar(all(x in capa for x in ("2026", "Análise de Negócio Inicial",
                                        "Escopo e decisões", "Portal Exemplo",
-                                       "ClienteExemplo")),
+                                       "Initech")),
                "página 1: ano, título, subtítulo, projeto e cliente")
         checar("**" not in capa and "`" not in capa,
                "markup do front matter não vaza para a capa desenhada")
@@ -214,7 +263,7 @@ Texto.
         linhas = [l for l in capa5.splitlines() if l.strip()]
         checar(" ".join(linhas).count("comprido") == 1
                and not any(longo in l for l in linhas)
-               and "ClienteExemplo" in capa5,
+               and "Initech" in capa5,
                "título longo quebra em mais de uma linha sem empurrar o cliente")
 
         doc6, _ = construir(fonte_capa.replace("mudancas:", "capa: simples\nmudancas:"))
@@ -225,18 +274,45 @@ Texto.
         checar("Objetivo" in p6 and "Pagina 1" in p6 and brilho(d6[0]) > 200,
                "`capa: simples` mantém o resumo na página 1")
 
-        print("\nPadrão Elcamargo")
+        print("\nA marca é da organização, não do pacote")
+        import style as _style
+        checar(not (Path(__file__).resolve().parents[2] / "assets").exists(),
+               "o pacote não carrega pasta de marca")
+        _logo = tmp / "logo.png"
+        import zlib, struct
+        def _png(caminho):
+            linha = b"\x00" + b"\xff\x00\x00" * 4
+            dados = zlib.compress(linha * 4)
+            def bloco(t, d):
+                return (struct.pack(">I", len(d)) + t + d
+                        + struct.pack(">I", zlib.crc32(t + d) & 0xffffffff))
+            caminho.write_bytes(b"\x89PNG\r\n\x1a\n"
+                                + bloco(b"IHDR", struct.pack(">IIBBBBB", 4, 4, 8, 2, 0, 0, 0))
+                                + bloco(b"IDAT", dados) + bloco(b"IEND", b""))
+        _png(_logo)
+        _style.definir_marca({"logo": "logo.png", "capa": "nao-existe.jpg"}, tmp)
+        checar(_style.marca("logo") == _logo and _style.marca("capa") is None,
+               "caminho relativo à raiz resolve; arquivo ausente vira vazio")
+        doc7, _ = construir(fonte_capa)
+        pdf7 = tmp / "com-marca.pdf"
+        doc7.gerar(str(pdf7))
+        checar(pdf7.stat().st_size > 0, "e a capa com logo declarado renderiza")
+        _style.definir_marca({}, tmp)
+        checar(all(v is None for v in _style.MARCA.values()),
+               "sem `[documento.fornecedor]`, nenhuma marca")
+
+        print("\nPadrão da especificação")
         import specification
-        import elcamargo_standard as pp
+        import document_standard as pp
         cfg = {
             "cliente": "ClienteTeste", "produto": "Plataforma X",
             "classificacao": "Pública", "classificacao_texto": "Uso público.",
-            "fornecedor": {"nome": "Elcamargo",
-                           "razao_social": "Fornecedor Exemplo Ltda",
+            "fornecedor": {"nome": "Fornecedora",
+                           "razao_social": "Fornecedora Tecnologia Ltda",
                            "cnpj": "00.000.00" "0/0001-00", "endereco": "Rua X"},
             "integrantes": {"cliente": ["Fulano <f@cliente.com>"],
-                            "fornecedor": ["Beltrano (PM) <b@exemplo.com>"]},
-            "operador": "Sicrano da Silva <s@exemplo.com>",
+                            "fornecedor": ["Beltrano (PM) <b@exemplo.test>"]},
+            "operador": "Sicrano da Silva <s@exemplo.test>",
         }
         fonte_spec = """---
 tipo_documento: especificacao-funcional

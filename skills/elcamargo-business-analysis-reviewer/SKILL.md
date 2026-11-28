@@ -58,12 +58,12 @@ quem vê o que este step errar, e por isso o step pode descer e ele não. A regr
 está em `$PACOTE/references/model-policy.md`.
 
 
-Leia `elcamargo-flow/FLOW.md` e confirme que a atividade está no step 2:
+Leia `elcamargo-ai-flow/FLOW.md` e confirme que a atividade está no step 2:
 
 ```bash
 # Onde a FERRAMENTA mora, em ordem de confiança.
 PACOTE="${CLAUDE_PLUGIN_ROOT:-}"
-[ -d "$PACOTE" ] || PACOTE="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/.agents/elcamargo-flow"
+[ -d "$PACOTE" ] || PACOTE="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/.agents/elcamargo-ai-flow"
 [ -d "$PACOTE" ] || PACOTE="$(ls -d "$HOME"/.claude/plugins/cache/*/elcamargo-ai-flow/*/ 2>/dev/null | sort -V | tail -1)"
 [ -d "$PACOTE" ] || { echo "não achei o elcamargo-ai-flow. Instale com: claude plugin install elcamargo-ai-flow@elcamargo" >&2; }
 F="$PACOTE/tools/flow-state/flow_state.py"

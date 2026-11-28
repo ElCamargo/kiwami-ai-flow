@@ -1,0 +1,144 @@
+#!/usr/bin/env python3
+"""fila: a fila de comandos pesados da máquina, de qualquer terminal ou IDE.
+
+    fila npm test                     espera a vez, confere a memória, roda
+    fila 'npm run build && npm test'  uma linha de shell inteira, entre aspas simples
+    fila --raia curta -- npm run build
+    fila --espera 900 npx jest --maxWorkers=2
+    fila estado                       quem está com a vez, e se pode rodar agora
+    fila memoria                      quem come a memória
+    fila -- estado                    roda um programa chamado `estado`
+    fila --onde                       de que fila_pesada.py vem a regra
+
+É a mesma fila que o Claude Code usa (`fila_pesada.py rodar`): a trava é da
+máquina, em ~/.elcamargo. Um `npm test` seu no terminal espera o teste de
+uma sessão, e a sessão espera o seu.
+
+Com várias palavras, o comando roda direto, sem shell. Com uma palavra só
+entre aspas, roda no shell, e aí `&&`, `|` e `$VAR` valem. As opções
+(`--raia`, `--espera`) vão ANTES do comando; depois dele, são do comando.
+
+Instalado por elcamargo-ai-flow/tools/process-guard/instalar_fila.sh. Este
+arquivo não tem a regra: ele acha o `fila_pesada.py` e passa a palavra. Por
+ordem:
+
+1. `ELCAMARGO_FILA_PY`, se apontar para um arquivo;
+2. a versão mais nova do plugin no cache do Claude Code que não esteja órfã,
+   ou o pacote de onde ele foi instalado, se esse for mais novo.
+"""
+import os
+import re
+import sys
+from pathlib import Path
+
+# Preenchido pelo instalar_fila.sh: o fila_pesada.py do pacote de onde ele
+# rodou. Vale quando não há plugin no cache (o zip extraído, sem Claude Code).
+RESERVA = ""
+
+OPCOES_COM_VALOR = ("--raia", "--espera")
+SUBCOMANDOS = ("estado", "memoria")
+
+
+def _versao(texto):
+    texto = texto.strip()
+    if re.fullmatch(r"\d+(\.\d+)+", texto):
+        return tuple(int(x) for x in texto.split("."))
+    return None
+
+
+def _do_cache():
+    raiz = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
+    achados = []
+    for f in (raiz / "plugins" / "cache").glob(
+            "*/elcamargo-ai-flow/*/tools/process-guard/fila_pesada.py"):
+        pacote = f.parents[2]
+        v = _versao(pacote.name)
+        if v and not (pacote / ".orphaned_at").exists():
+            achados.append((v, 1, f))
+    return achados
+
+
+def _da_reserva():
+    if not RESERVA or not Path(RESERVA).is_file():
+        return []
+    try:
+        v = _versao((Path(RESERVA).parents[2] / "VERSION").read_text(encoding="utf-8"))
+    except OSError:
+        v = None
+    # Sem VERSION legível, perde para qualquer cópia do cache.
+    return [(v or (0,), 0, Path(RESERVA))]
+
+
+def achar():
+    forcado = os.environ.get("ELCAMARGO_FILA_PY")
+    if forcado:
+        return Path(forcado) if Path(forcado).is_file() else None
+    candidatos = _do_cache() + _da_reserva()
+    # Empate de versão: o cache ganha, porque é o que as sessões usam.
+    return max(candidatos, key=lambda c: (c[0], c[1]))[2] if candidatos else None
+
+
+def ajuda(saida):
+    print(__doc__.split("\n\nInstalado por")[0], file=saida)
+
+
+def separar(args):
+    """As opções da fila e o comando, que começa na primeira palavra que não
+    é opção dela (ou depois de `--`)."""
+    opcoes, i = [], 0
+    while i < len(args):
+        a = args[i]
+        if a == "--":
+            return opcoes, args[i + 1:]
+        if a in OPCOES_COM_VALOR:
+            if i + 1 >= len(args):
+                raise ValueError(f"{a} precisa de um valor")
+            opcoes += [a, args[i + 1]]
+            i += 2
+        elif a.startswith(tuple(o + "=" for o in OPCOES_COM_VALOR)):
+            opcoes.append(a)
+            i += 1
+        elif a.startswith("-"):
+            raise ValueError(f"opção desconhecida: {a} (as do comando vão depois dele, ou depois de --)")
+        else:
+            break
+    return opcoes, args[i:]
+
+
+def main(args):
+    if not args:
+        ajuda(sys.stderr)
+        return 2
+    if args[0] in ("-h", "--help"):
+        ajuda(sys.stdout)
+        return 0
+    f = achar()
+    if args[0] == "--onde":
+        if f:
+            print(f)
+        return 0 if f else 1
+    if f is None:
+        print("fila: não achei o fila_pesada.py.\n"
+              "  Procurei em ELCAMARGO_FILA_PY, no cache de plugins do Claude Code\n"
+              "  (~/.claude/plugins/cache/*/elcamargo-ai-flow) e no pacote de onde o\n"
+              "  comando foi instalado. Rode de novo o instalar_fila.sh de um pacote que\n"
+              "  exista, ou instale o plugin elcamargo-ai-flow.", file=sys.stderr)
+        return 1
+    if args[0] in SUBCOMANDOS:
+        repasse = args
+    else:
+        try:
+            opcoes, comando = separar(args)
+        except ValueError as e:
+            print(f"fila: {e}", file=sys.stderr)
+            return 2
+        if not comando:
+            print("fila: faltou o comando. Exemplo: fila npm test", file=sys.stderr)
+            return 2
+        repasse = ["rodar", *opcoes, "--", *comando]
+    os.execv(sys.executable, [sys.executable, str(f), *repasse])
+    return 0  # não chega aqui
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

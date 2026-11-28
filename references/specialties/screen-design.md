@@ -24,7 +24,7 @@ nome dele **não é a especificação inteira**. Parte da aparência costuma vir
 reset global — `button:disabled`, `input:invalid`, `a:visited` — e some do seu
 levantamento, porque você foi ler o lugar certo.
 
-Aconteceu com o Stepper do backoffice em 09/2026: o estado desabilitado não
+Aconteceu com o Stepper do portal em 09/2026: o estado desabilitado não
 tinha uma linha própria no bloco `.wizard-stepper`. A opacidade e o cursor vinham
 de `button:not([data-ui]):disabled`. Quem lesse só o bloco desenharia o
 componente **sem estado desabilitado**, e ninguém notaria até a tela pronta.

@@ -126,7 +126,7 @@ def _usd(v) -> str:
 # ---------------------------------------------------------------------------
 # Alcance e teto. Os dois existem no `projeto.json` desde a 2.32.0 e a 2.34.0,
 # e nenhum dos dois chegava aqui — que é o único lugar que a gerência abre.
-# Pedido em 12/09/2026 pelo `acme-backoffice`, depois de o README
+# Pedido em 12/09/2026 pelo `acme-portal`, depois de o README
 # deles publicar US$ 90.628 contra um teto físico de US$ 26.604: a rodada
 # declarava o estouro na TELA de quem coletou, e o arquivo versionado saía
 # calado. Aviso que só aparece para quem rodou o comando não protege quem lê.

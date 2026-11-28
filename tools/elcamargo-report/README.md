@@ -12,7 +12,7 @@ Markdown é o formato canônico do fluxo inteiro: toda skill escreve, toda skill
 lê. O `implemented-sdd-reviewer` precisa *ler* a SDD para conferir a
 implementação — PDF não é diffável nem greppável.
 
-O gerador de relatórios do projeto Linx, que serviu de base para este, tem o
+O gerador de relatórios que serviu de base para este tem o
 conteúdo de cada relatório como um módulo Python. Funciona lá, com poucos
 relatórios escritos à mão. Aqui, oito skills emitem relatório em toda atividade;
 Markdown é o único formato que oito produtores conseguem emitir de forma
@@ -24,22 +24,50 @@ ReportLab só é necessário na fronteira humana. Instale num venv descartável,
 para não registrar dependência no ambiente do projeto:
 
 ```bash
-python3 -m venv ~/.cache/elcamargo-flow/venv && ~/.cache/elcamargo-flow/venv/bin/python -m pip install reportlab pypdfium2
+python3 -m venv ~/.cache/elcamargo-ai-flow/venv && ~/.cache/elcamargo-ai-flow/venv/bin/python -m pip install reportlab pypdfium2
 ```
 
 ## Uso
 
 ```bash
-~/.cache/elcamargo-flow/venv/bin/python generate.py relatorio.md
-~/.cache/elcamargo-flow/venv/bin/python generate.py relatorio.md -o saida.pdf --conferir
+~/.cache/elcamargo-ai-flow/venv/bin/python generate.py relatorio.md
+~/.cache/elcamargo-ai-flow/venv/bin/python generate.py relatorio.md -o saida.pdf --conferir
 ```
 
 | Flag | Efeito |
 | --- | --- |
 | `-o`, `--saida` | PDF de destino. Padrão: mesmo nome, `.pdf` |
-| `--rodape` | Sobrescreve o rodapé do front matter |
+| `--rodape` | Sobrescreve o rodapé do front matter, e o da empresa |
 | `--conferir` | Renderiza cada página em PNG para inspeção visual |
 | `--estrito` | Falha se algum caractere não couber na fonte |
+
+## A empresa que assina o PDF
+
+Todo PDF leva no rodapé a **razão social e o CNPJ** de quem o assina, lidos de
+`[documento.fornecedor]` no `config.toml` do projeto:
+
+```toml
+[documento.fornecedor]
+nome = "<nome de exibição>"            # capa e cláusula de confidencialidade
+razao_social = "<como está no cartão CNPJ>"
+cnpj = "<00.000.000/0000-00>"
+endereco = ""                          # vazio, se o endereço for residencial
+```
+
+Os dois layouts usam isso. No `especificacao` ele sempre valeu. No `relatorio`,
+que é o que os steps anexam ao card, o rodapé era só o texto livre do front
+matter, e saía **sem** a empresa quando ninguém o escrevia. Agora a razão social
+é o padrão, e quem escolhe o próprio rodapé o mantém:
+
+`--rodape` › `rodape:` do front matter › `[documento.fornecedor]`
+
+Sem `razao_social` o rodapé do `relatorio` sai como saía, e sem CNPJ sai só a
+razão social. Fora de um projeto, sem config, o gerador não falha: segue sem a
+empresa.
+
+**Estes dados não moram neste repositório.** Razão social, CNPJ e endereço são
+dado de empresa: ficam no `.agents/config.toml` de cada projeto, que não é
+versionado.
 
 ## Front matter
 
@@ -51,13 +79,13 @@ atividade: 1042
 tipo: revisao-negocio
 versao: 2
 data: 2026-08-26
-autor: Elcamargo Business Analysis Reviewer
+autor: Business Analysis Reviewer
 objetivo: Apontar ambiguidades antes que a análise vire especificação.
 conclusao: Quatro pontos bloqueiam; dois exigem decisão do negócio.
 mudancas: Reescrita a seção 3 após a resposta do analista.
 projeto: Acme
-cliente: ClienteExemplo
-rodape: Elcamargo | Acme | Atividade 1042
+cliente: Initech
+rodape: Acme | Atividade 1042
 ---
 ```
 
@@ -71,7 +99,7 @@ documento circula, e quem já leu a versão anterior precisa saber o que mudou.
 
 ### Capa institucional
 
-A página 1 é a capa da Elcamargo: a foto do prédio, o logo e, no terço
+A página 1 é a capa do fornecedor: a imagem de fundo, o logo e, no terço
 inferior, o ano (tirado de `data`), `titulo`, `subtitulo`, uma régua ciano e,
 em linhas separadas, `projeto` e `cliente` — os dois opcionais. A capa não tem
 cabeçalho nem rodapé, e a numeração começa na página seguinte, que traz versão,
@@ -82,8 +110,22 @@ projeto e o cliente ficam onde estão. Markdown no front matter (`**`, `` ` ``)
 é removido da capa, porque ela é desenhada direto no canvas.
 
 `capa: simples` desliga a capa institucional e volta ao layout de uma página
-só de resumo — útil para o relatório interno que não sai da equipe. Os
-ativos ficam em `assets/` na raiz do plugin.
+só de resumo — útil para o relatório interno que não sai da equipe.
+
+**A marca é da organização, não do pacote.** O pacote não traz logo nem foto
+de ninguém. Quem gera declara em `[documento.fornecedor]` do `config.toml`,
+com caminhos relativos à raiz do projeto:
+
+```toml
+[documento.fornecedor]
+nome = "Sua Empresa"
+logo = "docs/marca/logo.png"            # capa, centralizado
+capa = "docs/marca/fundo.jpg"           # capa, sangrado; sem ele, fundo navy
+marca_cabecalho = "docs/marca/sinal.png" # cabeçalho da especificação
+```
+
+Arquivo ausente ou chave vazia: o espaço fica em branco, e o documento sai
+assim mesmo.
 
 ## Markdown suportado
 
@@ -103,7 +145,7 @@ vazia separa dois.
 
 ## Convenções
 
-Herdadas do time Linx, que pagou por elas:
+Herdadas do gerador anterior, que pagou por elas:
 
 **Numere as seções à mão** (`## 1. Sumário executivo`) e **mantenha a numeração
 estável entre revisões.** O gerador não renumera de propósito: se ele
@@ -122,7 +164,7 @@ do como, e traduza jargão.
 ## Caracteres
 
 As fontes padrão do ReportLab usam WinAnsiEncoding. Um caractere fora dela vira
-um retângulo preto no PDF pronto — em silêncio, que é onde o time Linx encontrou
+um retângulo preto no PDF pronto — em silêncio, que é onde o gerador anterior encontrou
 os deles.
 
 O gerador trata isso sozinho: `→ ✓ ≥ ×` e afins viram equivalentes ASCII, o
@@ -142,5 +184,5 @@ falhe em vez de ser aproximado.
 ## Teste
 
 ```bash
-~/.cache/elcamargo-flow/venv/bin/python test_smoke.py
+~/.cache/elcamargo-ai-flow/venv/bin/python test_smoke.py
 ```

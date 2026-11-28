@@ -459,10 +459,10 @@ reentrada_min = 3
 # Saída do tools/elcamargo-report.
 saida = ".agents/relatorios"
 # Rodapé dos PDFs. {id} é substituído pelo id da atividade.
-rodape = "Elcamargo  |  Atividade {id}"
+rodape = "Atividade {id}"
 
 # ---------------------------------------------------------------------------
-# Padrão de documentação Elcamargo. Alimenta a capa, a página de
+# Padrão de documentação da organização. Alimenta a capa, a página de
 # destinatário, o termo de confidencialidade e o cabeçalho de toda página da
 # Especificação Funcional. Trocar `cliente` e `integrantes` é o que faz o mesmo
 # gerador servir outro projeto.
@@ -478,16 +478,26 @@ produto = ""
 classificacao = "Pública"
 classificacao_texto = """Classificação: Pública. Informação de uso público. Este documento pode ser \
 livremente acessado, compartilhado e divulgado, desde que mantida sua integridade e fonte \
-original – Elcamargo."""
+original."""
 
 [documento.fornecedor]
 # VAZIO DE PROPÓSITO: nome, razão social, CNPJ e endereço são dado de empresa
 # real, e este arquivo é feito para ser copiado. Preencha no `config.toml` do
 # projeto. Nenhum CPF ou CNPJ por extenso viaja no pacote (ver
-# references/documents-in-context.md); sem `cnpj`, o rodapé do PDF sai só com
-# a razão social, e sem nenhum, sai sem o bloco.
+# references/documents-in-context.md). A razão social e o CNPJ saem no rodapé de
+# TODO PDF do projeto, nos dois layouts; sem `cnpj` sai só a razão social, e sem
+# nenhum, o rodapé sai como o front matter o escreveu.
+#
+# A marca é da organização que entrega, não do pacote: o pacote não traz logo
+# nem foto de ninguém. Vazio, a capa sai com o fundo navy e sem logo.
 nome = ""
 razao_social = ""
+logo = ""             # ex.: "docs/marca/logo.png", relativo à raiz do projeto
+capa = ""             # imagem de fundo da capa
+marca_cabecalho = ""  # sinal pequeno no cabeçalho da especificação
+# Vazio no exemplo: nenhum CPF ou CNPJ por extenso viaja no pacote (ver
+# references/documents-in-context.md). Preencha no config do projeto; vazio, o
+# rodapé do PDF sai só com a razão social.
 cnpj = ""
 endereco = ""
 

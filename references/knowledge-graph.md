@@ -137,7 +137,7 @@ deste pacote mediu uma descoberta com o grafo contra a mesma descoberta sem ele.
 Nos transcritos das sessões dos times, em sete dias, houve **zero** consultas
 `graphify query`, `path` ou `explain`.
 
-O piloto roda no backoffice e no app: grafo só de código, `grafo = "on"`,
+O piloto roda no portal e no app: grafo só de código, `grafo = "on"`,
 e um step 3 ou 8 que usa o grafo para a descoberta, medido por step como as
 medições de 25 a 30/09. O que ele decide é se a regra muda. Até a medição
 voltar, a regra é a de cima.

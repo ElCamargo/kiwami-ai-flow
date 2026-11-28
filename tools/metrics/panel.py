@@ -23,7 +23,7 @@ from pathlib import Path
 # `%(chave)s`, entao um `%` solto aqui quebraria a formatacao do painel
 # inteiro no dia em que alguem acrescentasse uma cor com `hsl(... 50%)`.
 PALETA = """:root{
-  /* Identidade Elcamargo: navy profundo e ciano. FIXA de proposito -- sem `prefers-color-scheme`. A pagina
+  /* Identidade da ferramenta: navy profundo e ciano. FIXA de proposito -- sem `prefers-color-scheme`. A pagina
      e' um documento de marca, e o tema do sistema operacional de quem abre nao
      tem por que decidir a cor dela. Foi isso que fez o manual aparecer branco
      numa maquina e navy em outra. */

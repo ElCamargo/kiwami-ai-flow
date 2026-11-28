@@ -43,7 +43,7 @@ ela possa ser confrontada com número.
 #
 #   1. `CLAUDE_PLUGIN_ROOT`  o harness diz. Não confie que ela SEMPRE chega
 #      aqui — ela é documentada para hook, e para skill não está confirmado.
-#   2. `.agents/elcamargo-flow`  o pacote copiado dentro do projeto.
+#   2. `.agents/elcamargo-ai-flow`  o pacote copiado dentro do projeto.
 #   3. o cache de plugin instalado, a versão mais alta.
 #
 # A terceira existe porque a primeira é incerta: sem ela, um projeto que só tem

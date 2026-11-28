@@ -19,6 +19,8 @@ O subconjunto de valores que este config usa é pequeno o bastante para caber em
     configure.py detectar                     o que o repositorio responde sozinho
     configure.py estado                       o que falta, e o que trava por faltar
     configure.py definir <chave> <valor>      escreve UMA chave
+    configure.py otimizar [--json]            grafo, janela e workers: o que já
+                                              está bom e o comando do que não está
 """
 from __future__ import annotations
 
@@ -26,6 +28,7 @@ import argparse
 import difflib
 from datetime import date
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -79,7 +82,7 @@ def do_texto(bruto: str) -> Any:
     metricas.publicar_no_repo false` escrevia `publicar_no_repo = "false"` — uma
     **string**, que em Python é verdadeira. O interruptor de desligar ligava.
 
-    Medido ao ligar a publicação no `acme-backoffice`: a chave saiu
+    Medido ao ligar a publicação no `acme-portal`: a chave saiu
     como `"true"` e funcionou por acidente, porque string não vazia é verdadeira.
     `"false"` teria funcionado do mesmo jeito, e ninguém descobriria por
     tentativa — descobriria por um `docs/` que continua sendo regravado depois
@@ -385,12 +388,14 @@ ROTEIRO = [
     {
         "bloco": "relatorios", "ordem": 10, "essenciais": [],
         "titulo": "PDF e identidade do documento",
-        "trava": "nada trava — o gerador de PDF usa o padrão Elcamargo até isto ser declarado",
+        "trava": "nada trava — o gerador de PDF sai sem fornecedor na capa até isto ser declarado",
         "chaves": ["relatorios.saida", "relatorios.rodape",
                    "documento.operador", "documento.cliente", "documento.produto",
                    "documento.classificacao", "documento.classificacao_texto",
                    "documento.fornecedor.nome", "documento.fornecedor.razao_social",
                    "documento.fornecedor.cnpj", "documento.fornecedor.endereco",
+                   "documento.fornecedor.logo", "documento.fornecedor.capa",
+                   "documento.fornecedor.marca_cabecalho",
                    "documento.integrantes.cliente", "documento.integrantes.fornecedor"],
     },
     {
@@ -515,7 +520,7 @@ def detectar(raiz: Path) -> dict:
                                    "repo": m.group(2)}
 
     # OS GATES saem da RAIZ, a STACK sai de onde as dependências estiverem.
-    # Medido no acme-backoffice: o `package.json` da raiz tem
+    # Medido no acme-portal: o `package.json` da raiz tem
     # `scripts` e ZERO dependência — ele orquestra os subprojetos. Procurar a
     # stack só na raiz devolvia linguagem e framework vazios num repositório
     # TypeScript inteiro, e o /config passaria a perguntar o que estava ali do
@@ -618,6 +623,151 @@ def estado(raiz: Path) -> dict:
     return {"raiz": str(raiz), "configurado": True, "blocos": blocos,
             "prontos": [b["bloco"] for b in blocos if not b["faltando"]],
             "proximo": None}
+
+
+# ----------------------------------------------------------------- otimização
+# Três ajustes que mudam custo e resposta e que o projeto não diz sozinho. Cada
+# um sai com o que foi DETECTADO, o que se propõe e o comando que faz. Nada aqui
+# grava: quem aplica é a skill, depois do sim da pessoa (desde 2.86.0).
+
+def _compactacao():
+    sys.path.insert(0, str(PACOTE / "tools" / "doctor"))
+    import compactacao  # noqa: PLC0415
+    return compactacao
+
+
+def _memoria_gb() -> float | None:
+    try:
+        if sys.platform == "darwin":
+            r = subprocess.run(["sysctl", "-n", "hw.memsize"], capture_output=True,
+                               text=True, timeout=5)
+            return int(r.stdout.strip()) / 2**30
+        for linha in Path("/proc/meminfo").read_text(encoding="utf-8").splitlines():
+            if linha.startswith("MemTotal:"):
+                return int(linha.split()[1]) / 2**20
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return None
+    return None
+
+
+def workers_sugeridos(memoria_gb: float | None, nucleos: int | None) -> int:
+    """Um worker de jest chega a 1,6-2,6 GB (references/test-resources.md):
+    8 GB por worker deixa a máquina de pé com a IDE e o Docker abertos."""
+    if not memoria_gb:
+        return 2
+    n = max(1, min(4, int(memoria_gb // 8)))
+    return max(1, min(n, (nucleos or 2) - 1))
+
+
+def _item_grafo(raiz: Path, dados: dict | None) -> dict:
+    principal = _compactacao().raiz_do_projeto(raiz) or raiz
+    binario = shutil.which("graphify")
+    grafo = next((g for g in (raiz / "graphify-out" / "graph.json",
+                              principal / "graphify-out" / "graph.json") if g.exists()), None)
+    conf = valor_em(dados or {}, "capacidades.grafo")
+    comum = _git(raiz, "rev-parse", "--path-format=absolute", "--git-common-dir")
+    exclude = Path(comum) / "info" / "exclude" if comum else None
+    ignorado = subprocess.run(["git", "-C", str(raiz), "check-ignore", "-q", "graphify-out/"],
+                              capture_output=True).returncode == 0 if comum else True
+    comandos = []
+    if conf is False or conf == "desligado":
+        return {"nome": "grafo", "pronto": True, "comandos": [],
+                "detectado": "o projeto desligou o grafo (capacidades.grafo)",
+                "proposta": "nada: a decisão já foi tomada"}
+    if not binario:
+        instalador = ("uv tool install graphifyy" if shutil.which("uv")
+                      else "pipx install graphifyy" if shutil.which("pipx")
+                      else "python3 -m pip install --user graphifyy")
+        comandos.append(instalador)
+    if grafo is None:
+        comandos.append(f"cd {principal} && graphify .")
+        detectado = ("graphify instalado, sem grafo" if binario
+                     else "graphify não instalado, sem grafo")
+    else:
+        ultimo = _git(raiz, "log", "-1", "--format=%ct")
+        velho = ultimo.isdigit() and float(ultimo) > grafo.stat().st_mtime
+        detectado = f"grafo em {grafo.parent}" + (", DESATUALIZADO" if velho else ", fresco")
+        if velho and binario:
+            comandos.append(f"cd {grafo.parent.parent} && graphify update .")
+    if not ignorado and exclude and comandos:
+        # Antes de construir: o `graphify .` não pode aparecer no `git status`.
+        comandos.insert(1 if not binario else 0,
+                        f"grep -qxF 'graphify-out/' {exclude} || "
+                        f"echo 'graphify-out/' >> {exclude}")
+    elif not ignorado and exclude:
+        comandos.append(f"grep -qxF 'graphify-out/' {exclude} || "
+                        f"echo 'graphify-out/' >> {exclude}")
+    return {"nome": "grafo", "pronto": not comandos, "comandos": comandos,
+            "detectado": detectado + ("" if ignorado else "; graphify-out/ não está ignorado"),
+            "proposta": ("nada a fazer" if not comandos else
+                         "instalar/construir o grafo: o código vira grafo por AST, sem LLM e "
+                         "sem chave de API, e responde dependência e caminho entre conceitos "
+                         "com menos leitura de arquivo. É pista, não evidência. "
+                         "graphify-out/ fica fora do git pelo .git/info/exclude, que é da máquina")}
+
+
+def _item_janela(raiz: Path) -> dict:
+    K = _compactacao()
+    principal = K.raiz_do_projeto(raiz) or raiz
+    valor, origem = K.estado(projeto=principal)
+    texto, sugestao = K.recalibrar(principal, 30, False)
+    comandos = []
+    if valor is None and sugestao is None:
+        sugestao = K.PADRAO
+    if sugestao is not None and sugestao != valor:
+        comandos.append(f"python3 {Path(K.__file__).resolve()} ligar --projeto {principal} "
+                        f"--valor {sugestao}")
+    medida = next((l.strip() for l in texto.splitlines() if l.startswith("sugestão:")), "")
+    return {"nome": "janela", "pronto": not comandos, "comandos": comandos,
+            "detectado": f"compacta em {K._rotulo(valor)} ({origem})",
+            "proposta": (f"{K._rotulo(sugestao)} só neste projeto. {medida}" if comandos
+                         else f"nada a fazer. {medida}"),
+            "recalibrar_depois": f"python3 {Path(K.__file__).resolve()} recalibrar --projeto {principal}"}
+
+
+def _item_workers(raiz: Path, dados: dict | None) -> dict:
+    memoria, nucleos = _memoria_gb(), os.cpu_count()
+    n = workers_sugeridos(memoria, nucleos)
+    atual = valor_em(dados or {}, "recursos.max_workers_teste")
+    detectado = (f"{nucleos} núcleos, {memoria:.0f} GB" if memoria else f"{nucleos} núcleos")
+    detectado += f"; o config declara {atual}" if atual is not None else "; o config não declara (vale 2)"
+    vale = atual if atual is not None else 2
+    if dados is None:
+        return {"nome": "workers", "pronto": True, "comandos": [], "detectado": detectado,
+                "proposta": f"{n} workers, depois que o config existir"}
+    comandos = [] if vale == n else [
+        f"python3 {Path(__file__).resolve()} definir recursos.max_workers_teste {n} --json --raiz {raiz}"]
+    return {"nome": "workers", "pronto": not comandos, "comandos": comandos, "detectado": detectado,
+            "proposta": ("nada a fazer" if not comandos else
+                         f"{n} workers por suíte (cerca de 8 GB de memória por worker de jest)")}
+
+
+def otimizar(raiz: Path) -> dict:
+    raiz = Path(raiz).resolve()
+    if not raiz.is_dir():
+        raise ConfigError(f"`{raiz}` não existe. Rode de dentro do repositório, ou passe --raiz.")
+    try:
+        dados = ler(raiz)
+    except (ConfigError, tomllib.TOMLDecodeError):
+        dados = None
+    itens = [_item_grafo(raiz, dados), _item_janela(raiz), _item_workers(raiz, dados)]
+    return {"raiz": str(raiz), "itens": itens,
+            "pendentes": [i["nome"] for i in itens if not i["pronto"]]}
+
+
+def cmd_otimizar(args) -> int:
+    r = otimizar(Path(args.raiz))
+    if getattr(args, "json", False):
+        print(json.dumps(r, ensure_ascii=False, indent=2))
+        return 0
+    print(f"\nOtimização — {r['raiz']}\n")
+    for i in r["itens"]:
+        print(f"  [{'ok   ' if i['pronto'] else 'propor'}] {i['nome']}: {i['detectado']}")
+        print(f"          {i['proposta']}")
+        for c in i["comandos"]:
+            print(f"          $ {c}")
+    print()
+    return 0
 
 
 # -------------------------------------------------------------------- comandos
@@ -763,6 +913,10 @@ def main(argv=None) -> int:
         s = sub.add_parser(nome)
         s.add_argument("--raiz", default=".")
         s.set_defaults(fn=fn)
+    s = sub.add_parser("otimizar")
+    s.add_argument("--raiz", default=".")
+    s.add_argument("--json", action="store_true")
+    s.set_defaults(fn=cmd_otimizar)
     s = sub.add_parser("definir")
     s.add_argument("chave")
     s.add_argument("valor")
@@ -772,7 +926,7 @@ def main(argv=None) -> int:
     s.set_defaults(fn=cmd_definir)
 
     args = p.parse_args(argv)
-    if getattr(args, "json", False):
+    if getattr(args, "json", False) and args.cmd == "definir":
         args.valor = json.loads(args.valor)
     try:
         return args.fn(args)

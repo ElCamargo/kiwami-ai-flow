@@ -169,7 +169,7 @@ TRILHAS: dict[str, list[int]] = {
     # negócio a revisar. Sem ela, quem não tem step 2 a rodar ou abria a
     # `especificacao` e era obrigado ao 2, ou abria a `construcao` sozinha — e
     # batia no guarda que recusa, com razão. O guarda estava certo; faltava a
-    # porta. Achado pela sessão `acme-backoffice` em 21/09/2026, onde
+    # porta. Achado pela sessão `acme-portal` em 21/09/2026, onde
     # as três atividades vivas eram todas `sistema`.
     #
     # `especificacao-sistema` ∪ `construcao` == `sistema`, do mesmo jeito que
@@ -254,7 +254,7 @@ SUFIXO_DE_ESCOPO = {"backend": "-backend", "frontend": "-frontend",
 # existe para habilitar. E frente sem baseline não fica quieta: ela infere, e
 # produz achado contra um negócio que ninguém escreveu.
 #
-# Achado pela sessão `acme-backoffice` em 21/09/2026, antes de a
+# Achado pela sessão `acme-portal` em 21/09/2026, antes de a
 # primeira `construcao` rodar — e as três atividades vivas lá são `sistema`,
 # então a primeira de todas seria a que expõe o defeito.
 BASELINE_DA_FRENTE = {
@@ -271,7 +271,7 @@ def entrega_nao_commitada(
     própria**, e worktree nasce do que está COMMITADO. Se a entrega ainda vive
     na árvore, elas recebem a base limpa e medem o código de ANTES.
 
-    Medido em 21/09/2026 no `acme-backoffice`: 44 entradas vivas na
+    Medido em 21/09/2026 no `acme-portal`: 44 entradas vivas na
     árvore, e as duas worktrees de frente chegaram com zero. As duas
     perceberam, espelharam e provaram por MD5 antes de medir — **mérito delas,
     não do mecanismo**.
@@ -601,7 +601,7 @@ class FlowStateError(RuntimeError):
 
 def _parece_agents(caminho: Path) -> bool:
     """Is this really a flow `.agents`, or just a directory with the name?"""
-    return ((caminho / "elcamargo-flow").is_dir()
+    return ((caminho / "elcamargo-ai-flow").is_dir()
             or (caminho / "config.toml").is_file()
             or (caminho / "atividades").is_dir())
 
@@ -657,13 +657,14 @@ def resolve_agents_dir() -> Path:
     agents = Path(resultado.stdout.strip()).parent / ".agents"
     if not agents.is_dir():
         raise FlowStateError(
-            f"Não encontrei {agents}. O pacote precisa de um .agents na raiz "
-            "do projeto."
+            f"Não encontrei {agents}: este repositório ainda não foi configurado "
+            "para o fluxo. Rode `/elcamargo-config`, que cria o .agents, "
+            "pergunta só o que o repositório não responde e otimiza o projeto."
         )
     if not _parece_agents(agents):
         raise FlowStateError(
             f"{agents} existe mas não parece um .agents do fluxo — não tem "
-            "elcamargo-flow/, config.toml nem atividades/. Rode o install.sh "
+            "elcamargo-ai-flow/, config.toml nem atividades/. Rode o install.sh "
             "ou defina ELCAMARGO_AGENTS_DIR."
         )
     return agents
@@ -1180,7 +1181,7 @@ def guarda_da_metade_anterior(agents: Path, ident: str,
                               trilha: str) -> tuple[str, str]:
     """A `frontend` só abre depois de a `backend` do mesmo card ter fechado.
 
-    Regra do Ederson, 15/09/2026, e ela não é preferência de processo: a
+    Regra do mantenedor, 15/09/2026, e ela não é preferência de processo: a
     `frontend` é a metade que valida a ENTREGA INTEIRA. Abrir antes de o
     backend existir faz a última conferência do card rodar contra meio produto,
     e não sobra ninguém depois dela.
@@ -3948,7 +3949,7 @@ def listar_gates(agents: Path, declarados: list[tuple[str, str]], raiz: Path,
                  ident: str) -> int:
     """Mostra o que `gates` rodaria, sem rodar nada nem gravar na tabela.
 
-    Em 18/11/2026 um subagente do step 8 do backoffice chamou `gates` achando
+    Em 18/11/2026 um subagente do step 8 do portal chamou `gates` achando
     que listava, e o jest do backend subiu fora de hora. Ver é este comando.
     """
     try:
@@ -4095,7 +4096,7 @@ def cmd_gates(args: argparse.Namespace) -> int:
         elif catraca == 0 and pulados:
             # A falha é conhecida, mas parou a cadeia: o que os elos seguintes
             # provariam não rodou. Absolver aqui é dar verde a teste que nem
-            # começou -- o `ok` da 1103 com o `&&` do backoffice.
+            # começou -- o `ok` da 1103 com o `&&` do portal.
             veredicto = "falhou"
             detalhe = (f"saída {codigo} em {segundos:.0f}s{onde}: só falha "
                        f"conhecida, mas os {pulados} elo(s) seguinte(s) não "
@@ -4336,14 +4337,14 @@ def linhas_do_painel(atividades: list["Atividade"], agora: datetime,
 
     `projeto_de` (de `id()` da atividade para o nome do projeto) entra quando
     o painel junta vários repositórios. O WIP é POR PROJETO (decisão do
-    Ederson, 17/11/2026): juntar serve para ver tudo numa tela, e cada projeto
+    mantenedor, 17/11/2026): juntar serve para ver tudo numa tela, e cada projeto
     tem sua linha de WIP. Até a 2.76.2 o painel somava e acusava "1 acima do
     WIP" com 2 abertas na Globex e 2 na Acme.
     """
     atividades, sem_historico = separar_relatorios(atividades)
     abertas = [a for a in atividades if a.meta.get("status") != STATUS_CONCLUIDO]
     # Id e projeto nunca são cortados: a pessoa copia o id para um comando, e
-    # `globex-gateway-manag` obrigava a adivinhar o resto. A coluna cresce
+    # `globex-gatewa` obrigava a adivinhar o resto. A coluna cresce
     # até o maior, e o título vai para a linha de baixo.
     largura = max([12, *(len(str(a.meta["id"])) for a in abertas)])
     larg_proj = max([0, *(len(projeto_de.get(id(a), "")) for a in abertas)]) if projeto_de else 0
@@ -4812,7 +4813,7 @@ def regenerar_indice(agents: Path) -> list[str]:
     linhas = [
         "# Atividades em andamento com IA",
         "",
-        "Arquivo **gerado** por `elcamargo-flow/tools/flow-state/flow_state.py`.",
+        "Arquivo **gerado** por `elcamargo-ai-flow/tools/flow-state/flow_state.py`.",
         "Não edite à mão: a fonte de verdade é `atividades/<id>.md`.",
         "Para reconstruir: `flow_state.py indice`.",
         "",

@@ -74,7 +74,7 @@ def main() -> int:
         ("Skill", {"skill": "elcamargo-ai-flow"}, "a porta do fluxo"),
         ("Read", {"file_path": "/repo/.agents/atividades/1054.md"}, "ler o estado da atividade"),
         ("Bash", {"command": "python3 $F listar"}, "flow_state"),
-        ("Bash", {"command": "interfone caixa backoffice --sessao x | head -5"}, "interfone, com filtro depois do pipe"),
+        ("Bash", {"command": "interfone caixa portal --sessao x | head -5"}, "interfone, com filtro depois do pipe"),
         ("Bash", {"command": "git status --short && git log --oneline -3"}, "git status e log"),
         ("Bash", {"command": 'PACOTE="${CLAUDE_PLUGIN_ROOT:-}"\n[ -d "$PACOTE" ] || '
                   'PACOTE="$(ls -d "$HOME"/.claude/plugins/cache/*/elcamargo-ai-flow/*/ 2>/dev/null | sort -V | tail -1)"'},

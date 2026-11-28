@@ -6,11 +6,12 @@ comparação. A perna sombra é essa comparação, rodando junto com o trabalho 
 verdade, e não num experimento à parte.
 
 Medido de 29 a 30/09/2026, as seis frentes do step 9 somam mais de 30% do custo
-do backoffice e do app, todas em Opus. É a maior parte do fluxo que ainda
+do portal e do app, todas em Opus. É a maior parte do fluxo que ainda
 não tem resposta sobre o modelo.
 
-O desenho vem de um experimento de 04/09/2026, cuja primeira rodada falhou
-por defeito de desenho. Leia esta página inteira antes de mexer nas regras.
+O desenho vem de um experimento anterior ao pacote, cuja primeira rodada
+falhou por defeito de desenho. As regras abaixo são o que sobrou dele: leia
+antes de mexer.
 
 ## Ligar
 

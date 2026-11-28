@@ -41,6 +41,12 @@ Fila ocupada não é "não": o `rodar` espera a vez.
    Sem histórico do comando, ele diz que não há estimativa, e não chuta.
 
    O `python3 $F gates <id>` já passa por ela por dentro, sem embrulho.
+
+   Na máquina com o comando `fila` instalado (desde 2.85.0,
+   `tools/process-guard/instalar_fila.sh`), `fila '<comando>'` é a mesma coisa
+   e o gancho aceita igual. É ele que se sugere à pessoa para o terminal e a
+   IDE dela, onde o gancho não existe. Na sessão, o caminho do `fila_pesada.py`
+   continua valendo: ele não depende de o comando estar instalado.
 2. **Limite os workers.** O `N` vem de `python3 $C recursos.max_workers_teste`,
    e quando a chave falta vale `2`:
 
@@ -132,7 +138,7 @@ mesmo, só mais lento.
 
 ## O caso que escreveu a regra
 
-Em 01/10/2026, às 14:02Z, a frente quality do step 9 do backoffice rodou
+Em 01/10/2026, às 14:02Z, a frente quality do step 9 do portal rodou
 `npx jest` duas vezes em background, uma na base e outra na entrega, para
 separar a falha pré-existente da nova. Nenhuma das duas tinha `--maxWorkers`.
 Num Mac de 10 núcleos e 16 GB, isso deu 9 workers por suíte: **18 processos

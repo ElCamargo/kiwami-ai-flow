@@ -149,8 +149,9 @@ step e por frente, nunca por turno.
 
 Nada foi medido. **Desde a 2.55.0 a comparação está ligada no step 9**, com
 `capacidades.perna_sombra`: ferramenta, passo a passo e critério em
-`shadow-leg.md`, que também carrega o desfecho de uma tentativa que
-**falhou por defeito de desenho** — vale ler antes de repetir.
+`shadow-leg.md`. O caminho para medir vem de um
+experimento anterior, e ele carrega o desfecho de uma tentativa que **falhou
+por defeito de desenho** — vale ler `shadow-leg.md` antes de repetir.
 
 O desenho vigente é o **disparo duplo de subagente**: **um** subagente por
 atividade roda **duas vezes, em dois modelos**, na mesma chamada e no mesmo

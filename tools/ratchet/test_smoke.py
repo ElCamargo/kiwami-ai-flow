@@ -254,7 +254,7 @@ def main() -> int:
 
     # ----------------------------------------------------------------
     print("\nVermelho sem falha reconhecida não é falha conhecida")
-    # A 1103 do backoffice gravou `ok` com saída 1 e zero falha nomeada: uma
+    # A 1103 do portal gravou `ok` com saída 1 e zero falha nomeada: uma
     # etapa caiu por ambiente e "zero falha nova" passou por absolvição.
     entrada.write_text("Error: connect ECONNREFUSED 127.0.0.1:5432\n"
                        "npm error Lifecycle script `test:integracao` failed\n",

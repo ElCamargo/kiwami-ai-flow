@@ -312,7 +312,7 @@ def main() -> int:
         ok('const DADOS = {"projeto"' in html, "os dados entram embutidos")
         ok("http://" not in html.replace("http://www.w3.org", ""),
            "e nada é buscado por rede além das fontes do Google")
-        # A paleta e' FIXA: navy Elcamargo, sem seguir o tema do sistema.
+        # A paleta e' FIXA: navy da ferramenta, sem seguir o tema do sistema.
         # Medido: o manual publicado aparecia navy numa maquina e BRANCO em
         # outra, porque `:root` era claro e o escuro so' vinha por
         # `prefers-color-scheme`. Uma pagina de marca nao delega a propria cor
@@ -449,7 +449,7 @@ def main() -> int:
 
     # Três números do mesmo arquivo contam conjuntos diferentes, e o nome
     # `atividades_no_total` se lê como "total de atividades". Uma sessão do
-    # backoffice leu 46 / 49 / 51 e concluiu, com razão, que não reconcilia.
+    # portal leu 46 / 49 / 51 e concluiu, com razão, que não reconcilia.
     _d = p.get("denominadores") or {}
     ok(_d.get("atividades") == 3 and _d.get("com_prova_de_atribuicao") == 1
        and _d.get("sem_prova") == 2,
@@ -1089,7 +1089,7 @@ def main() -> int:
     # Publicar: o que sai do `.agents/` e entra no repositorio, e o que NAO sai.
 
     print("\nTotal que mistura tabelas de preco diferentes ACUSA")
-    # Medido no backoffice: `coletar --atividade X` reagrega o projeto a partir
+    # Medido no portal: `coletar --atividade X` reagrega o projeto a partir
     # dos JSON no disco, inclusive os gravados pela 2.13.0 -- que cobrava pela
     # tabela do Opus 4.1 APOSENTADO. O total dizia US$ 10.544,99 misturando um
     # registro novo com dez velhos, e o custo por turno saia 2,73x o real.
@@ -1101,7 +1101,7 @@ def main() -> int:
        "registro sem `por_modelo` e' o que veio de versao anterior")
 
     print("\nBranch MESCLADA nao entrega zero — ela entrega pelos commits dela")
-    # O defeito, medido no `acme-backoffice`: SEIS das onze atividades
+    # O defeito, medido no `acme-portal`: SEIS das onze atividades
     # — todas as concluidas e mescladas — reportavam `0 commits, 0 arquivos, +0`.
     # `main...branch` e' VAZIO por definicao depois que a branch entra na main:
     # ela virou ancestral, e nao ha' tres pontos a comparar. Zero ali se lia
@@ -1320,7 +1320,7 @@ def main() -> int:
 
     # O alcance e o teto EXISTIAM no projeto.json desde a 2.32.0 e a 2.34.0, e
     # nenhum dos dois chegava ao arquivo versionado: a rodada gritava na tela de
-    # quem coletou e o README saia calado. Medido pelo `acme-backoffice`
+    # quem coletou e o README saia calado. Medido pelo `acme-portal`
     # em 12/09/2026, com US$ 90.628 publicados contra um teto de US$ 26.604.
     print("\nO que a gerência abre carrega o alcance — e grita quando o total inflou")
     _p = {"projeto": "t", "gerado_em": "2026-09-12 13:00:29",

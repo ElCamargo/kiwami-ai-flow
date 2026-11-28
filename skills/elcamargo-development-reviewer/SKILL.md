@@ -67,9 +67,9 @@ fala dos steps no chat, o limite de voltas entre quem faz e quem revisa, e o que
 todo step deve ao próximo.
 
 ```bash
-# Onde a FERRAMENTA mora: 1) CLAUDE_PLUGIN_ROOT, 2) .agents/elcamargo-flow copiado no projeto, 3) o cache de plugin instalado (versão mais alta). O estado do PROJETO (config.toml, atividades/) continua sempre em .agents, nos três casos.
+# Onde a FERRAMENTA mora: 1) CLAUDE_PLUGIN_ROOT, 2) .agents/elcamargo-ai-flow copiado no projeto, 3) o cache de plugin instalado (versão mais alta). O estado do PROJETO (config.toml, atividades/) continua sempre em .agents, nos três casos.
 PACOTE="${CLAUDE_PLUGIN_ROOT:-}"
-[ -d "$PACOTE" ] || PACOTE="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/.agents/elcamargo-flow"
+[ -d "$PACOTE" ] || PACOTE="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/.agents/elcamargo-ai-flow"
 [ -d "$PACOTE" ] || PACOTE="$(ls -d "$HOME"/.claude/plugins/cache/*/elcamargo-ai-flow/*/ 2>/dev/null | sort -V | tail -1)"
 [ -d "$PACOTE" ] || { echo "não achei o elcamargo-ai-flow. Instale com: claude plugin install elcamargo-ai-flow@elcamargo" >&2; }
 F="$PACOTE/tools/flow-state/flow_state.py"

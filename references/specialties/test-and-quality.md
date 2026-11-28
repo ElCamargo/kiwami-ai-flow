@@ -24,7 +24,7 @@ navegador costuma trazer `reuseExistingServer` ligado fora da CI: se outro
 projeto já ocupa a porta, ele **anexa no servidor alheio** e mede a aplicação
 errada, em silêncio.
 
-Aconteceu no backoffice em 09/2026: um `next-server` de outro produto segurava a
+Aconteceu no portal em 09/2026: um `next-server` de outro produto segurava a
 porta, e a execução reprovou 395 verificações sem uma única linha que dissesse
 que estava olhando outro frontend.
 

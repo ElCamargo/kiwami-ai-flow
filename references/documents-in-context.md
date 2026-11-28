@@ -14,7 +14,7 @@ que é de quem dispara.
 
 ## O caso medido, em 30/09/2026
 
-Sessão `acme-backoffice-90`, card 1052, step 9. Medido nos
+Sessão `acme-portal-90`, card 1052, step 9. Medido nos
 transcritos, sem abrir número nenhum:
 
 - a frente `implemented-business-reviewer` pegou o CPF de teste com `grep` e

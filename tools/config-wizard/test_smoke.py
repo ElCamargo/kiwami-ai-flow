@@ -161,7 +161,7 @@ def main() -> int:
        "a stack sai das dependencias", json.dumps(d["stack"]))
 
     print("\nMonorepo: a raiz so' orquestra, e a stack mora um nivel abaixo")
-    # Medido contra o acme-backoffice: o `package.json` da raiz tem
+    # Medido contra o acme-portal: o `package.json` da raiz tem
     # `scripts` e ZERO dependencia -- ele chama os subprojetos. Procurar stack
     # so' na raiz devolvia linguagem e framework vazios num repo TypeScript
     # inteiro, e o /config passaria a perguntar o que estava ali do lado.
@@ -193,11 +193,11 @@ def main() -> int:
     raiz3 = cenario()
     git(raiz3, "init", "-q", "-b", "main")
     git(raiz3, "remote", "add", "origin",
-        "https://acme@dev.azure.com/acme/Projeto/_git/github-clone")
+        "https://acmeorg@dev.azure.com/acmeorg/Plataforma/_git/github-clone")
     d = C.detectar(raiz3)
     ok(d["board"]["tipo"] == "azure",
        "um repo chamado `github-clone` no Azure ainda e' Azure", str(d["board"]))
-    ok(d["board"]["org"] == "acme" and d["board"]["projeto"] == "Projeto",
+    ok(d["board"]["org"] == "acmeorg" and d["board"]["projeto"] == "Plataforma",
        "org e projeto saem do caminho da URL", str(d["board"]))
 
     print("\nSem remote, ele NAO adivinha")
@@ -296,7 +296,7 @@ def main() -> int:
         shutil.rmtree(d, ignore_errors=True)
 
     print("\nO `definir` grava TIPO, e nao texto -- o interruptor tem que desligar")
-    # Medido ao ligar a publicacao no backoffice: `definir ... true` escrevia
+    # Medido ao ligar a publicacao no portal: `definir ... true` escrevia
     # `= "true"`, uma STRING. Em Python string nao vazia e' verdadeira, entao
     # `"false"` tambem seria -- o desligar ligava, e ninguem descobriria por
     # tentativa: descobriria por um `docs/` que continua sendo regravado depois
@@ -375,6 +375,65 @@ def main() -> int:
     except C.ConfigError as exc:
         ok("figma_escrita" in str(exc),
            "chave fora do esquema e' recusada, e a mensagem sugere a certa")
+
+    print("\nOtimizar: grafo, janela e workers, detectados, sem gravar nada")
+    ok(C.workers_sugeridos(16, 10) == 2 and C.workers_sugeridos(8, 4) == 1
+       and C.workers_sugeridos(64, 16) == 4 and C.workers_sugeridos(32, 2) == 1
+       and C.workers_sugeridos(None, 8) == 2,
+       "workers: 8 GB por worker, de 1 a 4, e nunca todos os nucleos")
+    _env = {k: os.environ.get(k) for k in ("CLAUDE_CONFIG_DIR", "XDG_CONFIG_HOME",
+                                            "GIT_CONFIG_GLOBAL", "CLAUDE_CODE_AUTO_COMPACT_WINDOW")}
+    _which, _mem = C.shutil.which, C._memoria_gb
+    try:
+        r0 = cenario()
+        os.environ.pop("CLAUDE_CODE_AUTO_COMPACT_WINDOW", None)
+        os.environ["CLAUDE_CONFIG_DIR"] = str(r0 / "cfg")
+        os.environ["XDG_CONFIG_HOME"] = str(r0 / "xdg")
+        os.environ["GIT_CONFIG_GLOBAL"] = str(r0 / "xdg" / "gitconfig")
+        (r0 / "cfg").mkdir()
+        (r0 / "cfg" / "settings.json").write_text('{"autoCompactWindow": 200000}', encoding="utf-8")
+        raiz = r0 / "repo"
+        raiz.mkdir()
+        git(raiz, "init", "-q")
+        git(raiz, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "i")
+        C.shutil.which = lambda nome: None if nome == "graphify" else _which(nome)
+        C._memoria_gb = lambda: 32.0
+        o = C.otimizar(raiz)
+        g, j, w = o["itens"]
+        ok(not g["pronto"] and "graphifyy" in g["comandos"][0]
+           and "info/exclude" in g["comandos"][1] and g["comandos"][2].endswith("graphify ."),
+           "sem graphify: instala, poe graphify-out/ no exclude ANTES de construir", g["comandos"])
+        ok(not (raiz / "graphify-out").exists() and not (raiz / ".claude").exists(),
+           "otimizar so' propoe: nao instala, nao constroi, nao grava")
+        ok(j["pronto"] and "200 mil" in j["detectado"],
+           "janela: maquina em 200k e nada medido, nada a mudar", j)
+        ok(w["pronto"] and "depois que o config existir" in w["proposta"],
+           "workers sem config: diz o numero e espera o config")
+        (raiz / "graphify-out").mkdir()
+        (raiz / "graphify-out" / "graph.json").write_text("{}", encoding="utf-8")
+        subprocess.run(["sh", "-c", g["comandos"][1]], cwd=raiz, check=False)
+        C.shutil.which = lambda nome: "/bin/graphify" if nome == "graphify" else _which(nome)
+        (raiz / ".agents").mkdir()
+        shutil.copyfile(EXEMPLO, raiz / ".agents" / "config.toml")
+        o = C.otimizar(raiz)
+        g, _, w = o["itens"]
+        ok(g["pronto"] and "fresco" in g["detectado"], "grafo fresco e ignorado: pronto", g)
+        ok(not w["pronto"] and "max_workers_teste 4" in w["comandos"][0],
+           "workers: 32 GB e config em 2 propoe 4, pelo definir", w)
+        subprocess.run(w["comandos"][0], shell=True, check=False, capture_output=True)
+        ok(C.otimizar(raiz)["itens"][2]["pronto"], "o comando proposto resolve o item")
+        try:
+            C.otimizar(r0 / "nao-existe")
+            ok(False, "raiz que nao existe e' recusada")
+        except C.ConfigError:
+            ok(True, "raiz que nao existe e' recusada")
+    finally:
+        C.shutil.which, C._memoria_gb = _which, _mem
+        for k, v in _env.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
 
     print()
     if falhas:

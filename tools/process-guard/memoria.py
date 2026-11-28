@@ -3,7 +3,7 @@
 
     python3 memoria.py          (ou `fila_pesada.py memoria`)
 
-Em 18/11/2026 o backoffice pediu isto: a fila recusava por memória e
+Em 18/11/2026 o portal pediu isto: a fila recusava por memória e
 mostrava os cinco maiores processos pelo nome (`node`, `claude`,
 `com.apple.Virtualization.VirtualMachine`), sem dizer de qual sessão ou
 worktree cada um era, nem que a VM do Docker era 1,6 GB do total.

@@ -323,7 +323,7 @@ metrics.py conjunto <ids ou caminhos de JSON já coletados>
 
 Ele recebe os registros, de quantos `.agents/` forem. Isso não é preguiça de
 descoberta: um conjunto real atravessa projeto — a mesma demanda rodando no
-backoffice e no aplicativo móvel são duas atividades, em dois `.agents/`,
+portal web e no aplicativo móvel são duas atividades, em dois `.agents/`,
 e nenhum `projeto.json` sozinho as contém.
 
 **O que soma:** tokens, custo, turnos, agentes. É consumo, e aconteceu.

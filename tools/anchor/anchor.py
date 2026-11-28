@@ -275,9 +275,11 @@ def aviso_de_troca(agents: Path, evento: dict, ids: set[str]) -> str | None:
         "ela preferir seguir, siga sem insistir."
     )
     if _maquina_compacta() is False:
-        texto += (" Esta máquina também só compacta sozinha perto de 1 milhão; diga "
-                  "que `python3 " + str(Path(__file__).resolve().parents[1] / "doctor"
-                                         / "compactacao.py") + " ligar` compacta em 200 mil.")
+        texto += (" Aqui a conversa também só compacta sozinha perto de 1 milhão (nem a "
+                  "máquina nem este projeto têm valor); diga que `python3 "
+                  + str(Path(__file__).resolve().parents[1] / "doctor" / "compactacao.py")
+                  + " ligar` compacta em 200 mil na máquina, e `ligar --projeto .` só "
+                  "neste repositório.")
     return texto
 
 

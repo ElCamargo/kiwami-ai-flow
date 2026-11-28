@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# Instala o elcamargo-flow no projeto atual.
+# Instala o elcamargo-ai-flow no projeto atual.
 #
 # Cria os symlinks que Claude Code e Codex usam para descobrir skills e agents,
 # confere o config e valida o ferramental. Idempotente: rode quantas vezes
 # quiser.
 #
-#   .agents/elcamargo-flow/install.sh              liga
-#   .agents/elcamargo-flow/install.sh --desligar   desliga
-#   .agents/elcamargo-flow/install.sh --status     mostra em qual estado está
-#   .agents/elcamargo-flow/install.sh --compactar  liga a compactação em 200 mil
+#   .agents/elcamargo-ai-flow/install.sh              liga
+#   .agents/elcamargo-ai-flow/install.sh --desligar   desliga
+#   .agents/elcamargo-ai-flow/install.sh --status     mostra em qual estado está
+#   .agents/elcamargo-ai-flow/install.sh --compactar [N|auto]  compactação da máquina (200 mil se omitido)
 #                                                    NESTA MÁQUINA (~/.claude/settings.json)
 #
 # Ligar e desligar mexe SÓ nos symlinks de descoberta. O pacote em si nunca é
@@ -80,17 +80,17 @@ contar_links() {
 if [[ "$MODO" == "--status" ]]; then
   n="$(contar_links)"
   if [[ "$n" -eq 0 ]]; then
-    echo "elcamargo-flow: DESLIGADO — o pacote está no disco e invisível para as sessões."
+    echo "elcamargo-ai-flow: DESLIGADO — o pacote está no disco e invisível para as sessões."
     echo "  Para ligar: $0"
   else
-    echo "elcamargo-flow: LIGADO — $n link(s) de descoberta assets."
+    echo "elcamargo-ai-flow: LIGADO — $n link(s) de descoberta assets."
     echo "  Para desligar: $0 --desligar"
   fi
   exit 0
 fi
 
 if [[ "$MODO" == "--desligar" ]]; then
-  echo "elcamargo-flow — desligando"
+  echo "elcamargo-ai-flow — desligando"
   removidos=0
   # Com escopo, o desligar respeita o escopo — e o `~/.codex/skills`, que é
   # global, fica de fora: ele não é desta pasta, é da máquina.
@@ -161,22 +161,23 @@ PY
   exit 0
 fi
 
-# A compactação antecipada é da MÁQUINA, não do projeto: mora no
-# `~/.claude/settings.json` de quem usa, e reinstalar o pacote não a leva junto.
-# Por isso é um modo à parte, que só roda quando a pessoa pede — mexer na config
-# global de alguém sem ela pedir não é papel de instalador. O porquê e os
-# números estão em `tools/doctor/compactacao.py`.
+# A compactação antecipada da MÁQUINA mora no `~/.claude/settings.json` de quem
+# usa, e reinstalar o pacote não a leva junto. Por isso é um modo à parte, ou
+# uma pergunta na instalação interativa: mexer na config global de alguém sem
+# ela pedir não é papel de instalador. O valor de UM projeto (desde 2.86.0) é
+# `compactacao.py ligar --projeto` ou `recalibrar`. O porquê e os números estão
+# em `tools/doctor/compactacao.py`.
 if [[ "$MODO" == "--compactar" ]]; then
   python3 "$PACOTE/tools/doctor/compactacao.py" ligar ${2:+--valor "$2"}
   exit $?
 fi
 
 if [[ "$MODO" != "ligar" ]]; then
-  echo "uso: $0 [--desligar | --status | --compactar [tokens]]" >&2
+  echo "uso: $0 [--desligar | --status | --compactar [tokens|auto]]" >&2
   exit 2
 fi
 
-echo "elcamargo-flow"
+echo "elcamargo-ai-flow"
 echo "  pacote:  $PACOTE"
 echo "  agents:  $AGENTS"
 echo "  projeto: $PROJETO"
@@ -440,15 +441,30 @@ fi
 # Não conta como falha: o fluxo funciona sem ela, só custa mais. Mas é o ajuste
 # de maior efeito no custo (FLOW.md, "O que custa é o contexto acumulado"), e o
 # único que não viaja com o pacote — então o instalador avisa em toda máquina.
-if python3 "$PACOTE/tools/doctor/compactacao.py" conferir >/dev/null 2>&1; then
-  verde "$(python3 "$PACOTE/tools/doctor/compactacao.py" conferir)"
+COMPACTACAO="$PACOTE/tools/doctor/compactacao.py"
+if python3 "$COMPACTACAO" conferir >/dev/null 2>&1; then
+  verde "$(python3 "$COMPACTACAO" conferir | head -1)"
+elif [[ -t 0 && -t 1 ]]; then
+  # Instalação na mão, com alguém no teclado: pergunta uma vez. A resposta é o
+  # "sim" que mexer no settings global exige. Por script, sem terminal, só avisa.
+  amarelo "esta máquina só compacta a conversa perto de 1 milhão de tokens"
+  echo "       cada resposta relê o contexto inteiro até lá. Compactar antes, na máquina toda?"
+  echo "       [1] 200 mil (recomendado)  [2] 400 mil  [3] auto  [n] não mexer"
+  read -r -p "       escolha [1]: " RESPOSTA || RESPOSTA=n
+  case "${RESPOSTA:-1}" in
+    1) python3 "$COMPACTACAO" ligar --valor 200000 | sed 's/^/       /' ;;
+    2) python3 "$COMPACTACAO" ligar --valor 400000 | sed 's/^/       /' ;;
+    3) python3 "$COMPACTACAO" ligar --valor auto | sed 's/^/       /' ;;
+    *) echo "       nada mudou. Depois: $0 --compactar [200k|400k|auto]" ;;
+  esac
+  echo "       um projeto que precise de mais: python3 $COMPACTACAO recalibrar --projeto <repo>"
 else
   amarelo "esta máquina só compacta a conversa perto de 1 milhão de tokens"
   echo "       cada resposta relê o contexto inteiro até lá. Para compactar em 200 mil:"
   echo "       $0 --compactar"
 fi
 
-VENV_RELATORIO="$HOME/.cache/elcamargo-flow/venv"
+VENV_RELATORIO="$HOME/.cache/elcamargo-ai-flow/venv"
 if [[ -x "$VENV_RELATORIO/bin/python" ]] &&
    "$VENV_RELATORIO/bin/python" -c "import reportlab" 2>/dev/null; then
   verde "reportlab disponível em $VENV_RELATORIO"

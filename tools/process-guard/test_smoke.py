@@ -17,6 +17,7 @@ import socket
 import signal
 import subprocess
 import sys
+import shutil
 import tempfile
 import time
 from pathlib import Path
@@ -216,7 +217,7 @@ def main() -> int:
         # fora o cenario que ORIGINOU a medida: a maquina trava, leva a sessao
         # junto, `--parar` nunca roda, e a atividade chega ao portao 10 sem uma
         # palavra sobre memoria -- agora com a APARENCIA de tratado, porque a
-        # ferramenta existe. Achado por acme-backoffice-0f com
+        # ferramenta existe. Achado por acme-portal-0f com
         # `kill -9` no proprio amostrador.
         subprocess.run([sys.executable, str(FLOW), "iniciar", "R3",
                         "--titulo", "Rev3", "--trilha", "revisao"],
@@ -348,7 +349,7 @@ def main() -> int:
 
         print("\n`auditar` marca no proprio arquivo o que nao e' medida")
         # A recusa do `--parar` protege o futuro; o passado fica em disco.
-        # Sugerido por `acme-backoffice-23` em 14/09/2026.
+        # Sugerido por `acme-portal-23` em 14/09/2026.
         for nome, corpo in (
             ("VELHA1", {"amostras": 1, "picos": {"frente_gb": 0.44}}),
             ("VELHA2", {"amostras": 9, "picos": {"frente_gb": 1.2},
@@ -400,7 +401,7 @@ def main() -> int:
         # quebrada pela FORMA; esta pega pela GRANDEZA. O episodio de 11 a
         # 14/09/2026 durou tres dias porque 0,44 GB parecia plausivel lido
         # sozinho -- o mesmo repo vinha medindo 4,5 a 5,6 GB. Apontado por
-        # `acme-backoffice-23`, que mediu a razao: 11x.
+        # `acme-portal-23`, que mediu a razao: 11x.
         (raiz / ".agents" / "atividades" / "SERIE.md").write_text("\n".join(
             f"| 2026-09-1{i} 10:00:00 | memoria | ok | frente pico 5.0 GB, "
             f"1000 amostras |" for i in range(1, 5)) + "\n", encoding="utf-8")
@@ -588,6 +589,7 @@ def main() -> int:
 
     testar_fila()
     testar_memoria()
+    testar_comando_fila()
 
     print()
     if falhas:
@@ -680,6 +682,157 @@ def testar_memoria() -> None:
            "`fila_pesada.py memoria` sem Docker no PATH: lê a máquina e diz", r.stdout + r.stderr)
 
 
+def testar_comando_fila() -> None:
+    """O comando `fila`, de qualquer terminal ou IDE (2.85.0).
+
+    Até a 2.84.0 a fila só valia dentro do Claude Code. O `npm test` do
+    terminal entrava junto com a suíte de uma sessão.
+    """
+    sys.path.insert(0, str(AQUI))
+    import fila_pesada as F
+
+    lancador_fonte = AQUI / "fila"
+    print("\ncomando fila: o gancho reconhece `fila <cmd>` como dentro da fila")
+    casos = {
+        "fila 'npx jest --maxWorkers=2'": [("jest", True, True)],
+        "fila npx jest --maxWorkers=2": [("jest", True, True)],
+        "fila --raia curta -- npm run build": [("npm run build", True, True)],
+        "fila --espera=900 npx jest --maxWorkers=2": [("jest", True, True)],
+        "fila --espera 900 -- 'npm run build && npm test'":
+            [("npm run build", True, True), ("npm test", True, True)],
+        "FOO=1 ~/.local/bin/fila npm test --raia curta": [("npm test", True, True)],
+        "fila npx jest": [("jest", True, False)],
+        "grep fila log && npx jest --maxWorkers=2": [("jest", False, True)],
+        "fila estado": [],
+        "fila --onde": [],
+        "fila": [],
+    }
+    for cmd, esperado in casos.items():
+        achado = [(a["rotulo"], a["na_fila"], a["limitado"]) for a in F.analisar(cmd)]
+        checar(achado == esperado, f"`{cmd}` → {esperado or 'não pesado'}", str(achado))
+
+    pasta = Path(tempfile.mkdtemp(prefix="fila-cmd-"))
+    medida = pasta / "medida.json"
+    medida.write_text(json.dumps({"swap_usado": 0.5, "swap_total": 5.0,
+                                  "saida_mb_s": 0.0, "folga_pct": 60}), encoding="utf-8")
+    casa = pasta / "casa"
+    casa.mkdir()
+    base = {**os.environ, "HOME": str(casa), "ELCAMARGO_FILA_DIR": str(pasta),
+            "ELCAMARGO_FILA_MEDIDA_TESTE": str(medida), "ELCAMARGO_VIGIA_S": "0.3"}
+    for k in ("ELCAMARGO_FILA_DONO", "ELCAMARGO_SWAP_FORCAR", "ELCAMARGO_FILA_PESADA",
+              "ELCAMARGO_SWAP_TETO_GB", "ELCAMARGO_FILA_SALTOU", "ELCAMARGO_VIGIA",
+              "ELCAMARGO_FILA_PY", "CLAUDE_CONFIG_DIR"):
+        base.pop(k, None)
+
+    def rodar(prog: Path, *args, **env) -> subprocess.CompletedProcess:
+        return subprocess.run([sys.executable, str(prog), *args], capture_output=True,
+                              text=True, encoding="utf-8", errors="replace",
+                              env={**base, **env}, timeout=60)
+
+    def gancho(comando: str) -> subprocess.CompletedProcess:
+        evento = {"tool_name": "Bash", "tool_input": {"command": comando}}
+        return subprocess.run([sys.executable, str(FILA), "portao"], input=json.dumps(evento),
+                              capture_output=True, text=True, env=base, timeout=30)
+
+    r = gancho("fila 'npx jest --maxWorkers=2'")
+    checar(r.returncode == 0 and not r.stderr, "o gancho deixa passar `fila` com limite", r.stderr)
+    r = gancho("fila npx jest")
+    checar(r.returncode == 2 and "fora da fila" not in r.stderr and "--maxWorkers=2" in r.stderr,
+           "`fila npx jest`: dentro da fila, mas recusa pelo limite de workers", r.stderr)
+
+    print("\ncomando fila: o lançador")
+    pelo_env = {"ELCAMARGO_FILA_PY": str(FILA)}
+    r = rodar(lancador_fonte, "echo", "ok com espaço", **pelo_env)
+    checar(r.returncode == 0 and r.stdout.strip() == "ok com espaço"
+           and "Com a vez na raia longa" in r.stderr,
+           "`fila echo ...` roda dentro da fila, palavra por palavra", r.stdout + r.stderr)
+    r = rodar(lancador_fonte, "echo a && echo b", **pelo_env)
+    checar(r.returncode == 0 and r.stdout.split() == ["a", "b"],
+           "uma palavra só entre aspas roda no shell", r.stdout + r.stderr)
+    r = rodar(lancador_fonte, "--raia", "curta", "--", "echo", "x", **pelo_env)
+    checar(r.returncode == 0 and "raia curta" in r.stderr, "`--raia curta` chega à fila", r.stderr)
+    r = rodar(lancador_fonte, "sh", "-c", "exit 7", **pelo_env)
+    checar(r.returncode == 7, "devolve a saída do comando", str(r.returncode))
+    r = rodar(lancador_fonte, "estado", **pelo_env)
+    checar("fila longa" in r.stdout, "`fila estado` passa ao estado", r.stdout + r.stderr)
+    for args, nome in ((["--foo", "x"], "opção desconhecida"), (["--raia"], "precisa de um valor"),
+                       (["--raia", "curta"], "faltou o comando"), ([], "fila npm test")):
+        r = rodar(lancador_fonte, *args, **pelo_env)
+        checar(r.returncode == 2 and nome in r.stderr, f"`fila {' '.join(args)}` → 2, {nome}",
+               r.stderr)
+    r = rodar(lancador_fonte, "echo", "x", ELCAMARGO_FILA_PY=str(pasta / "nao-ha.py"))
+    checar(r.returncode == 1 and "não achei o fila_pesada.py" in r.stderr,
+           "sem fila_pesada.py, diz onde procurou e sai 1", r.stderr)
+
+    print("\ncomando fila: que versão responde")
+    cache = casa / ".claude" / "plugins" / "cache" / "elcamargo" / "elcamargo-ai-flow"
+    for versao in ("2.9.0", "2.10.0", "2.11.0"):
+        destino = cache / versao / "tools" / "process-guard"
+        destino.mkdir(parents=True)
+        (destino / "fila_pesada.py").write_text(
+            f"import sys\nprint('stub-{versao}', *sys.argv[1:])\n", encoding="utf-8")
+    (cache / "2.11.0" / ".orphaned_at").write_text("1", encoding="utf-8")
+    r = rodar(lancador_fonte, "npm", "test")
+    checar(r.stdout.strip() == "stub-2.10.0 rodar -- npm test",
+           "a mais nova do cache que não está órfã, com `rodar --` na frente", r.stdout + r.stderr)
+    r = rodar(lancador_fonte, "--espera", "9", "npm", "test", "--raia", "x")
+    checar(r.stdout.strip() == "stub-2.10.0 rodar --espera 9 -- npm test --raia x",
+           "opção antes do comando é da fila; depois dele, é do comando", r.stdout)
+
+    print("\ncomando fila: o instalador")
+    instalar = AQUI / "instalar_fila.sh"
+    casa2 = pasta / "casa2"
+    casa2.mkdir()
+    py_bom = Path(shutil.which("python3") or sys.executable)
+    quebrado = pasta / "quebrado"
+    quebrado.mkdir()
+    (quebrado / "python3").write_text("#!/bin/sh\necho stub do xcode >&2\nexit 1\n")
+    (quebrado / "python3").chmod(0o755)
+    r = subprocess.run(["bash", str(instalar)], capture_output=True, text=True, timeout=60,
+                       env={**base, "HOME": str(casa2), "PATH": f"{quebrado}:/usr/bin:/bin"})
+    checar(r.returncode == 1 and "não roda" in r.stderr
+           and not (casa2 / ".local" / "bin" / "fila").exists(),
+           "python3 do PATH que não roda (o stub do Xcode): recusa, e não instala",
+           r.stdout + r.stderr)
+    env_i = {**base, "HOME": str(casa2), "PATH": f"{py_bom.parent}:/usr/bin:/bin"}
+    r = subprocess.run(["bash", str(instalar)], capture_output=True, text=True, env=env_i, timeout=60)
+    instalado = casa2 / ".local" / "bin" / "fila"
+    checar(r.returncode == 0 and instalado.is_file() and os.access(instalado, os.X_OK),
+           "instala ~/.local/bin/fila, executável", r.stdout + r.stderr)
+    checar(instalado.read_text(encoding="utf-8").startswith(f"#!{py_bom.parent / 'python3'}\n"),
+           "o shebang é o python que rodou, e não o `env python3`",
+           instalado.read_text(encoding="utf-8")[:80])
+    r2 = subprocess.run([str(instalado), "--onde"], capture_output=True, text=True, timeout=30,
+                       env={**base, "HOME": str(casa2), "PATH": f"{quebrado}:/usr/bin:/bin"})
+    checar(r2.returncode == 0 and Path(r2.stdout.strip()) == FILA,
+           "chamado com PATH mínimo, com o stub na frente, ainda roda", r2.stdout + r2.stderr)
+    checar("não está no PATH" in r.stdout, "avisa quando ~/.local/bin não está no PATH", r.stdout)
+    checar(not (casa2 / ".claude").exists(), "não cria nem toca o ~/.claude")
+    r = rodar(instalado, "--onde", HOME=str(casa2))
+    checar(r.returncode == 0 and Path(r.stdout.strip()) == FILA,
+           "sem plugin no cache, a regra vem do pacote de onde instalou", r.stdout + r.stderr)
+    r = rodar(instalado, "echo", "instalado", HOME=str(casa2))
+    checar(r.returncode == 0 and r.stdout.strip() == "instalado",
+           "e o comando instalado roda pela fila", r.stdout + r.stderr)
+    velho = casa2 / ".claude" / "plugins" / "cache" / "m" / "elcamargo-ai-flow" / "2.9.0"
+    (velho / "tools" / "process-guard").mkdir(parents=True)
+    (velho / "tools" / "process-guard" / "fila_pesada.py").write_text("print('velho')\n")
+    r = rodar(instalado, "--onde", HOME=str(casa2))
+    checar(Path(r.stdout.strip()) == FILA,
+           "cache mais velho que o pacote: o pacote ganha", r.stdout)
+    novo = velho.with_name("99.0.0")
+    shutil.copytree(velho, novo)
+    r = rodar(instalado, "--onde", HOME=str(casa2))
+    checar(r.stdout.strip().startswith(str(novo)), "cache mais novo: o cache ganha", r.stdout)
+    r = subprocess.run(["bash", str(instalar)], capture_output=True, text=True, env=env_i, timeout=60)
+    checar(r.returncode == 0 and not list(instalado.parent.glob("fila.anterior-*")),
+           "instalar de novo, igual, não gera .anterior", r.stdout + r.stderr)
+    instalado.write_text("#!/bin/sh\necho outro\n")
+    r = subprocess.run(["bash", str(instalar)], capture_output=True, text=True, env=env_i, timeout=60)
+    checar(len(list(instalado.parent.glob("fila.anterior-*"))) == 1 and "diferente" in r.stdout,
+           "um `fila` diferente vira .anterior", r.stdout + r.stderr)
+
+
 def testar_fila() -> None:
     """A fila da máquina, o portão da memória (2.64.0) e a vigia (2.65.0).
 
@@ -722,7 +875,7 @@ def testar_fila() -> None:
            "limite de workers lido por runner (jest, vitest, playwright)")
 
     print("\nfila: script de nome neutro, lido no package.json (2.81.0)")
-    # Em 18/11/2026 o `npm --prefix frontend run gate` do backoffice rodava
+    # Em 18/11/2026 o `npm --prefix frontend run gate` do portal rodava
     # vitest e playwright, e a fila lia só o nome `gate`.
     proj = Path(tempfile.mkdtemp(prefix="fila-pkg-"))
     (proj / "frontend").mkdir()
@@ -857,7 +1010,7 @@ def testar_fila() -> None:
     memoria(swap_usado=5.8, swap_total=6.0, saida_mb_s=0.0, folga_pct=54)
     r = fila("estado")
     checar(r.returncode == 0 and "deixaria entrar" in r.stdout and "parado" in r.stdout,
-           "swap 5,8 de 6 GB parado com 54% livre (o caso do backoffice): pode", r.stdout)
+           "swap 5,8 de 6 GB parado com 54% livre (o caso do portal): pode", r.stdout)
     memoria(saida_mb_s=4.0)
     r = fila("estado")
     checar(r.returncode == 1 and "RECUSARIA" in r.stdout,
@@ -1047,7 +1200,7 @@ def testar_fila() -> None:
     print("\nfila: o `gates` do step 8 passa por ela")
     raiz = Path(tempfile.mkdtemp(prefix="fila-gates-")).resolve()
     ag = raiz / ".agents"
-    (ag / "elcamargo-flow").mkdir(parents=True)
+    (ag / "elcamargo-ai-flow").mkdir(parents=True)
     (raiz / "bin").mkdir()
     jest = raiz / "bin" / "jest"
     jest.write_text("#!/bin/sh\n[ -n \"$DORME\" ] && sleep \"$DORME\"\n"

@@ -6,7 +6,9 @@
 Prova que o instalar.sh põe o programa, o comando e os três hooks no lugar, que
 rodar duas vezes não duplica nada, que config e hooks de outra pessoa
 sobrevivem, que settings ilegível não é reescrito, e que duas janelas
-instaladas assim conversam de verdade. Sem `node`, sai com 0 dizendo que não
+instaladas assim conversam de verdade: a janela reaberta volta ao registro,
+dois ids com o mesmo prefixo não viram a mesma sessão, registro velho é
+podado, e o `test_rede.py` passa simulando duas máquinas. Sem `node`, sai com 0 dizendo que não
 testou: o interfone não roda sem ele.
 """
 from __future__ import annotations
@@ -17,6 +19,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 AQUI = Path(__file__).resolve().parent
@@ -164,6 +167,232 @@ def main() -> int:
            "e o hook de mensagem entrega a caixa na janela de beta", r.stdout + r.stderr)
         ok((casa / ".interfone" / "dados" / "beta" / "inbox").is_dir(),
            "a mensagem mora em ~/.interfone/dados")
+
+        print("janela reaberta volta ao registro (defeito de 25/11/2026)")
+        dados_dir = casa / ".interfone" / "dados"
+        h = hooks_do_interfone(casa)
+
+        def hook(evento: str, sid: str) -> subprocess.CompletedProcess:
+            return rodar(casa, "sh", "-c", h[evento][0],
+                         entrada=json.dumps({"cwd": str(repo_b), "session_id": sid}), cwd=repo_b)
+
+        def em_beta() -> list[str]:
+            pasta = dados_dir / "_sessoes" / "beta"
+            return sorted(json.loads(f.read_text())["sessao"] for f in pasta.glob("*.json")) if pasta.is_dir() else []
+
+        hook("SessionEnd", "b1")
+        ok("repo-b-b1" not in em_beta(), "o fim da janela dá baixa", str(em_beta()))
+        r = hook("UserPromptSubmit", "b1")
+        ok(r.returncode == 0 and "repo-b-b1" in em_beta(),
+           "o primeiro prompt da janela reaberta a repõe no registro", str(em_beta()) + r.stderr)
+        decisao = json.loads((dados_dir / "_decisoes" / "repo-b-b1.json").read_text())
+        ok(decisao.get("id") == "b1", "a decisão antiga adota o id da janela", str(decisao))
+        hook("SessionEnd", "b1")
+        r = rodar(casa, i, "caixa", "beta", "--sessao", "repo-b-b1", cwd=repo_b)
+        ok("AVISO" not in r.stdout and "repo-b-b1" in em_beta(),
+           "a caixa também repõe quem entrou, sem aviso de não registrada", r.stdout)
+
+        print("dois ids com o mesmo prefixo não viram a mesma sessão")
+        r = hook("SessionStart", "b1ff")
+        ok("--sessao repo-b-b1ff --id b1ff" in r.stdout,
+           "a janela nova com prefixo repetido ganha quatro caracteres", r.stdout)
+        r = rodar(casa, i, "entrar", "--sessao", "repo-b-b1ff", "--id", "b1ff", cwd=repo_b)
+        ok(r.returncode == 0 and {"repo-b-b1", "repo-b-b1ff"} <= set(em_beta()),
+           "as duas ficam no registro", r.stdout + r.stderr)
+        hook("SessionEnd", "b1ff")
+        ok("repo-b-b1" in em_beta() and "repo-b-b1ff" not in em_beta(),
+           "o fim de uma não tira a outra", str(em_beta()))
+
+        print("registro velho é podado")
+        fantasma = dados_dir / "_sessoes" / "beta" / "fantasma.json"
+        fantasma.write_text(json.dumps({"sessao": "fantasma", "papel": "beta", "visto_em": "2026-01-01T00:00:00.000Z",
+                                        "desde": "2026-01-01T00:00:00.000Z"}))
+        hook("UserPromptSubmit", "b1")
+        ok("fantasma" not in em_beta() and "repo-b-b1" in em_beta() and not fantasma.exists(),
+           "sem sinal há dias sai do registro (e o arquivo some); quem fala fica", str(em_beta()))
+
+        print("a caixa é do papel, e não da janela (3.1.0)")
+
+        def enviar(assunto: str, *extra: str) -> str:
+            r = rodar(casa, i, "enviar", "alfa", "beta", assunto, "--sessao", "repo-a-a1", *extra,
+                      entrada="corpo\n")
+            return r.stdout.split("enviado: ")[1].split(" ")[0] if "enviado: " in r.stdout else r.stdout + r.stderr
+
+        info = enviar("aviso informativo para o papel")
+        pede = enviar("pergunta que pede resposta", "--requer-resposta")
+        rodar(casa, i, "ler", "beta", info, "--sessao", "repo-b-b1")
+        r = rodar(casa, i, "ler", "beta", pede, "--sessao", "repo-b-b1")
+        ok("continua aberta" in r.stdout, "ler a que pede resposta avisa que ela segue aberta", r.stdout)
+        rodar(casa, i, "entrar", "--sessao", "repo-b-c2", "--id", "c2", cwd=repo_b)
+        r = hook("UserPromptSubmit", "c2")
+        ok("aviso informativo" not in r.stdout and "pergunta que pede" in r.stdout,
+           "janela nova não herda a informativa que a irmã leu, mas vê a pergunta em aberto", r.stdout)
+        r = rodar(casa, i, "enviar", "beta", "alfa", "a resposta da pergunta", "--sessao", "repo-b-b1",
+                  "--responde-a", pede, entrada="resposta\n")
+        ok("dada por tratada" in r.stdout, "responder dá a pergunta por tratada", r.stdout + r.stderr)
+        r = hook("UserPromptSubmit", "c2")
+        ok("pergunta que pede" not in r.stdout, "e ela sai da caixa da janela irmã", r.stdout)
+        r = rodar(casa, i, "status", pede)
+        ok("TRATADA pelo papel: respondeu por repo-b-b1" in r.stdout, "o status diz quem tratou e como", r.stdout)
+        outra = enviar("outra pergunta, tratada por fora", "--requer-resposta")
+        r = rodar(casa, i, "feito", "beta", outra, "--sessao", "repo-b-c2")
+        ok("tratada" in r.stdout and outra not in rodar(casa, i, "caixa", "beta", "--sessao", "repo-b-b1").stdout,
+           "feito trata para o papel inteiro", r.stdout + r.stderr)
+
+        print("a caixa antiga não volta inteira como novidade")
+        shutil.rmtree(dados_dir / "beta" / "feitas")
+        r = rodar(casa, i, "caixa", "beta", "--sessao", "repo-b-c2")
+        ok("aviso informativo" not in r.stdout and "pergunta que pede" not in r.stdout
+           and "outra pergunta" in r.stdout,
+           "sem feitas/, o histórico reconstrói: lida e respondida saem; feito por fora sem rastro volta",
+           r.stdout)
+        rodar(casa, i, "feito", "beta", outra, "--sessao", "repo-b-c2")
+
+        print("vencida vira uma linha, uma vez")
+        velha = "2026-01-02T10-00-00-000Z-alfa-repo-a-a1"
+        (dados_dir / "beta" / "inbox" / f"{velha}.md").write_text(
+            f"---\nid: {velha}\nde: alfa\nde_sessao: repo-a-a1\npara: beta\nassunto: assunto de janeiro\n"
+            "data: 2026-01-02T10:00:00.000Z\nprioridade: normal\nrequer_resposta: sim\n---\n\nvelha\n")
+        r = hook("UserPromptSubmit", "c2")
+        ok("assunto de janeiro" not in r.stdout and "1 vencida" in r.stdout,
+           "a vencida não é listada: vira contagem", r.stdout)
+        r = hook("UserPromptSubmit", "c2")
+        ok("vencida" not in r.stdout, "e no prompt seguinte ela não volta a ser anunciada", r.stdout)
+        r = rodar(casa, i, "caixa", "beta", "--todas", "--sessao", "repo-b-c2")
+        ok("assunto de janeiro" in r.stdout and "[vencida" in r.stdout, "caixa --todas ainda a mostra", r.stdout)
+
+        print("esperar só termina com mensagem")
+        env_e = {**os.environ, "HOME": str(casa)}
+        env_e.pop("INTERFONE_RAIZ", None)
+        env_e.pop("INTERFONE_SESSAO", None)
+
+        def esperar(*extra: str) -> subprocess.Popen:
+            return subprocess.Popen([i, "esperar", "--sessao", "repo-b-c2", "--intervalo", "5", *extra],
+                                    stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env_e)
+
+        p = esperar()
+        time.sleep(1.5)
+        ok(p.poll() is None, "com a caixa sem novidade, ele continua esperando (não acorda à toa)")
+        enviar("chegou durante a espera")
+        try:
+            out, _ = p.communicate(timeout=12)
+        except subprocess.TimeoutExpired:
+            p.kill()
+            out = "(não terminou)"
+        ok(p.returncode == 0 and "chegou durante a espera" in out, "e termina quando a mensagem chega", out)
+        r = hook("UserPromptSubmit", "c2")
+        ok("chegou durante a espera" not in r.stdout or "ja listada" in r.stdout,
+           "o hook seguinte não reanuncia o que o esperar entregou", r.stdout)
+
+        pergunta = rodar(casa, i, "enviar", "beta", "alfa", "beta pergunta a alfa", "--sessao", "repo-b-c2",
+                         "--requer-resposta", entrada="?\n")
+        ok("interfone esperar --sessao repo-b-c2 --responde-a" in pergunta.stdout,
+           "quem pede resposta recebe a receita do esperar", pergunta.stdout)
+        pid = pergunta.stdout.split("enviado: ")[1].split(" ")[0]
+        p = esperar("--responde-a", pid)
+        enviar("isto não é a resposta")
+        time.sleep(1.5)
+        ok(p.poll() is None, "com --responde-a, outra mensagem não acorda")
+        rodar(casa, i, "enviar", "alfa", "beta", "esta é a resposta", "--sessao", "repo-a-a1",
+              "--responde-a", pid, entrada="!\n")
+        try:
+            out, _ = p.communicate(timeout=12)
+        except subprocess.TimeoutExpired:
+            p.kill()
+            out = "(não terminou)"
+        ok(p.returncode == 0 and "esta é a resposta" in out and "isto não é" not in out,
+           "e a resposta acorda", out)
+
+        p = esperar()
+        time.sleep(1)
+        hook("SessionEnd", "c2")
+        try:
+            out, _ = p.communicate(timeout=12)
+        except subprocess.TimeoutExpired:
+            p.kill()
+            out = "(não terminou)"
+        ok(p.returncode == 0 and "saiu do registro" in out and "repo-b-c2" not in em_beta(),
+           "janela fechada encerra o esperar, sem repô-la no registro", out + str(em_beta()))
+
+        print("um escritor por arquivo: pasta em rede, varias maquinas (3.2.0)")
+
+        def em_paralelo(cmds: list[list[str]]) -> list[subprocess.CompletedProcess]:
+            ps = [subprocess.Popen(c, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env_e)
+                  for c in cmds]
+            return [subprocess.CompletedProcess(c, p.wait(), *p.communicate()) for c, p in zip(cmds, ps)]
+
+        nomes = [f"paralela-{n:02d}" for n in range(12)]
+        em_paralelo([[i, "registrar", "beta", n] for n in nomes])
+        ok(set(nomes) <= set(em_beta()),
+           "doze janelas registrando no mesmo instante: nenhuma some", str(sorted(set(nomes) - set(em_beta()))))
+        for n in nomes:
+            rodar(casa, i, "sair", "--sessao", n)
+        ok(not set(nomes) & set(em_beta()), "e cada uma dá a própria baixa", str(em_beta()))
+
+        rs = em_paralelo([[i, "travar", "beta", "branch/disputada", "ate a entrega do step 9", "--sessao", f"t{n}"]
+                          for n in range(8)])
+        donos = [r for r in rs if r.returncode == 0]
+        ok(len(donos) == 1 and all("ja esta travado" in r.stderr for r in rs if r.returncode),
+           "oito travando o mesmo recurso no mesmo instante: exatamente uma ganha",
+           "\n".join(r.stdout + r.stderr for r in rs))
+        dona = donos[0].stdout.split("por ")[1].strip() if donos else "?"
+        r = rodar(casa, i, "travar", "beta", "branch/disputada", "renovo o motivo da minha trava", "--sessao", dona)
+        ok(r.returncode == 0, "a dona renova a própria trava", r.stdout + r.stderr)
+        r = rodar(casa, i, "travas")
+        ok(r.stdout.count("branch/disputada") == 1 and "renovo o motivo" in r.stdout,
+           "a trava com barra no nome aparece uma vez, com o motivo novo", r.stdout)
+        r = rodar(casa, i, "destravar", "branch/disputada", "--sessao", "intrusa")
+        ok(r.returncode != 0 and "nao sua" in r.stderr, "quem não é dona não solta", r.stderr)
+        r = rodar(casa, i, "destravar", "branch/disputada", "--sessao", dona)
+        ok(r.returncode == 0 and "nenhuma trava" in rodar(casa, i, "travas").stdout, "a dona solta", r.stdout + r.stderr)
+
+        inbox = dados_dir / "beta" / "inbox"
+        (inbox / ".meia-mensagem.md.outra-maquina-1-abc.tmp").write_text("---\nid: pela metade")
+        r = rodar(casa, i, "caixa", "beta", "--todas", "--sessao", "repo-b-b1")
+        ok("pela metade" not in r.stdout and "meia-mensagem" not in r.stdout,
+           "o temporário de uma mensagem sendo escrita não aparece na caixa", r.stdout)
+        ok(not [f for f in inbox.iterdir() if f.name.endswith(".tmp") and "outra-maquina" not in f.name],
+           "e o envio não deixa temporário para trás", str(list(inbox.iterdir())))
+
+        porta = dados_dir / ".trava-topologia"
+        porta.mkdir()
+        velho = time.time() - 120
+        os.utime(porta, (velho, velho))
+        r = rodar(casa, i, "ligar", "beta", "alfa")
+        ok(r.returncode == 0 and "retomada" in r.stderr, "porta vazada da topologia é retomada pela idade", r.stderr)
+        porta.mkdir()
+        r = rodar(casa, i, "ligar", "beta", "alfa")
+        ok(r.returncode != 0 and porta.exists(), "e porta recém-criada é respeitada", r.stdout + r.stderr)
+        porta.rmdir()
+
+        print("os JSON únicos da 3.1.0 migram sozinhos")
+        (dados_dir / "sessoes.json").write_text(json.dumps({"papeis": {"beta": [
+            {"sessao": "da-versao-antiga", "visto_em": "2099-01-01T00:00:00.000Z", "desde": "2026-11-01T00:00:00.000Z"},
+            {"sessao": "repo-b-b1", "visto_em": "2026-11-01T00:00:00.000Z", "desde": "2026-11-01T00:00:00.000Z"}]}}))
+        (dados_dir / "decisoes.json").write_text(json.dumps({"antiga-janela": {"estado": "recusou", "em": "x"},
+                                                            "repo-b-b1": {"estado": "recusou", "em": "x"}}))
+        (dados_dir / "travas.json").write_text(json.dumps({"travas": [
+            {"recurso": "doc/antigo", "papel": "beta", "sessao": "da-versao-antiga",
+             "motivo": "trava de antes da migracao", "desde": "2026-11-01T00:00:00.000Z"}]}))
+        r = rodar(casa, i, "travas")
+        ok("doc/antigo" in r.stdout, "a trava antiga continua valendo", r.stdout + r.stderr)
+        ok("da-versao-antiga" in em_beta(), "a sessão antiga entra no registro novo", str(em_beta()))
+        ok(json.loads((dados_dir / "_decisoes" / "antiga-janela.json").read_text())["estado"] == "recusou",
+           "a decisão antiga vira arquivo próprio")
+        ok(json.loads((dados_dir / "_decisoes" / "repo-b-b1.json").read_text())["estado"] == "entrou",
+           "o que já existe no formato novo ganha do antigo")
+        ok(not (dados_dir / "sessoes.json").exists() and (dados_dir / "sessoes.json.migrado-3.2.0").exists()
+           and (dados_dir / "travas.json.migrado-3.2.0").exists(),
+           "o original fica guardado como .migrado-3.2.0", str(sorted(x.name for x in dados_dir.iterdir())))
+
+    print("o teste de rede, simulando duas maquinas nesta (test_rede.py --simular)")
+    env_r = {**os.environ}
+    env_r.pop("INTERFONE_RAIZ", None)
+    env_r.pop("INTERFONE_SESSAO", None)
+    r = subprocess.run([sys.executable, str(AQUI / "test_rede.py"), "--simular"], text=True,
+                       capture_output=True, env=env_r, timeout=900)
+    ok(r.returncode == 0 and "tudo ok" in r.stdout, "as duas maquinas simuladas passam em todas as fases",
+       "\n".join(l for l in r.stdout.splitlines() if "FALHA" in l or "ABORTOU" in l) or r.stdout[-600:] + r.stderr[-300:])
 
     print()
     if FALHAS:

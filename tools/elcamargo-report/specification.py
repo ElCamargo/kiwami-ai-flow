@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Assemble a functional specification in the Elcamargo house layout.
+"""Assemble a functional specification in the house layout.
 
 Input is the same Markdown every skill already writes; what changes is the
 wrapper: cover, addressee page, confidentiality term, table of contents, and
@@ -18,7 +18,7 @@ from pathlib import Path
 from reportlab.lib.units import mm
 from reportlab.platypus import KeepTogether, NextPageTemplate, PageBreak, Paragraph, Spacer
 
-import elcamargo_standard as pp
+import document_standard as pp
 from markdown_pdf import (ReportError, desaspar, inline,  # noqa: F401
                           sanitizar, valor_de_front_matter,
                           separar_front_matter)
@@ -59,7 +59,7 @@ def montar(texto: str, cfg: dict, logo_cliente: str | None = None):
     )
     f = esp.flowables
     cliente = cfg.get("cliente", "")
-    fornecedor = cfg.get("fornecedor", {}).get("nome", "Elcamargo")
+    fornecedor = cfg.get("fornecedor", {}).get("nome", "")
 
     # 1. Cover, drawn entirely by the page template.
     f.append(NextPageTemplate("corpo"))

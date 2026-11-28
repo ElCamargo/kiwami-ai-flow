@@ -38,7 +38,7 @@ import urllib.request
 from pathlib import Path
 
 API = "https://api.figma.com"
-CAMINHO_TOKEN = Path.home() / ".config" / "elcamargo-flow" / "figma-token"
+CAMINHO_TOKEN = Path.home() / ".config" / "elcamargo-ai-flow" / "figma-token"
 LIMITE_RESUMO = 400
 
 
