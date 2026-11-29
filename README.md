@@ -28,7 +28,7 @@ protege é esta linha estar escrita.
 ## O que tem aqui
 
 ```
-elcamargo-flow/
+elcamargo-ai-flow/
 ├── FLOW.md                      o contrato do fluxo
 ├── config.example.toml          template do config de projeto
 ├── install.sh                   symlinks + validação
@@ -116,16 +116,19 @@ Atualizar é `claude plugin update elcamargo-ai-flow@elcamargo`.
 
 ### Alternativa: cópia dentro do projeto
 
-1. Copie `elcamargo-flow/` para o `.agents/` do projeto.
-2. `cp elcamargo-flow/config.example.toml .agents/config.toml` e ajuste.
-3. Rode `elcamargo-flow/install.sh` para criar os symlinks de skills e agents.
-4. Confira: `python3 elcamargo-flow/tools/flow-state/flow_state.py fluxo`.
+1. Copie `elcamargo-ai-flow/` para o `.agents/` do projeto.
+2. Rode `/elcamargo-config`, ou `python3 elcamargo-ai-flow/tools/config-wizard/configure.py iniciar --raiz .`, e ajuste.
+3. Rode `elcamargo-ai-flow/install.sh` para criar os symlinks de skills e agents.
+4. Confira: `python3 elcamargo-ai-flow/tools/flow-state/flow_state.py fluxo`.
 
 O `.agents/` fica fora do versionamento do projeto — é ferramental de IA, não
 entregável. O jeito que funciona é `.git/info/exclude`, que é local e não altera
 nenhum arquivo do repositório do projeto.
 
 ### No Windows
+
+O interpretador do venv do PDF fica em `Scripts\python.exe`, e não em
+`bin/python` como nos comandos acima.
 
 **Rode a suíte antes de confiar.** O pacote é medido em macOS e Linux; três
 defeitos de plataforma só apareceram quando alguém rodou no Windows — a trava do
@@ -161,6 +164,8 @@ bash tools/process-guard/instalar_fila.sh
 ```
 
 Depois, `fila npm test`, `fila 'npm run build && npm test'` ou `fila estado`.
+O comando não muda o `settings.json` e acompanha a versão mais nova do plugin
+sozinho. `fila -h` mostra o resto.
 
 ## Dependências
 
@@ -172,8 +177,8 @@ humano. Instale num venv descartável, para não registrar dependência no ambie
 do projeto:
 
 ```bash
-python3 -m venv ~/.cache/elcamargo-flow/venv \
-  && ~/.cache/elcamargo-flow/venv/bin/python -m pip install reportlab
+python3 -m venv ~/.cache/elcamargo-ai-flow/venv \
+  && ~/.cache/elcamargo-ai-flow/venv/bin/python -m pip install reportlab pypdfium2
 ```
 
 ## Estado
@@ -198,7 +203,7 @@ repositório vale `ELCAMARGO_AGENTS_DIR`.
 ```bash
 python3 tools/flow-state/test_smoke.py                  # estado
 python3 tools/flow-state/test_package.py                # coerência do pacote
-~/.cache/elcamargo-flow/venv/bin/python tools/elcamargo-report/test_smoke.py
+~/.cache/elcamargo-ai-flow/venv/bin/python tools/elcamargo-report/test_smoke.py
 ```
 
 O primeiro roda o ciclo inteiro num diretório temporário, sem tocar no estado

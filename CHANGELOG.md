@@ -6,6 +6,21 @@ ferramenta entrega algo que parece completo e não é** — um total que soma
 zero em silêncio, um portão que passa sem ter conferido, um número velho
 servido como novo. Toda correção dessa família ganha um teste que a reprova.
 
+## 3.2.3 — 29/11/2026
+
+**O README mandava criar o venv do PDF no caminho que o pacote não usa.**
+
+- **O defeito.** O pacote lê o interpretador em `~/.cache/elcamargo-ai-flow/venv`
+  (`install.sh`, `generate.py`), mas o README mandava criar em
+  `~/.cache/elcamargo-flow/venv`. Quem seguisse o texto via "reportlab ausente"
+  em todo `install.sh`, sem saber por quê. O README também chamava a pasta da
+  instalação por cópia de `elcamargo-flow/`, nome que as skills não procuram.
+- **O que mudou.** Só documentação: o caminho do venv (com `pypdfium2`), a nota
+  de que no Windows o interpretador fica em `Scripts\python.exe`, o nome certo da
+  pasta e o `/elcamargo-config` na instalação por cópia, e a frase do `fila`
+  sobre não mexer no `settings.json`.
+- **O que não muda.** Nenhum código.
+
 ## 3.2.2 — 28/11/2026
 
 **O relatório que o step anexa ao card saía sem a empresa que assina.**
