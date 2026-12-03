@@ -59,6 +59,20 @@ nao a sessao inteira.
 A **entrega da caixa**, essa sim, e' mecanismo: chega a cada mensagem sua, sem
 ninguem lembrar de rodar nada.
 
+**A janela parada nao acorda quando chega coisa nova.** A entrega acontece no
+proximo prompt, e sem prompt nao ha entrega. Quem precisa acordar sozinha deixa
+um `interfone esperar` em segundo plano.
+
+**Subagente nao e' a janela (3.2.4).** Um subagente chega aos hooks com o MESMO
+`session_id` da janela que o abriu, e o harness dispara `SessionStart` (source
+`compact`) dentro dele quando o contexto dele compacta. Sem distinguir os dois, o
+hook entregava a mensagem nova ao subagente e a gravava em `anunciadas/` — e a
+janela, no prompt seguinte, so' via "ja listadas nesta sessao" de algo que nunca
+viu. Pelo mesmo caminho, o `SessionEnd` de um subagente daria baixa da janela. O
+harness poe `agent_id` na entrada de todo hook que roda num subagente (na janela
+principal o campo nao existe), e o transcript dele fica numa pasta `subagents/`:
+qualquer um dos dois sinais faz o hook calar, antes de ler o registro.
+
 **Registrado sem entrega e' pior que nao registrado** — parece que alguem esta'
 escutando. Era o estado de toda sessao antes destes hooks.
 

@@ -6,6 +6,23 @@ ferramenta entrega algo que parece completo e não é** — um total que soma
 zero em silêncio, um portão que passa sem ter conferido, um número velho
 servido como novo. Toda correção dessa família ganha um teste que a reprova.
 
+## 3.2.4 — 03/12/2026
+
+**Interfone: subagente não recebe a caixa da janela.**
+
+- **O defeito.** Um subagente chega aos hooks com o mesmo `session_id` da janela
+  que o abriu, e o harness dispara `SessionStart` (source `compact`) dentro dele
+  quando o contexto dele compacta. `hook()` não os diferenciava: entregava ao
+  subagente a mensagem nova da caixa e a gravava em `anunciadas/`. No prompt
+  seguinte, a janela via só "já listadas nesta sessão" de uma mensagem que nunca
+  viu. Pelo mesmo caminho, o `SessionEnd` de um subagente daria baixa da janela.
+  Visto em 01/12/2026, com um subagente do step 8.
+- **A correção.** `hook()` sai sem fazer nada quando a entrada traz `agent_id` ou
+  quando o `transcript_path` está numa pasta `subagents/`, antes de ler o
+  registro. O teste reproduz as duas formas e falha sem a guarda. O
+  `INTERFONE.md` ganha esse parágrafo e o aviso de que a janela parada não
+  acorda sozinha: quem precisa disso deixa um `interfone esperar` em segundo plano.
+
 ## 3.2.3 — 29/11/2026
 
 **O README mandava criar o venv do PDF no caminho que o pacote não usa.**

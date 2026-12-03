@@ -1265,6 +1265,16 @@ function hook(evento, o) {
   let j = {};
   try { j = bruto ? JSON.parse(bruto) : {}; } catch { j = {}; }
 
+  // **Subagente nao e' a janela.** Ele chega com o MESMO session_id dela, e o
+  // harness dispara hook dentro dele (SessionStart:compact quando o contexto do
+  // subagente compacta). Sem esta guarda, em 01/12/2026 um subagente do step 8
+  // de uma janela recebeu o anuncio de uma mensagem de outro papel e a marcou
+  // como anunciada: a janela, no prompt seguinte, so' viu "ja listadas nesta
+  // sessao" de algo que nunca viu. O mesmo caminho daria baixa da janela no
+  // fim de um subagente. O harness poe `agent_id` na entrada de todo hook que
+  // roda num subagente; o transcript em `/subagents/` e' a segunda prova.
+  if (j.agent_id || /[\\/]subagents[\\/]/.test(j.transcript_path || '')) return;
+
   const cwd = resolve(j.cwd || process.env.CLAUDE_PROJECT_DIR || process.cwd());
   const id = j.session_id || process.env.CLAUDE_SESSION_ID || '';
   const doRepo = papelDoRepo(cwd);

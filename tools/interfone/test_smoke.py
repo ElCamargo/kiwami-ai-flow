@@ -172,9 +172,9 @@ def main() -> int:
         dados_dir = casa / ".interfone" / "dados"
         h = hooks_do_interfone(casa)
 
-        def hook(evento: str, sid: str) -> subprocess.CompletedProcess:
+        def hook(evento: str, sid: str, **extra: str) -> subprocess.CompletedProcess:
             return rodar(casa, "sh", "-c", h[evento][0],
-                         entrada=json.dumps({"cwd": str(repo_b), "session_id": sid}), cwd=repo_b)
+                         entrada=json.dumps({"cwd": str(repo_b), "session_id": sid, **extra}), cwd=repo_b)
 
         def em_beta() -> list[str]:
             pasta = dados_dir / "_sessoes" / "beta"
@@ -260,6 +260,24 @@ def main() -> int:
         ok("vencida" not in r.stdout, "e no prompt seguinte ela não volta a ser anunciada", r.stdout)
         r = rodar(casa, i, "caixa", "beta", "--todas", "--sessao", "repo-b-c2")
         ok("assunto de janeiro" in r.stdout and "[vencida" in r.stdout, "caixa --todas ainda a mostra", r.stdout)
+
+        print("subagente não é a janela (defeito de 01/12/2026)")
+        anunciadas = dados_dir / "beta" / "anunciadas" / "repo-b-c2.json"
+        antes = anunciadas.read_text() if anunciadas.exists() else ""
+        enviar("chegou enquanto o subagente compactava")
+        r = hook("SessionStart", "c2", agent_id="a8d1", agent_type="general-purpose", source="compact")
+        ok(r.returncode == 0 and r.stdout.strip() == "",
+           "a compactação de um subagente não recebe a caixa", r.stdout + r.stderr)
+        r = hook("SessionStart", "c2", source="compact",
+                 transcript_path=str(casa / "proj" / "c2" / "subagents" / "agent-x.jsonl"))
+        ok(r.stdout.strip() == "", "nem quando só o transcript diz que é subagente", r.stdout)
+        ok((anunciadas.read_text() if anunciadas.exists() else "") == antes,
+           "e nada fica marcado como anunciado", anunciadas.read_text() if anunciadas.exists() else "")
+        hook("SessionEnd", "c2", agent_id="a8d1")
+        ok("repo-b-c2" in em_beta(), "o fim de um subagente não dá baixa da janela", str(em_beta()))
+        r = hook("UserPromptSubmit", "c2")
+        ok("nova(s)" in r.stdout and "chegou enquanto o subagente compactava" in r.stdout,
+           "o prompt seguinte da janela traz o aviso completo, com o assunto", r.stdout)
 
         print("esperar só termina com mensagem")
         env_e = {**os.environ, "HOME": str(casa)}
