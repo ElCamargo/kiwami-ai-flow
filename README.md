@@ -1,210 +1,141 @@
 # Kiwami AI Flow
 
-Modelo de trabalho com IA: da análise de negócio até a entrega revisada, com
-portões humanos nos pontos em que a decisão é de gente.
+*Read this in [Português](README.pt-BR.md).*
 
-**Este repositório é a ferramenta.** Ele não conhece projeto nenhum: tudo que é
-específico entra pelo `config.toml` de quem instala. O que mora aqui é doutrina,
-skills, subagentes e ferramentas de comando — nunca estado de atividade.
+**A working model for AI-assisted development: from business analysis to a reviewed delivery, with human gates exactly where a human decision belongs.**
 
-- **[FLOW.md](FLOW.md)** — o contrato: os steps, as trilhas, as obrigações de
-  cada skill. Comece por aí.
-- **[config.curto.toml](config.curto.toml)** — o config com que o projeto nasce;
-  **[config.example.toml](config.example.toml)** é a referência de todas as chaves.
-- **[CHANGELOG.md](CHANGELOG.md)** — o que mudou em cada versão.
-- **[references/](references/)** — o manual do ofício, e em
-  [`references/rationale/`](references/rationale/) o porquê de cada skill.
+Kiwami (極み, "the pinnacle") is a plugin for [Claude Code](https://claude.com/claude-code). It turns "ask the AI to build it" into a process you can trust on complex projects: every task is specified before it is coded, reviewed by independent agents, checked by mechanical tools that cannot be talked out of a verdict, and documented as a by-product of the work.
 
-## Convenções
+It is built around one observation: **the dangerous failure of AI-assisted development is not the obvious error, it is the delivery that looks complete and is not** — a total that silently sums to zero, a gate that passes without having checked anything, an old number served as new. Most of this repository exists to make that failure impossible to miss.
 
-**Nome de arquivo e de pasta em inglês, sempre.** O conteúdo é em português;
-o caminho é o que se digita, e a ferramenta pode ser usada fora daqui.
+> This repository is the tool, not a project. It knows nothing about your product: everything specific comes in through the `config.toml` of whoever installs it. What lives here is doctrine, skills, subagents and command-line tools — never task state.
 
-Isto **não** vale para chave de config (`[catraca]`, `[perfis]`, `[metricas]`),
-nome de subcomando (`painel`, `superficie`) nem rótulo de conferência
-(`--ferramenta perfis`). Esses são API: renomeá-los quebraria o `config.toml` e
-os arquivos de atividade de todo projeto já instalado — e a única coisa que os
-protege é esta linha estar escrita.
+## The flow
 
-## O que tem aqui
+Ten steps, three of them human gates (5, 7 and 10). Not every task takes every step: the **track** is chosen by the size and the risk of the work.
+
+```mermaid
+flowchart LR
+    S1["1 · Board<br/>reads the card"] --> S2["2 · Business<br/>review"]
+    S2 --> S3["3 · System<br/>analysis"]
+    S3 --> G5{{"5 · GATE<br/>Is the spec right?"}}
+    G5 --> S6["6 · UX<br/>screens"]
+    S6 --> G7{{"7 · GATE<br/>Is the look right?"}}
+    G7 --> S8["8 · Developer"]
+    S8 --> S9["9 · Delivery<br/>review"]
+    S9 --> G10{{"10 · GATE<br/>Accepted?"}}
+```
+
+| Track | Path | Use it for |
+|---|---|---|
+| `curta` (short) | 1 → 8 → 9 → 10 | A small, well-understood change |
+| `sistema` | 1 → 3 → 5 → 6 → 7 → 8 → 9 → 10 | A feature that needs a written spec |
+| `completa` (full) | 1 → 2 → 3 → 5 → 6 → 7 → 8 → 9 → 10 | A vague business request that needs analysis first |
+| `backend` / `frontend` | with the gates that apply | One card, two deliveries |
+| `revisao` (review) | 1 → 2 → 4 → 9 → 10 | Checking work someone else produced |
+
+Risk is a second axis: if the diff touches authentication, payments, personal data, a migration, a public contract or infrastructure, the security review becomes mandatory and cannot be skipped.
+
+`python3 tools/flow-state/flow_state.py fluxo` prints the steps and tracks currently in force.
+
+## Principles
+
+1. **Hand-off between steps is by file, never by conversation.** A step reads files, writes files and ends. The next step receives the artifact, not the reasoning. This is what lets you pause for days and resume in another session or worktree.
+2. **One step, one fresh subagent.** Context that accumulates is context that costs and drifts. Each step starts lean and reads only what it needs.
+3. **The AI proposes, a person decides at the gates.** A skill never crosses a gate by itself. The gate arrives as a question (at most four clickable cards, real options checked against the code), never as a document to skim.
+4. **Verification is mechanical, not a matter of opinion.** Tools that read the diff, the tests and the config produce a verdict the model cannot argue with: a ratchet that blocks *new* failures while tolerating known ones, a detector for `.only`, static skips and trivial assertions, a check that the tests actually prove the requirements.
+5. **Independent review.** The implementer never reviews itself. Step 9 fans out to six parallel reviewers (code, implemented SDD, implemented business behaviour, security, quality, and one that actually runs the app and uses it like a QA).
+6. **Documentation is a by-product, not a chore.** Specifications (SDDs), traceability matrices and reports are produced by the steps, in Markdown, and exported to PDF only at the boundary with a human.
+7. **Measure it.** Every step records time, tokens, checks and outcomes, and a dashboard rolls them up from project to activity to step to agent.
+
+## What is in the box
 
 ```
 kiwami-ai-flow/
-├── FLOW.md               o contrato do fluxo
-├── config.curto.toml     o config com que o projeto nasce
-├── config.example.toml   todas as chaves, com a explicação: o esquema
-├── install.sh            symlinks + validação
-├── skills/               as que têm porta de entrada
-│   ├── kiwami                               a porta: resolve onde a atividade está
-│   ├── kiwami-config                        configura o projeto por conversa
-│   ├── kiwami-board-git-management          step 1
-│   ├── kiwami-business-analysis-reviewer    step 2
-│   ├── kiwami-system-analyst                step 3
-│   ├── kiwami-system-analysis-reviewer      step 4 (só na trilha revisao)
-│   ├── kiwami-ux-reviewer                   step 6
-│   ├── kiwami-developer                     step 8
-│   └── kiwami-development-reviewer          step 9
-├── agents/               só rodam como subagente de um step
-├── references/           o manual do ofício — o que os componentes sabem
-│   ├── fluxo/            o contrato do fluxo, partido por assunto
-│   ├── specialties/      o que cada subagente sabe da SUA frente
-│   └── rationale/        o porquê de cada skill
-└── tools/                conferência mecânica, em Python sem dependência
+├── FLOW.md               the contract of the flow
+├── config.curto.toml     the config a new project starts with (18 keys)
+├── config.example.toml   every key, explained: the schema
+├── skills/               the entry points
+│   ├── kiwami                          the door: finds where the task is
+│   ├── kiwami-config                   configures a project by conversation
+│   └── kiwami-<step>                   one skill per step
+├── agents/               subagents that only run inside a step
+├── references/           the craft manual: what the components know
+└── tools/                mechanical checks, plain Python (stdlib only)
 ```
 
-`python3 tools/flow-state/flow_state.py fluxo` lista os steps e as trilhas
-valendo; `ls agents tools` mostra o resto. Os números não ficam escritos aqui
-porque mudam a cada versão.
+**The tools, by role:**
 
-Os steps 5, 7 e 10 não têm componente: são portões humanos, e quem os
-atravessa é a pessoa, rodando `avancar`.
-
-**As ferramentas, por papel:**
-
-| Papel | Ferramentas |
+| Role | Tools |
 |---|---|
-| Estado e configuração | `flow-state`, `config-wizard`, `doctor`, `anchor`, `handoff`, `board`, `attach` |
-| Antes de especificar | `already-exists`, `briefing`, `prior-work`, `citations`, `matrix`, `figma` |
-| Travas da execução | `orchestrator-guard`, `gate-guard`, `process-guard`, `tree-guard`, `watch`, `dispatch-guard`, `shadow-leg` |
-| Conferência da entrega | `ratchet`, `honesty`, `profiles`, `outcome`, `doc-mask`, `public-origin` |
-| Medida e relatório | `metrics`, `kiwami-report`, `audit-package` |
-| Da máquina, instalação à parte | `interfone` |
+| State and configuration | `flow-state`, `config-wizard`, `doctor`, `anchor`, `handoff`, `board`, `attach` |
+| Before specifying | `already-exists`, `briefing`, `prior-work`, `citations`, `matrix`, `figma` |
+| Execution guards | `orchestrator-guard`, `gate-guard`, `process-guard`, `tree-guard`, `watch`, `dispatch-guard`, `shadow-leg` |
+| Delivery checks | `ratchet`, `honesty`, `profiles`, `outcome`, `doc-mask`, `public-origin` |
+| Measurement and reports | `metrics`, `kiwami-report`, `audit-package` |
+| Machine-wide, installed separately | `interfone` |
 
-`references/` é o que separa este pacote de um checklist. Cada SKILL.md diz o
-que **fazer**; as referências dizem o que **saber** — as perguntas a fazer, a
-forma de uma boa especificação, a postura quando o projeto não declara convenção
-nenhuma, a escala de severidade comum a todos os revisores. É delas que vem a
-diferença entre um componente que passa nos portões e um que faz um bom
-trabalho.
+A few worth knowing about:
 
-Os agentes são **agent definitions**, não skills, porque só rodam como subagente
-do step que os contém, ou da janela que dispara um step
-(`kiwami-step-runner`). Agent não entra no contexto principal; skill entra, e
-cada skill a mais custa descoberta em toda sessão.
+- **`doc-mask`** keeps CPF/CNPJ-style identifiers out of the model's context, so a document number never travels in a prompt.
+- **`ratchet`** lets a legacy codebase adopt strict gates: known failures are frozen, *new* ones block.
+- **`honesty`** catches tests that cannot fail.
+- **`board`** reads the task from Azure Boards or GitHub Issues, whichever the repository's `git remote` points to — or from neither.
+- **`kiwami-report`** turns Markdown into a PDF for the human boundary, with your company name and registration number in the footer, read from each project's config.
+- **`interfone`** is a small local channel between AI sessions in different repositories (separate install, machine-wide).
 
-## Instalação
+## Install
 
-Como plugin do Claude Code, que é o caminho normal:
+As a Claude Code plugin:
 
 ```bash
 claude plugin marketplace add ElCamargo/kiwami-ai-flow
 claude plugin install kiwami-ai-flow@kiwami
 ```
 
-Depois, no projeto, rode `/kiwami-config`: ele detecta o board pelo host do
-`git remote`, escreve o `.agents/config.toml` e confere com o doutor. Num
-repositório sem config, a própria porta (`/kiwami`) passa pela
-configuração antes: pergunta só o que o repositório não responde e termina
-propondo o grafo, a janela de contexto e os workers do projeto.
+Then, in your project, run `/kiwami-config`. It detects the board from the `git remote`, the gates from your manifest and the stack from your dependencies, asks only about what is a real decision, writes `.agents/config.toml` and verifies it with the doctor.
 
-Atualizar é `claude plugin update kiwami-ai-flow@kiwami`.
+Start a task with `/kiwami <card>`, with free text, or with nothing at all to resume where you stopped.
 
-### Alternativa: cópia dentro do projeto
+Update with `claude plugin update kiwami-ai-flow@kiwami`.
 
-1. Copie `kiwami-ai-flow/` para o `.agents/` do projeto.
-2. Rode `/kiwami-config`, ou `python3 kiwami-ai-flow/tools/config-wizard/configure.py iniciar --raiz .`, e ajuste.
-3. Rode `kiwami-ai-flow/install.sh` para criar os symlinks de skills e agents.
-4. Confira: `python3 kiwami-ai-flow/tools/flow-state/flow_state.py fluxo`.
+**Alternative, without the plugin:** copy `kiwami-ai-flow/` into the project's `.agents/` folder, run `kiwami-ai-flow/install.sh` to create the symlinks for skills and agents, and confirm with `python3 kiwami-ai-flow/tools/flow-state/flow_state.py fluxo`. Keep `.agents/` out of version control with `.git/info/exclude`, which is local and changes no tracked file.
 
-O `.agents/` fica fora do versionamento do projeto — é ferramental de IA, não
-entregável. O jeito que funciona é `.git/info/exclude`, que é local e não altera
-nenhum arquivo do repositório do projeto.
+### Requirements
 
-### No Windows
-
-O interpretador do venv do PDF fica em `Scripts\python.exe`, e não em
-`bin/python` como nos comandos acima.
-
-**Rode a suíte antes de confiar.** O pacote é medido em macOS e Linux; três
-defeitos de plataforma só apareceram quando alguém rodou no Windows — a trava do
-estado não existia, a saída morria em `cp1252` e a leitura de `git` decodificava
-pela região. Estão consertados, e o que ainda não tem prova está dito em
-[`references/windows.md`](references/windows.md).
-
-## O interfone
-
-`tools/interfone/` é o canal entre sessões de IA: duas janelas, de repositórios
-diferentes, trocam mensagens por arquivos locais. **Ele não é ligado pelo plugin
-nem pelo `install.sh`** — vale para a máquina inteira, e instala-se à parte:
-
-```bash
-bash tools/interfone/instalar.sh
-```
-
-O instalador copia o programa para `~/.interfone/`, cria o comando `interfone` e
-acrescenta três hooks ao `~/.claude/settings.json` global, sem duplicar nem mexer
-nos de outras ferramentas. Exige Node. O passo a passo está em
-[`tools/interfone/INSTALAR.md`](tools/interfone/INSTALAR.md) e o funcionamento em
-[`tools/interfone/INTERFONE.md`](tools/interfone/INTERFONE.md).
-
-## A fila de comandos pesados, também fora do Claude Code
-
-Dentro do Claude Code, o gancho do Bash põe o teste e o build na fila da máquina
-(`tools/process-guard/fila_pesada.py`). No seu terminal, na IDE ou num script,
-nada põe. Para entrar na mesma fila de lá, instale o comando `fila`, uma vez por
-máquina:
-
-```bash
-bash tools/process-guard/instalar_fila.sh
-```
-
-Depois, `fila npm test`, `fila 'npm run build && npm test'` ou `fila estado`.
-O comando não muda o `settings.json` e acompanha a versão mais nova do plugin
-sozinho. `fila -h` mostra o resto.
-
-## Dependências
-
-**Nenhuma para o fluxo.** Os scripts de estado e config usam só a stdlib do
-Python 3.11+ (`tomllib`).
-
-O gerador de relatórios precisa de ReportLab, e só é chamado na fronteira com
-humano. Instale num venv descartável, para não registrar dependência no ambiente
-do projeto:
+- Claude Code
+- Python 3.11+ (the flow itself uses only the standard library)
+- Node.js, only for the optional `interfone`
+- `reportlab` in a throwaway virtual environment, only for PDF reports:
 
 ```bash
 python3 -m venv ~/.cache/kiwami-ai-flow/venv \
   && ~/.cache/kiwami-ai-flow/venv/bin/python -m pip install reportlab pypdfium2
 ```
 
-## Estado
+On Windows the virtual environment's interpreter is `Scripts\python.exe`. The package is measured on macOS and Linux; the platform-specific defects found on Windows are fixed, and what still has no proof is listed in [`references/windows.md`](references/windows.md).
 
-Uma atividade é um arquivo em `<.agents>/atividades/<id>.md`, nunca uma linha num
-arquivo compartilhado — worktrees paralelas escreveriam no mesmo lugar.
+## Where to read next
 
-`<.agents>` é sempre o do repositório principal. Nunca resolva por caminho
-relativo; use o script, que já trata os três casos que enganam:
+- **[FLOW.md](FLOW.md)** — the contract: steps, tracks, what every skill must do.
+- **[config.curto.toml](config.curto.toml)** and **[config.example.toml](config.example.toml)** — what a project declares.
+- **[CHANGELOG.md](CHANGELOG.md)** — what changed in each version, and what each defect used to do.
+- **[references/](references/)** — the craft manual, and in [`references/rationale/`](references/rationale/) the reasoning behind each skill.
 
-```bash
-python3 tools/flow-state/flow_state.py caminho
-```
+Most of the documentation is written in Brazilian Portuguese, which is the author's working language. File and folder names are in English; configuration keys and sub-command names are intentionally in Portuguese, because renaming them would break the config and activity files of every installed project.
 
-Os três: uma worktree não carrega `.agents` (é untracked, e vive só no
-repositório principal); `.agents` é um repositório Git próprio, então de dentro
-dele o `git rev-parse` descreve o repositório errado; e fora de qualquer
-repositório vale `KIWAMI_AGENTS_DIR`.
-
-## Teste
+## Tests
 
 ```bash
-python3 tools/flow-state/test_smoke.py                  # estado
-python3 tools/flow-state/test_package.py                # coerência do pacote
-python3 tools/handoff/test_smoke.py                       # formato de passagem
-~/.cache/kiwami-ai-flow/venv/bin/python tools/kiwami-report/test_smoke.py
+python3 tools/flow-state/test_smoke.py      # the activity state engine
+python3 tools/flow-state/test_package.py    # consistency of the package itself
+python3 tools/handoff/test_smoke.py         # the hand-off format
 ```
 
-O primeiro roda o ciclo inteiro num diretório temporário, sem tocar no estado
-real. O segundo confere o que só quebraria na hora de rodar o fluxo: nome de
-skill que não bate com a pasta, step sem componente, agent que ninguém chama.
-O `install.sh` roda os dois.
+The first runs the whole cycle in a temporary directory without touching real state. The second checks what would only break at run time: a skill name that does not match its folder, a step with no component, an agent nobody calls. `install.sh` runs both. The report tool is the only suite that needs the virtual environment above.
 
-O `kiwami-report` é a única que precisa do venv: ela depende do `reportlab`,
-e rodá-la com o `python3` do sistema falha por import — o que se lê como suíte
-quebrada e não é.
+## License and maintenance
 
-## Licença e manutenção
+[MIT](LICENSE). Use it, adapt it, redistribute your copy.
 
-[MIT](LICENSE). Use, adapte e redistribua a sua cópia à vontade.
-
-Este repositório é mantido só pelo autor. Relato de problema por issue é
-bem-vindo; pull request não é aceito — quem quiser mudar a ferramenta faz isso
-no próprio fork.
+This is an open-source project by [Ederson Luiz Camargo](https://github.com/ElCamargo), and it also serves as a portfolio. It is maintained by its author alone: issues are welcome, pull requests are not accepted — if you want to change the tool, fork it.
