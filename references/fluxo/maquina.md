@@ -22,6 +22,7 @@ economia por economia: a máquina conta certo, e não erra sem perceber que erro
 | `tools/anchor/anchor.py --contexto` | Gancho de `PreToolUse` de Bash: grava sessão + subagente de quem vai rodar o comando. O `avancar` 8→9 guarda o do 8, e o 9→10 recusa o mesmo | 8, 9 |
 | `flow_state.py status` no step 9 | Avisa quando o contexto é o que fez o 8, e diz o `model` de cada frente com `[revisao.modelo]` — só vale com veredito `adota` da perna sombra | 9 |
 | `flow_state.py desde-aprovacao` | O que mudou nos artefatos e no código desde a saída do último portão, que o `avancar` e o `concluir` gravam sozinhos | 4, 6, 9 — antes das perguntas do portão |
+| `tools/handoff/handoff.py` | O formato de passagem: `lint` do esquema fechado, `cruzar` com os casos da prosa, `ler --para <papel>` a fatia de cada leitor, `render` para gente, `juntar` o delta, `medir` | 3, 8, 9 |
 | `tools/matrix/matrix.py casos` | O contrato de casos: um por `CT` da SDD, a fase vermelha antes da implementação, o `passa` escrito pela saída da suíte. `conferir-testes` cruza tudo com a SDD | 8, 9 |
 | `tools/gate-guard/gate_guard.py` | Gancho de fim de turno: lembra, uma vez, a janela do step 8 que encerra com portão sem `ok` | 8 |
 | `tools/honesty/honesty.py` | `.only` commitado, pulo estático, asserção trivial, teste que simula o que testa, e quantos casos não rodaram | 8, 9 |
@@ -76,9 +77,8 @@ O número não é meta — perseguir taxa de conversão produz achado fácil inv
 e achado difícil não escrito. Ele existe para a pergunta ser feita, e hoje ela
 não é feita nenhuma vez. Ver `references/outcome.md`.
 
-**O doutor.** O `install.sh` copia o `config.example.toml` — que carrega os
-valores do projeto onde o pacote nasceu — e avisa para ajustar. Quem não ajusta
-leva tudo junto, e nada falha na hora: uma skill de Git declarada e inexistente
+**O doutor.** O `install.sh` copia o `config.curto.toml`, vazio, e avisa para
+preencher. O que falha tarde é o declarado errado: uma skill de Git inexistente
 faz o step 1 delegar para o nada; um gate apontando para script que não existe
 só aparece quando o step 8 tenta rodar.
 

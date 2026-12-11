@@ -11,6 +11,12 @@ behind it, or a subagent that a skill calls and nobody wrote.
 
 from __future__ import annotations
 
+# Nenhum teste lê a camada da máquina de verdade: a pasta vem desta variável,
+# e os subprocessos a herdam (ver `tools/flow-state/config.py`).
+import os as _os, tempfile as _tempfile  # noqa: E401,E402
+_os.environ["ELCAMARGO_CONFIG_DIR"] = _tempfile.mkdtemp(prefix="elcamargo-maquina-")
+_os.environ.pop("ELCAMARGO_ORG_CONFIG", None)
+
 import re
 import sys
 from pathlib import Path
@@ -219,7 +225,7 @@ def a_descoberta_do_caso_e_comando_e_mora_no_step_1() -> None:
     checar("mesmo quando alguém já tiver dito o caso" in " ".join(um.split()),
            "e roda mesmo quando alguém já disse o caso — senão vira coincidência")
 
-    porta = " ".join((PACOTE / "skills" / "elcamargo-ai-flow"
+    porta = " ".join((PACOTE / "skills" / "elcamargo"
                       / "SKILL.md").read_text(encoding="utf-8").split())
     checar("não substitui o step 1" in porta,
            "e a porta sabe que pode adiantar, mas não substituir o step 1")
@@ -268,7 +274,8 @@ def matar_processo_e_por_pid_nunca_por_padrao() -> None:
 
     nove = " ".join((PACOTE / "skills" / "elcamargo-development-reviewer"
                      / "SKILL.md").read_text(encoding="utf-8").split())
-    checar("process_guard.py marcar" in nove,
+    # 3.16.0: o `guarda --inicio` marca árvore, processos e memória de uma vez.
+    checar("guarda <id> --inicio" in nove,
            "e o step 9 marca os processos antes de disparar")
 
 
@@ -572,7 +579,8 @@ def step_tem_cargo_legivel() -> None:
     # O que o codigo decide por step mora em `STEPS` desde 2.62.0, e os mapas
     # se derivam dele. Chave com erro de digitacao some calada da derivacao --
     # `"verificaçao"` nao liga verificacao nenhuma --, por isso a lista fechada.
-    chaves = {"nome", "tipo", "cargo", "confere", "verificacao", "modelo", "dentro_de"}
+    chaves = {"nome", "tipo", "cargo", "confere", "verificacao", "modelo",
+              "modelo_enxuto", "dentro_de"}
     estranhas = sorted({c for d in fs.STEPS.values() for c in d} - chaves)
     checar(not estranhas, f"STEPS só tem chaves conhecidas ({estranhas or 'ok'})")
     for n, d in fs.STEPS.items():
@@ -600,6 +608,10 @@ def step_tem_cargo_legivel() -> None:
            "e o modelo do disparo é o da política vigente")
     checar(all("modelo" in d for d in fs.STEPS.values() if d["tipo"] == "skill"),
            "todo step de skill declara o modelo: nenhum herda da janela mestra")
+    # 3.7.0: o perfil de cota `enxuto` (da máquina) desce SÓ o 8. O 3 decide
+    # arquitetura e o 9 decide severidade — descer um deles é outra política.
+    checar(fs.MODELO_NO_ENXUTO == {8: "sonnet"},
+           "o perfil enxuto troca o modelo só do step 8")
     fonte = (PACOTE / "tools" / "flow-state" / "flow_state.py").read_text(encoding="utf-8")
     checar(not re.search(r"^(CONFERE_O_QUE_O_STEP_PRODUZ|STEPS_DE_VERIFICACAO|"
                          r"MODELO_DO_DISPARO)\b[^=]*=\s*\{\s*\d", fonte, re.M),
@@ -763,7 +775,7 @@ def as_frentes_do_step9_nao_derrubam_a_maquina() -> None:
            "as duas que escrevem rodam em arvore propria")
     checar("não escrevem nada" in nove,
            "e as outras quatro tem o contrato de nao escrever")
-    checar("tree_guard.py marcar" in nove,
+    checar("guarda <id> --inicio" in nove and "ANTES de disparar" in nove,
            "e a arvore e' marcada ANTES do disparo")
     # A tabela de levas lida como "rode estas seis" -- e na volta 2 rodam so' as
     # que falharam. A frente do app apontou a ambiguidade no primeiro uso.
@@ -1040,13 +1052,14 @@ def as_duas_lentes_que_faltavam() -> None:
 
     oito = " ".join((PACOTE / "skills" / "elcamargo-developer" / "SKILL.md"
                      ).read_text(encoding="utf-8").split())
-    checar("honesty.py testes" in oito,
+    # 3.16.0: a varredura roda dentro do `gates`; o step 8 lê o resultado.
+    checar("honestidade.json" in oito,
            "o step 8 varre o que escreveu antes de entregar")
 
     qa = " ".join((PACOTE / "agents" / "elcamargo-quality-reviewer.md"
                    ).read_text(encoding="utf-8").split())
-    checar("honesty.py testes" in qa,
-           "a frente de qualidade roda a varredura")
+    checar("honestidade.json" in qa and "honesty.py testes" in qa,
+           "a frente de qualidade lê a varredura, e sabe rodá-la se faltar")
     checar("honesty.py saida" in qa,
            "e conta quantos casos não rodaram")
     checar("Nada disso reprova sozinho" in qa,
@@ -1163,7 +1176,7 @@ def o_fluxo_tem_porta() -> None:
     step 1, e nao do que a pessoa quer. Quem queria o fluxo chamava um step, e o
     resto era sorte.
     """
-    porta = PACOTE / "skills" / "elcamargo-ai-flow" / "SKILL.md"
+    porta = PACOTE / "skills" / "elcamargo" / "SKILL.md"
     checar(porta.is_file(), "a porta existe")
     if not porta.is_file():
         return
@@ -1490,10 +1503,15 @@ def suite_nao_derruba_a_maquina() -> None:
     processos node de 1,6 GB e travaram a máquina. A regra é prosa em três
     lugares; este teste impede que um deles a perca.
     """
-    import tomllib as _toml
-    ex = _toml.loads((PACOTE / "config.example.toml").read_text(encoding="utf-8"))
-    checar(ex.get("recursos", {}).get("max_workers_teste") == 2,
-           "o config.example declara `recursos.max_workers_teste = 2`")
+    # Desde 3.4.0 a chave vem COMENTADA no exemplo: declarada ali, todo
+    # projeto novo diria 2 e esconderia o número que a máquina mediu. O 2
+    # continua sendo o padrão — no exemplo e no código que lê.
+    texto_ex = (PACOTE / "config.example.toml").read_text(encoding="utf-8")
+    checar("\n# max_workers_teste = 2\n" in texto_ex,
+           "o config.example documenta `recursos.max_workers_teste = 2`, comentada")
+    fs = (PACOTE / "tools/flow-state/flow_state.py").read_text(encoding="utf-8")
+    checar(fs.count('C.obter("recursos.max_workers_teste", 2, agents)') >= 2,
+           "sem declaração em camada nenhuma, o flow_state usa 2 workers")
     checar((PACOTE / "references/test-resources.md").exists(), "a referência existe")
     for rel in ("agents/elcamargo-quality-reviewer.md",
                 "agents/elcamargo-runtime-reviewer.md",
@@ -1537,7 +1555,7 @@ def documento_nao_viaja() -> None:
     orq = (PACOTE / "references" / "orchestration.md").read_text(encoding="utf-8")
     checar("guardrail" in orq and "doc_mask.py" in orq and "devolucoes" in orq,
            "orchestration.md diz o que fazer com o 403, e ela chega aos steps 2, 3, 6 e 9")
-    porta = (PACOTE / "skills" / "elcamargo-ai-flow" / "SKILL.md").read_text(encoding="utf-8")
+    porta = (PACOTE / "skills" / "elcamargo" / "SKILL.md").read_text(encoding="utf-8")
     checar("403 do guardrail" in porta, "a porta sabe que o 403 não se retoma")
     guarda = (PACOTE / "tools" / "orchestrator-guard" / "guard.py").read_text(encoding="utf-8")
     checar("devolucoes" in guarda.split("REGRAS =", 1)[1].split('"""', 2)[1],
@@ -1590,7 +1608,7 @@ def a_fase_b_so_escala_pela_lista() -> None:
     for rel in ("FLOW.md", "references/fluxo/steps.md",
                 "skills/elcamargo-developer/SKILL.md",
                 "skills/elcamargo-development-reviewer/SKILL.md",
-                "skills/elcamargo-ai-flow/SKILL.md",
+                "skills/elcamargo/SKILL.md",
                 "agents/elcamargo-step-runner.md",
                 "agents/elcamargo-implemented-business-reviewer.md",
                 "agents/elcamargo-implemented-sdd-reviewer.md"):
@@ -1602,7 +1620,7 @@ def a_fase_b_so_escala_pela_lista() -> None:
     rev = (PACOTE / "skills/elcamargo-development-reviewer/SKILL.md").read_text(encoding="utf-8")
     checar("--motivo laco" in rev and "chame o usuário no chat" not in rev,
            "a terceira volta do step 9 escala com `laco`, e não por prosa")
-    porta = (PACOTE / "skills/elcamargo-ai-flow/SKILL.md").read_text(encoding="utf-8")
+    porta = (PACOTE / "skills/elcamargo/SKILL.md").read_text(encoding="utf-8")
     checar("parado: escalada" in porta and "--resposta" in porta,
            "a porta sabe receber a escalada e registrar a resposta")
 
@@ -1616,7 +1634,7 @@ def a_fase_a_corre_numa_conversa() -> None:
     steps 1 e 2 mandavam o próximo step para "nunca esta mesma janela", o que
     obrigava a pessoa a redigitar o comando a cada step.
     """
-    porta = " ".join((PACOTE / "skills/elcamargo-ai-flow/SKILL.md")
+    porta = " ".join((PACOTE / "skills/elcamargo/SKILL.md")
                      .read_text(encoding="utf-8").split())
     checar("A fase A corre nesta conversa" in porta,
            "a porta conduz a fase A até o portão 7")
@@ -1647,13 +1665,170 @@ def a_mestra_e_painel() -> None:
     guard = (PACOTE / "tools/orchestrator-guard/guard.py").read_text(encoding="utf-8")
     checar('"painel"' in guard and "janela filha" in guard,
            "o modo orquestrar lê o painel e sugere a janela filha")
-    porta = " ".join((PACOTE / "skills/elcamargo-ai-flow/SKILL.md")
+    porta = " ".join((PACOTE / "skills/elcamargo/SKILL.md")
                      .read_text(encoding="utf-8").split())
     checar("**A janela mestra é o painel.**" in porta and "painel --em" in porta
            and "O WIP é por projeto" in porta and "da pessoa, não do repositório" not in porta,
            "a porta descreve a mestra como painel, com o WIP por projeto (2.77.0)")
     import flow_state  # noqa: PLC0415
     checar(flow_state.WIP == 3, "o WIP padrão é 3")
+
+
+def a_passagem_estruturada_fecha() -> None:
+    """3.8.0: o formato de passagem é documentado, registrável e lido por papel.
+
+    O modo `estruturado` só vale se as três pontas existem juntas: o tipo de
+    artefato `passagem` (senão o `artefato --tipo passagem` é recusado), a
+    especificação em `references/handoff-format.md`, e as skills do 8 e do 9
+    mandando ler a fatia — uma passagem que ninguém lê é custo sem economia.
+    """
+    print("\nO formato de passagem")
+    import importlib.util  # noqa: PLC0415
+    import flow_state  # noqa: PLC0415
+    checar("passagem" in flow_state.TIPOS_DE_ARTEFATO,
+           "`passagem` é tipo de artefato conhecido")
+    checar((PACOTE / "references/handoff-format.md").exists(),
+           "o formato de passagem tem especificação em references/")
+    checar("`passagem`" in contrato(), "o contrato do fluxo lista o artefato `passagem`")
+    spec = importlib.util.spec_from_file_location(
+        "handoff", PACOTE / "tools/handoff/handoff.py")
+    h = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(h)  # type: ignore[union-attr]
+    checar(set(h.PAPEIS) == {"dev", "codigo", "sdd", "negocio", "qualidade",
+                             "seguranca", "runtime"},
+           "os papéis da passagem são o step 8 e as seis frentes do 9")
+    dev = (PACOTE / "skills/elcamargo-developer/SKILL.md").read_text(encoding="utf-8")
+    rev = " ".join((PACOTE / "skills/elcamargo-development-reviewer/SKILL.md")
+                   .read_text(encoding="utf-8").split())
+    ana = (PACOTE / "skills/elcamargo-system-analyst/SKILL.md").read_text(encoding="utf-8")
+    checar("handoff.py ler <passagem> --para dev" in dev,
+           "o step 8 lê a fatia `dev` da passagem")
+    checar("handoff.py ler <passagem> --para <papel>" in rev,
+           "o step 9 passa a cada frente a fatia dela")
+    checar("handoff.py lint" in ana and "handoff.py cruzar" in ana,
+           "o step 3 roda lint e cruzar antes de sair")
+
+
+def a_mutacao_e_portao_e_a_trilha_segue_o_tamanho() -> None:
+    """3.9.0: mutação declarável como portão, e a trilha recomendada pelo tamanho.
+
+    A mutação à mão dependia de a frente de qualidade lembrar; declarada em
+    `[gates] mutacao`, o 8 a roda e o vermelho segura o 9 como qualquer gate.
+    É a mais lenta, então roda por último. A trilha é a maior decisão de custo
+    da atividade, e o step 1 recomenda pelo tamanho, com o risco só subindo.
+    """
+    print("\nMutação como portão, e trilha pelo tamanho")
+    import flow_state  # noqa: PLC0415
+    checar(flow_state.ORDEM_DOS_GATES[-1] == "mutacao",
+           "`mutacao` é o último portão da ordem")
+    exemplo = (PACOTE / "config.example.toml").read_text(encoding="utf-8")
+    checar('mutacao = ""' in exemplo and "thresholds.break" in exemplo,
+           "o exemplo declara `mutacao` e diz que sem `break` ele nunca fica vermelho")
+    qa = (PACOTE / "agents/elcamargo-quality-reviewer.md").read_text(encoding="utf-8")
+    checar("`gate:mutacao`" in qa and "à mão" in qa,
+           "a frente de qualidade lê `gate:mutacao` e continua mutando comportamento à mão")
+    checar("[gates] mutacao" in (PACOTE / "references/test-honesty.md")
+           .read_text(encoding="utf-8"),
+           "test-honesty.md diz o que muda com a ferramenta declarada")
+    board = " ".join((PACOTE / "skills/elcamargo-board-git-management/SKILL.md")
+                     .read_text(encoding="utf-8").split())
+    checar("**Recomende pelo tamanho, não pelo hábito.**" in board
+           and "O risco **sobe** a trilha, nunca a desce" in board,
+           "o step 1 recomenda a trilha pelo tamanho, e o risco só sobe")
+
+
+def a_infraestrutura_e_superficie_de_risco() -> None:
+    """3.10.0: privilégio de infraestrutura é superfície de risco.
+
+    Numa medição real a fatia da segurança saiu com 2,5 KB e deixou de fora o
+    socket do Docker montado num container: nenhuma das cinco superfícies
+    alcançava privilégio no host, então o requisito não levava `risco` e a
+    fatia não o via. O vocabulário vive em um lugar só; o resto o repete, e
+    este teste segura a deriva.
+    """
+    print("\nInfraestrutura como superfície de risco")
+    import re  # noqa: PLC0415
+    import flow_state  # noqa: PLC0415
+    nomes = list(flow_state.SUPERFICIES_DE_RISCO)
+    checar("infraestrutura" in nomes
+           and "Docker" in flow_state.SUPERFICIES_DE_RISCO["infraestrutura"],
+           "`infraestrutura` está no vocabulário, com onde olhar")
+    fonte = (PACOTE / "tools/handoff/handoff.py").read_text(encoding="utf-8")
+    reserva = re.search(r"except Exception:.*?return \((.*?)\)", fonte, re.S)
+    checar(reserva is not None
+           and re.findall(r'"([a-z-]+)"', reserva.group(1)) == nomes,
+           "a lista de reserva do handoff é a mesma do flow_state")
+    trilhas = (PACOTE / "references/fluxo/trilhas.md").read_text(encoding="utf-8")
+    faltam = [n for n in nomes if f"`{n}`" not in trilhas]
+    checar(not faltam, "trilhas.md lista toda superfície"
+           + (f" (faltam: {', '.join(faltam)})" if faltam else ""))
+    seg = (PACOTE / "references/specialties/security.md").read_text(encoding="utf-8")
+    checar("## Infraestrutura e privilégio" in seg and "docker.sock" in seg,
+           "a especialidade de segurança tem o catálogo de infraestrutura")
+    board = " ".join((PACOTE / "skills/elcamargo-board-git-management/SKILL.md")
+                     .read_text(encoding="utf-8").split())
+    checar("privilégio de infraestrutura" in board,
+           "o step 1 sobe a trilha quando a demanda toca infraestrutura")
+
+
+def a_invariante_vira_portao() -> None:
+    """3.11.0: a regra estrutural da especificação se confere sem modelo.
+
+    A seção `[[invariante]]` da passagem vira o gate `invariantes` do step 8,
+    sem chave em [gates]. Quem escreve a regra (3), quem a cumpre (8) e quem a
+    desconfia (segurança e qualidade no 9) leem documentos diferentes; este
+    teste segura que todos falem do mesmo portão.
+    """
+    print("\nInvariantes como portão")
+    import flow_state  # noqa: PLC0415
+    ordem = list(flow_state.ORDEM_DOS_GATES)
+    checar("invariantes" in ordem and ordem.index("invariantes") == ordem.index("lint") + 1,
+           "`invariantes` roda logo depois do lint")
+    checar(flow_state.GATE_DAS_INVARIANTES == "invariantes",
+           "o nome do gate é um só")
+    fonte = (PACOTE / "tools/handoff/handoff.py").read_text(encoding="utf-8")
+    checar('"invariante"' in fonte and "def conferir_invariantes" in fonte,
+           "o handoff tem a seção e a conferência")
+    formato = (PACOTE / "references/handoff-format.md").read_text(encoding="utf-8")
+    checar("## Invariantes" in formato and "[[invariante]]" in formato,
+           "o formato documenta a seção")
+    for rel in ("skills/elcamargo-system-analyst/SKILL.md",
+                "skills/elcamargo-developer/SKILL.md",
+                "agents/elcamargo-security-reviewer.md",
+                "agents/elcamargo-quality-reviewer.md"):
+        texto = (PACOTE / rel).read_text(encoding="utf-8")
+        checar("invariante" in texto, f"{rel} fala da invariante")
+
+
+def documento_diz_o_estado() -> None:
+    """3.12.0: documento descreve o estado vigente, não a história.
+
+    Em 10/12/2026 um projeto tinha a mesma contagem recontada três vezes no
+    AGENTS.md, cada parágrafo emendando o anterior. A regra mora numa referência;
+    quem escreve (8) e quem confere (frente de código do 9) apontam para ela.
+    """
+    print("\nDocumento diz o estado")
+    ref = "references/documentation-state.md"
+    checar((PACOTE / ref).exists(), "a referência existe")
+    for rel in ("skills/elcamargo-developer/SKILL.md",
+                "agents/elcamargo-code-reviewer.md"):
+        texto = (PACOTE / rel).read_text(encoding="utf-8")
+        checar(ref in texto, f"{rel} aponta a referência")
+
+
+def nenhum_teste_le_a_maquina_de_verdade() -> None:
+    """Desde a 3.3.0 o config tem uma camada da máquina, em `~/.config`.
+
+    Um teste que a lesse passaria ou falharia conforme o computador de quem
+    roda: no desta máquina, a marca declarada lá apareceria em todo relatório
+    de teste. Cada arquivo de teste aponta a pasta para um diretório vazio
+    antes de importar qualquer ferramenta; os subprocessos herdam.
+    """
+    print("\nNenhum teste lê a camada da máquina")
+    sem = [str(f.relative_to(PACOTE)) for f in sorted((PACOTE / "tools").glob("*/test_*.py"))
+           if 'environ["ELCAMARGO_CONFIG_DIR"]' not in f.read_text(encoding="utf-8")]
+    checar(not sem, "todo test_*.py aponta ELCAMARGO_CONFIG_DIR para uma pasta "
+                    "temporária" + (f" (faltam: {', '.join(sem)})" if sem else ""))
 
 
 def main() -> int:
@@ -1759,7 +1934,7 @@ def main() -> int:
     por_nome = {d["nome"]: n for n, d in STEPS.items()}
     # DUAS SKILLS NAO SAO STEP, e cada uma por sua razao:
     #
-    # `elcamargo-ai-flow` e' A PORTA -- resolve onde a atividade esta' e
+    # `elcamargo` e' A PORTA -- resolve onde a atividade esta' e
     # entrega ao step certo. Exigir que ela declare um numero seria exigir que
     # a porta fosse um comodo.
     #
@@ -1770,7 +1945,7 @@ def main() -> int:
     # A lista e' fechada de proposito. Toda skill nova que nao for uma destas
     # duas continua tendo que dizer de que step e' -- senao a excecao vira
     # porta dos fundos, e a numeracao para de valer calada.
-    FORA_DO_FLUXO = ("elcamargo-ai-flow", "elcamargo-config")
+    FORA_DO_FLUXO = ("elcamargo", "elcamargo-config")
     for nome in [n for n in skills if n not in FORA_DO_FLUXO]:
         texto = (PACOTE / "skills" / nome / "SKILL.md").read_text(encoding="utf-8")
         titulo = re.search(r"^#\s*Step\s+(\d+)\s*·", texto, re.M)
@@ -1840,6 +2015,12 @@ def main() -> int:
     a_perna_sombra_tem_quem_compare()
     suite_nao_derruba_a_maquina()
     gancho_sem_pacote_nao_trava_a_sessao()
+    a_passagem_estruturada_fecha()
+    a_mutacao_e_portao_e_a_trilha_segue_o_tamanho()
+    a_infraestrutura_e_superficie_de_risco()
+    a_invariante_vira_portao()
+    documento_diz_o_estado()
+    nenhum_teste_le_a_maquina_de_verdade()
 
     print()
     if falhas:

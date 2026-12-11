@@ -7,6 +7,12 @@ comandos em background, que nem agentes são.
 """
 from __future__ import annotations
 
+# Nenhum teste lê a camada da máquina de verdade: a pasta vem desta variável,
+# e os subprocessos a herdam (ver `tools/flow-state/config.py`).
+import os as _os, tempfile as _tempfile  # noqa: E401,E402
+_os.environ["ELCAMARGO_CONFIG_DIR"] = _tempfile.mkdtemp(prefix="elcamargo-maquina-")
+_os.environ.pop("ELCAMARGO_ORG_CONFIG", None)
+
 import contextlib
 import io
 import json
@@ -115,6 +121,35 @@ def main() -> int:
     codigo, saida = rodar(tmp)
     ok("Frente que entregou" not in saida,
        "e quem fechou turno ha dez minutos sai da lista", saida)
+
+    print("\nO disparo decide, não o relógio (critério do dispatch-guard)")
+    # Antes da 3.16.0 o vigia e o dispatch-guard davam respostas opostas para a
+    # mesma frente: o vigia matava quem esperava um retorno bloqueante longo, e
+    # deixava em paz por vinte minutos quem nunca ia voltar.
+    def disparo(desc: str, fundo: object, uid: str) -> dict:
+        entrada = {"description": desc, "prompt": "p"}
+        if fundo is not None:
+            entrada["run_in_background"] = fundo
+        return {"agentId": "x", "type": "assistant", "message": {
+            "role": "assistant", "stop_reason": "tool_use",
+            "content": [{"type": "tool_use", "name": "Agent", "id": uid,
+                         "input": entrada}]}}
+    alvo = tmp / "disparos"
+    alvo.mkdir()
+    escrever(alvo, "esperando", [pedido("Orquestra bloqueante"),
+                                 disparo("frente longa", False, "u1")],
+             idade_s=40 * 60)
+    escrever(alvo, "fundo", [pedido("Orquestra em segundo plano"),
+                             disparo("frente perdida", True, "u2")],
+             idade_s=3 * 60)
+    codigo, saida = rodar(alvo)
+    ok(any("Orquestra bloqueante" in l and "esperando retorno" in l
+           for l in saida.splitlines()),
+       "40min dentro de disparo bloqueante é espera, não travamento", saida)
+    ok(any("Orquestra em segundo plano" in l and "TRAVADO" in l
+           for l in saida.splitlines()),
+       "3min depois de disparar em segundo plano já é travado", saida)
+    ok(codigo == 1, "e o código de saída acusa o travado", saida)
 
     print("\nA saída declara os próprios limites")
     codigo, saida = rodar(tmp)

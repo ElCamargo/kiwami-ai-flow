@@ -129,7 +129,7 @@ mudar e o que muda alguma coisa:
 depois delas — porque a resposta de uma pode mudar a outra.
 
 **E o que não couber em card vai em uma linha de texto**, antes das perguntas: o
-que o step fez, o que os portões mecânicos disseram, e onde ler se a pessoa
+que o step fez, o que as verificações automáticas disseram, e onde ler se a pessoa
 quiser. Curto. O card é o pedido; o texto é o contexto.
 
 **Na segunda passagem, o contexto começa pelo que mudou.** Cada saída de portão,
@@ -149,7 +149,7 @@ duas camadas, e a diferença importa para quem instala em outro projeto:
 
 | | O que é | Vale sempre? |
 | --- | --- | --- |
-| **Código** | `flow_state.py`, as ferramentas, os testes. O cargo de cada step, a verificação de anexo, os portões mecânicos | **Sim.** Não depende de ninguém ler nada |
+| **Código** | `flow_state.py`, as ferramentas, os testes. O cargo de cada step, a verificação de anexo, as verificações automáticas | **Sim.** Não depende de ninguém ler nada |
 | **Doutrina** | Este arquivo e as `references/` | Só se a skill mandar ler |
 
 **Por isso todo step de skill abre mandando ler o `FLOW.md`.** Não é cerimônia:

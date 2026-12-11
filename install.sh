@@ -72,7 +72,7 @@ contar_links() {
            "$PROJETO"/*/.claude/skills "$PROJETO"/*/.claude/agents \
            "$HOME/.codex/skills"; do
     [[ -d "$d" ]] || continue
-    n=$((n + $(find "$d" -maxdepth 1 -name 'elcamargo-*' | wc -l | tr -d ' ')))
+    n=$((n + $(find "$d" -maxdepth 1 -name 'elcamargo*' | wc -l | tr -d ' ')))
   done
   echo "$n"
 }
@@ -108,7 +108,7 @@ if [[ "$MODO" == "--desligar" ]]; then
       rm -rf "$alvo"
       printf '  removido  %s\n' "${alvo/#$HOME/~}"
       removidos=$((removidos + 1))
-    done < <(find "$d" -maxdepth 1 -name 'elcamargo-*')
+    done < <(find "$d" -maxdepth 1 -name 'elcamargo*')
   done
   # A âncora e a fila saem junto, nos dois eventos: um hook que aponta para pacote
   # desligado roda a cada mensagem, e a cada Bash, e não acha nada. Só a nossa
@@ -189,14 +189,17 @@ echo "Config"
 if [[ -f "$AGENTS/config.toml" ]]; then
   verde "config.toml presente"
 else
-  cp "$PACOTE/config.example.toml" "$AGENTS/config.toml"
-  # O exemplo sai VAZIO de propósito — ver o cabeçalho dele. O único valor que
+  # O CURTO, e não o exemplo completo (desde a 3.18.0): só as chaves cuja falta
+  # trava algum step. O `config.example.toml` continua sendo a referência, e o
+  # `configure.py definir` traz dele qualquer outra chave com a explicação.
+  cp "$PACOTE/config.curto.toml" "$AGENTS/config.toml"
+  # O modelo sai VAZIO de propósito — ver o cabeçalho dele. O único valor que
   # dá para derivar sem perguntar é o nome do repositório, então derive: um
   # campo a menos para alguém esquecer, e o doutor deixa de acusar o projeto
   # novo por um nome que ninguém tinha como acertar antes de instalar.
   nome_repo="$(basename "$PROJETO")"
   perl -0pi -e "s/^nome = \"\"\$/nome = \"$nome_repo\"/m" "$AGENTS/config.toml"
-  amarelo "config.toml criado a partir do exemplo (projeto: $nome_repo)"
+  amarelo "config.toml curto criado (projeto: $nome_repo)"
   amarelo "  ele sai VAZIO: preencha cada seção quando o que ela declara existir"
 fi
 
@@ -249,6 +252,11 @@ podar "$HOME/.codex/skills"
 # Skill é um diretório com SKILL.md; agent é um único .md. Os dois são ligados
 # por symlink, mas a forma é diferente.
 contagem=0
+# Link de skill que o pacote renomeou fica quebrado (a porta foi de
+# `elcamargo-ai-flow` para `elcamargo` na 3.20.0): sai antes de ligar as atuais.
+for l in "$ESCOPO/.claude/skills"/elcamargo*; do
+  [[ -L "$l" && ! -e "$l" ]] && rm "$l"
+done
 for caminho in "$PACOTE/skills"/*/; do
   [[ -d "$caminho" ]] || continue
   nome="$(basename "$caminho")"
@@ -440,28 +448,16 @@ fi
 
 # Não conta como falha: o fluxo funciona sem ela, só custa mais. Mas é o ajuste
 # de maior efeito no custo (FLOW.md, "O que custa é o contexto acumulado"), e o
-# único que não viaja com o pacote — então o instalador avisa em toda máquina.
+# único que não viaja com o pacote — então o instalador avisa em toda máquina,
+# em uma linha, sem pergunta: o "sim" que mexer no settings global exige é dado
+# no `/elcamargo-config otimizacao` ou no `--compactar`.
 COMPACTACAO="$PACOTE/tools/doctor/compactacao.py"
 if python3 "$COMPACTACAO" conferir >/dev/null 2>&1; then
   verde "$(python3 "$COMPACTACAO" conferir | head -1)"
-elif [[ -t 0 && -t 1 ]]; then
-  # Instalação na mão, com alguém no teclado: pergunta uma vez. A resposta é o
-  # "sim" que mexer no settings global exige. Por script, sem terminal, só avisa.
-  amarelo "esta máquina só compacta a conversa perto de 1 milhão de tokens"
-  echo "       cada resposta relê o contexto inteiro até lá. Compactar antes, na máquina toda?"
-  echo "       [1] 200 mil (recomendado)  [2] 400 mil  [3] auto  [n] não mexer"
-  read -r -p "       escolha [1]: " RESPOSTA || RESPOSTA=n
-  case "${RESPOSTA:-1}" in
-    1) python3 "$COMPACTACAO" ligar --valor 200000 | sed 's/^/       /' ;;
-    2) python3 "$COMPACTACAO" ligar --valor 400000 | sed 's/^/       /' ;;
-    3) python3 "$COMPACTACAO" ligar --valor auto | sed 's/^/       /' ;;
-    *) echo "       nada mudou. Depois: $0 --compactar [200k|400k|auto]" ;;
-  esac
-  echo "       um projeto que precise de mais: python3 $COMPACTACAO recalibrar --projeto <repo>"
 else
   amarelo "esta máquina só compacta a conversa perto de 1 milhão de tokens"
-  echo "       cada resposta relê o contexto inteiro até lá. Para compactar em 200 mil:"
-  echo "       $0 --compactar"
+  echo "       cada resposta relê o contexto inteiro até lá. Para compactar antes:"
+  echo "       /elcamargo-config otimizacao, ou $0 --compactar"
 fi
 
 VENV_RELATORIO="$HOME/.cache/elcamargo-ai-flow/venv"

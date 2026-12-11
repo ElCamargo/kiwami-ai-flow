@@ -1,10 +1,22 @@
 #!/usr/bin/env python3
-"""Read the project configuration that parameterises the flow for one project.
+"""Read the configuration that parameterises the flow for one project.
 
 The package knows nothing about any project. Everything project-specific comes
 from `<.agents>/config.toml` — see `config.example.toml`. Skills read it through
 this module so that a missing key fails in one place, with one message, instead
 of each skill inventing its own default.
+
+Since 3.3.0 the project file is the top of a stack of layers, merged key by key
+(the later one wins):
+
+    pacote       the `padrao` each caller passes to `obter` — in the code
+    organização  `$ELCAMARGO_ORG_CONFIG`, or `<pasta da máquina>/organizacao.toml`
+    máquina      `<pasta da máquina>/config.toml`
+    projeto      `<.agents>/config.toml` — still the only one that must exist
+
+The machine folder is `$ELCAMARGO_CONFIG_DIR`, or `~/.config/elcamargo-ai-flow`.
+A tool's own `ELCAMARGO_*` variable, where it reads one, still beats every file:
+that is the window layer. `config.py ver` shows where each value came from.
 
 Stdlib only: `tomllib` ships with Python since 3.11.
 """
@@ -12,7 +24,9 @@ Stdlib only: `tomllib` ships with Python since 3.11.
 from __future__ import annotations
 
 import argparse
+import copy
 import json
+import os
 import sys
 import tomllib
 from pathlib import Path
@@ -26,14 +40,150 @@ from flow_state import FlowStateError, resolve_agents_dir  # noqa: E402
 
 CONFIG_NAME = "config.toml"
 
+# Onde mora a camada da máquina. A variável existe para os testes, que NUNCA
+# podem ler o `~/.config` de verdade (ver `test_package.py`), e para quem
+# quer a pasta noutro lugar.
+PASTA_ENV = "ELCAMARGO_CONFIG_DIR"
+# A camada da organização é um arquivo que a empresa distribui e a pessoa não
+# edita; a variável aponta para ele onde quer que esteja (pasta de rede, cópia
+# sincronizada). Sem ela, vale o `organizacao.toml` da pasta da máquina.
+ORG_ENV = "ELCAMARGO_ORG_CONFIG"
+ORG_NAME = "organizacao.toml"
+
+# Chaves cujo valor é um caminho de arquivo. Declarado no projeto, o caminho
+# vale a partir da raiz do repositório, como sempre valeu. Declarado numa
+# camada de fora, vale a partir da pasta DAQUELA camada — senão
+# `logo = "marca/logo.png"` no `~/.config` apontaria para dentro de cada
+# repositório, onde o arquivo não está.
+CHAVES_DE_CAMINHO = ("documento.fornecedor.logo",
+                     "documento.fornecedor.capa",
+                     "documento.fornecedor.marca_cabecalho")
+
 # One read per file per process. Seven skills each reading several keys would
 # otherwise reparse the TOML dozens of times per step, and could see the file
-# change halfway through a single step.
-_cache: dict[Path, tuple[float, dict[str, Any]]] = {}
+# change halfway through a single step. The key is every layer's mtime, so
+# touching any of them invalidates the merge.
+_cache: dict[tuple, tuple[dict[str, Any], dict[str, str]]] = {}
 
 
 def config_path(agents: Path | None = None) -> Path:
     return (agents or resolve_agents_dir()) / CONFIG_NAME
+
+
+def pasta_da_maquina() -> Path:
+    bruto = os.environ.get(PASTA_ENV, "").strip()
+    if bruto:
+        return Path(bruto).expanduser()
+    return Path.home() / ".config" / "elcamargo-ai-flow"
+
+
+def arquivo_da_organizacao() -> Path:
+    bruto = os.environ.get(ORG_ENV, "").strip()
+    if bruto:
+        return Path(bruto).expanduser()
+    return pasta_da_maquina() / ORG_NAME
+
+
+def arquivo_da_maquina() -> Path:
+    return pasta_da_maquina() / CONFIG_NAME
+
+
+def camadas(projeto: Path | None) -> list[tuple[str, Path]]:
+    """As camadas de arquivo, da mais fraca para a mais forte."""
+    lista = [("organização", arquivo_da_organizacao()),
+             ("máquina", arquivo_da_maquina())]
+    return lista + ([("projeto", projeto)] if projeto is not None else [])
+
+
+def _marca(caminho: Path) -> float | None:
+    try:
+        return caminho.stat().st_mtime
+    except OSError:
+        return None
+
+
+def _ler(caminho: Path) -> dict[str, Any] | None:
+    if not caminho.is_file():
+        return None
+    try:
+        return tomllib.loads(caminho.read_text(encoding="utf-8"))
+    except tomllib.TOMLDecodeError as exc:
+        raise FlowStateError(f"{caminho} não é TOML válido: {exc}") from exc
+
+
+def _vazio(valor: Any) -> bool:
+    return valor == "" or valor == []
+
+
+def _ancorar(dados: dict[str, Any], pasta: Path) -> None:
+    """Torna absolutos os caminhos que uma camada de fora declarou."""
+    for chave in CHAVES_DE_CAMINHO:
+        *pais, folha = chave.split(".")
+        atual: Any = dados
+        for parte in pais:
+            atual = atual.get(parte) if isinstance(atual, dict) else None
+        if not isinstance(atual, dict):
+            continue
+        valor = atual.get(folha)
+        if isinstance(valor, str) and valor.strip():
+            caminho = Path(valor.strip()).expanduser()
+            if not caminho.is_absolute():
+                caminho = pasta / caminho
+            atual[folha] = str(caminho)
+
+
+def _fundir(base: dict[str, Any], novo: dict[str, Any], origem: dict[str, str],
+            camada: str, prefixo: str = "") -> None:
+    """Junta `novo` em `base`, chave por chave, anotando a camada de cada folha.
+
+    Vazio NÃO sobrescreve: `""` e `[]` querem dizer "este nível não declara"
+    — é o que `obter` sempre entendeu, e é o que o `config.example.toml`
+    deixa em cada projeto (`logo = ""`). Se vazio vencesse, o exemplo copiado
+    apagaria a marca que a máquina declarou.
+    """
+    for chave, valor in novo.items():
+        nome = f"{prefixo}{chave}"
+        if isinstance(valor, dict):
+            if not isinstance(base.get(chave), dict):
+                _esquecer(origem, nome)
+                base[chave] = {}
+            _fundir(base[chave], valor, origem, camada, nome + ".")
+            continue
+        if _vazio(valor) and chave in base and not _vazio(base[chave]):
+            continue
+        if isinstance(base.get(chave), dict):
+            _esquecer(origem, nome)
+        base[chave] = copy.deepcopy(valor)
+        origem[nome] = camada
+
+
+def _esquecer(origem: dict[str, str], nome: str) -> None:
+    for k in [k for k in origem if k == nome or k.startswith(nome + ".")]:
+        del origem[k]
+
+
+def carregar_em_camadas(projeto: Path | None) -> tuple[dict[str, Any], dict[str, str]]:
+    """O config efetivo de um arquivo de projeto, e a camada de cada chave.
+
+    Não exige que o projeto exista: quem exige é `carregar`, com a mensagem
+    que manda rodar `/elcamargo-config`. O doutor chama este direto, com o
+    caminho que recebeu em `--config`. `None` lê só organização e máquina.
+    """
+    lista = camadas(projeto)
+    chave = tuple((str(c), _marca(c)) for _, c in lista)
+    if chave in _cache:
+        return _cache[chave]
+    dados: dict[str, Any] = {}
+    origem: dict[str, str] = {}
+    for nome, caminho in lista:
+        lido = _ler(caminho)
+        if lido is None:
+            continue
+        if nome != "projeto":
+            _ancorar(lido, caminho.parent)
+        _fundir(dados, lido, origem, nome)
+    _cache[chave] = (dados, origem)
+    return dados, origem
 
 
 def carregar(agents: Path | None = None) -> dict[str, Any]:
@@ -44,15 +194,7 @@ def carregar(agents: Path | None = None) -> dict[str, Any]:
             "a partir do exemplo, com os comentários, e pergunta só o que o "
             "repositório não responde."
         )
-    marca = path.stat().st_mtime
-    if path in _cache and _cache[path][0] == marca:
-        return _cache[path][1]
-    try:
-        dados = tomllib.loads(path.read_text(encoding="utf-8"))
-    except tomllib.TOMLDecodeError as exc:
-        raise FlowStateError(f"{path} não é TOML válido: {exc}") from exc
-    _cache[path] = (marca, dados)
-    return dados
+    return carregar_em_camadas(path)[0]
 
 
 def obter(caminho: str, padrao: Any = None, agents: Path | None = None) -> Any:
@@ -63,7 +205,11 @@ def obter(caminho: str, padrao: Any = None, agents: Path | None = None) -> Any:
     missing section and is handled the same way on purpose: the caller decides
     what to do without a declaration.
     """
-    atual: Any = carregar(agents)
+    return _buscar(carregar(agents), caminho, padrao)
+
+
+def _buscar(dados: dict[str, Any], caminho: str, padrao: Any) -> Any:
+    atual: Any = dados
     for parte in caminho.split("."):
         if not isinstance(atual, dict) or parte not in atual:
             return padrao
@@ -71,6 +217,24 @@ def obter(caminho: str, padrao: Any = None, agents: Path | None = None) -> Any:
     if atual == "" or atual == []:
         return padrao
     return atual
+
+
+def obter_da_maquina(caminho: str, padrao: Any = None) -> Any:
+    """`obter` para o que vale para a máquina inteira, como a fila pesada.
+
+    Lê SÓ organização e máquina, nunca o projeto: a fila é uma por máquina, e
+    um projeto que declarasse o próprio limite de swap faria duas suítes na
+    mesma fila serem julgadas por réguas diferentes. Roda em qualquer pasta,
+    inclusive fora de projeto. E NUNCA levanta — a fila que morre por um config
+    quebrado deixaria a suíte rodar sem portão nenhum. Config quebrado avisa no
+    stderr e vale o padrão.
+    """
+    try:
+        return _buscar(carregar_em_camadas(None)[0], caminho, padrao)
+    except FlowStateError as exc:
+        print(f"[elcamargo] aviso: {exc} — `{caminho}` fica no padrão ({padrao}).",
+              file=sys.stderr)
+        return padrao
 
 
 # Pastas que nenhuma varredura precisa ler. A lista estava HARDCODED em dois
@@ -161,10 +325,68 @@ def exigir(caminho: str, agents: Path | None = None) -> Any:
     return valor
 
 
+def _folhas(dados: dict[str, Any], prefixo: str = ""):
+    for chave, valor in dados.items():
+        nome = f"{prefixo}{chave}"
+        if isinstance(valor, dict) and valor:
+            yield from _folhas(valor, nome + ".")
+        else:
+            yield nome, valor
+
+
+def ver(filtro: str | None = None, agents: Path | None = None) -> str:
+    """O config efetivo, uma chave por linha, com a camada de onde veio."""
+    projeto = config_path(agents)
+    carregar(agents)  # o mesmo erro de sempre quando o projeto não tem config
+    dados, origem = carregar_em_camadas(projeto)
+    linhas = ["camadas (a de baixo vence):"]
+    for nome, caminho in camadas(projeto):
+        estado = "" if caminho.is_file() else "  (não existe)"
+        linhas.append(f"  {nome:<12} {caminho}{estado}")
+    linhas.append("")
+    folhas = [(k, v) for k, v in _folhas(dados)
+              if not filtro or k == filtro or k.startswith(filtro + ".")]
+    if not folhas:
+        linhas.append(f"nenhuma camada declara `{filtro}`: vale o padrão do "
+                      "pacote, que está no código de quem lê a chave.")
+        return "\n".join(linhas)
+    largura = min(max(len(k) for k, _ in folhas), 48)
+    for k, v in folhas:
+        texto = v if isinstance(v, str) else json.dumps(v, ensure_ascii=False)
+        if _vazio(v):
+            texto = '""' if v == "" else "[]"
+            texto += "  (vazio: vale o padrão do pacote)"
+        if len(texto) > 90:
+            texto = texto[:87] + "..."
+        linhas.append(f"  {k:<{largura}}  {origem.get(k, '?'):<12} {texto}")
+    linhas += ["",
+               "Chave que nenhuma camada declara usa o padrão do pacote. Onde "
+               "uma ferramenta lê uma variável ELCAMARGO_*, a variável vence "
+               "todas as camadas."]
+    return "\n".join(linhas)
+
+
 def main(argv: list[str] | None = None) -> int:
+    argv = list(sys.argv[1:] if argv is None else argv)
+    if argv[:1] == ["ver"]:
+        q = argparse.ArgumentParser(
+            prog="config.py ver",
+            description="Mostra o config efetivo e a camada de cada chave.")
+        q.add_argument("chave", nargs="?",
+                       help="só esta chave ou seção, ex: documento.fornecedor")
+        a = q.parse_args(argv[1:])
+        try:
+            print(ver(a.chave))
+            return 0
+        except FlowStateError as exc:
+            print(f"erro: {exc}", file=sys.stderr)
+            return 1
+
     p = argparse.ArgumentParser(
         prog="config.py",
-        description="Lê o config.toml do projeto.",
+        description="Lê o config do projeto, já juntado com as camadas da "
+                    "organização e da máquina. `config.py ver` mostra a "
+                    "origem de cada valor.",
     )
     p.add_argument("caminho", nargs="?",
                    help="chave em notação de ponto, ex: gates.visual. "

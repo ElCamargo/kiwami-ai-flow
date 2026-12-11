@@ -27,12 +27,12 @@ MARCAS = Path(os.environ.get("ELCAMARGO_ORQ_DIR")
 
 # Só a mensagem digitada pela pessoa liga ou desliga. O modelo não digita
 # mensagem de usuário, então não tem como sair da trava sozinho.
-COMANDO = re.compile(r"^\s*/(?:elcamargo-ai-flow:)?elcamargo-ai-flow\s+orquestrar(\s+sair)?\b")
+COMANDO = re.compile(r"^\s*/(?:elcamargo-ai-flow:)?elcamargo\s+orquestrar(\s+sair)?\b")
 
 REGRAS = """[orquestradora] Esta janela ORQUESTRA: é o painel das atividades, e não faz o trabalho dos steps.
 - Estado: `python3 {f} painel` (com `--em <pasta> ...` se a pessoa trabalha em mais de um
   repositório) e `status <id>`. Nunca a memória da conversa.
-- Card novo: sugira, sempre, a janela filha: `/elcamargo-ai-flow <id>` numa janela nova, onde a
+- Card novo: sugira, sempre, a janela filha: `/elcamargo <id>` numa janela nova, onde a
   fase A corre com a pessoa. Se o painel disser que passou do WIP, diga antes de abrir.
 - Um step por disparo: Agent com subagent_type `elcamargo-ai-flow:elcamargo-step-runner`,
   prompt com a atividade, o step e a worktree. Várias atividades: em segundo plano.
@@ -43,9 +43,9 @@ REGRAS = """[orquestradora] Esta janela ORQUESTRA: é o painel das atividades, e
 - Linha `[janela]` da âncora: ofereça à pessoa `/compact` em uma linha, e siga se ela não quiser.
 - Retorno com 403 do guardrail: não retome. `doc_mask.py devolucoes --raiz <worktree>` e
   disparo novo apontando a pasta que ele imprimir; a pasta você não lê.
-- Sair do modo: só a pessoa, com `/elcamargo-ai-flow orquestrar sair`."""
+- Sair do modo: só a pessoa, com `/elcamargo orquestrar sair`."""
 
-SAIR = "Sair do modo é da pessoa: `/elcamargo-ai-flow orquestrar sair`."
+SAIR = "Sair do modo é da pessoa: `/elcamargo orquestrar sair`."
 
 # Primeiro comando de um pipeline que é trabalho de step: ler código, espiar,
 # esperar, construir. Depois de um `|` o mesmo comando é filtro e passa — cortar
@@ -153,7 +153,7 @@ def motivo(evento: dict) -> str | None:
                 "um step por disparo, com a atividade e o step no prompt")
     if nome == "Skill":
         skill = (entrada.get("skill") or "").split(":")[-1]
-        if skill == "elcamargo-ai-flow" and "sair" not in (entrada.get("args") or ""):
+        if skill == "elcamargo" and "sair" not in (entrada.get("args") or ""):
             return None
         return (f"rodar `{skill}` aqui põe o step inteiro no contexto desta janela. "
                 "Dispare o step em `elcamargo-ai-flow:elcamargo-step-runner`")

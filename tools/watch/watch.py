@@ -12,7 +12,16 @@ consolidação. Quem esperava não tinha como saber, e continuou esperando.
 
     watch.py                      olha os agentes desta sessão
     watch.py --dir <tasks>        olha outro diretório de tarefas
+    watch.py --raiz .             olha as frentes de subagente do projeto,
+                                  inclusive as disparadas por outro subagente
     watch.py --ate-travar         fica olhando até algum travar, e aí sai
+
+**O relógio sozinho não decide.** Desde a 3.16.0 o veredicto usa o critério do
+`dispatch-guard`: agente parado DENTRO de um disparo bloqueante está esperando,
+por mais que demore; agente cujo último disparo foi em segundo plano, de dentro
+de um subagente, está travado já aos dois minutos, porque a notificação não
+chega ali. O `mtime` só decide quando não há disparo a ler. Antes, as duas
+ferramentas davam respostas opostas para a mesma frente.
 
 Sai com 1 quando há agente travado, para servir de condição em laço.
 
@@ -27,6 +36,9 @@ import os
 import sys
 import time
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "dispatch-guard"))
+import dispatch_guard as DG  # noqa: E402
 
 # Um agente que trabalha escreve a cada chamada de ferramenta. Medido nesta POC:
 # a chamada mais lenta entre escritas foi o gate pré-QA do frontend, com 1min30 —
@@ -121,14 +133,43 @@ def _dur(segundos: float) -> str:
     return f"{segundos / 3600:.1f}h"
 
 
+def pelo_disparo(arquivo: Path, parado: float, estado: str) -> str:
+    """O critério do `dispatch-guard` por cima do relógio.
+
+    Só muda o veredicto quando o transcrito tem disparo a ler. Agente que não
+    disparou ninguém fica com o `mtime`, que é o único sinal que ele dá.
+    """
+    try:
+        disparos, ultima_fala, retornados = DG.disparos_de(arquivo)
+    except OSError:
+        return estado
+    if not disparos or len(ultima_fala) >= DG.LIMIAR_DE_ENTREGA:
+        return estado
+    if ultima_fala.startswith(DG.MARCA_DE_INTERRUPCAO):
+        return "interrompido"
+    if disparos[-1][1] in DG.SEGUNDO_PLANO and parado >= DG.SILENCIO_MINIMO_S:
+        return "TRAVADO"
+    em_voo = [d for i, d in enumerate(disparos)
+              if i not in retornados and d[1] not in DG.SEGUNDO_PLANO]
+    if em_voo:
+        return "esperando retorno"
+    return estado
+
+
+def nome_da_frente(arquivo: Path) -> str:
+    return arquivo.stem.removeprefix("agent-")
+
+
 def olhar(pasta: Path, minimo_s: float = 0,
           incluir_concluidos: bool = False,
-          alvos: set[str] | None = None) -> list[dict]:
+          alvos: set[str] | None = None,
+          arquivos: list[Path] | None = None) -> list[dict]:
     saida = []
     alvos = alvos or set()
     agora = time.time()
-    for arquivo in sorted(pasta.glob("*.output")):
-        if alvos and arquivo.stem not in alvos:
+    for arquivo in sorted(arquivos if arquivos is not None
+                          else pasta.glob("*.output")):
+        if alvos and nome_da_frente(arquivo) not in alvos:
             continue
         if not e_agente(arquivo):
             continue
@@ -148,7 +189,8 @@ def olhar(pasta: Path, minimo_s: float = 0,
         else:
             estado = ("trabalhando" if parado < ATENCAO_S
                       else "atenção" if parado < TRAVADO_S else "TRAVADO")
-        saida.append({"id": arquivo.stem, "parado": parado, "estado": estado,
+            estado = pelo_disparo(arquivo, parado, estado)
+        saida.append({"id": nome_da_frente(arquivo), "parado": parado, "estado": estado,
                       "descricao": descricao(arquivo), "caminho": arquivo})
     return saida
 
@@ -180,6 +222,11 @@ def imprimir(itens: list[dict], pasta: Path) -> int:
               "cada chamada de ferramenta.")
         print("  Mate, recolha o que ele persistiu, e redispare dizendo de onde "
               "continuar.")
+        print("  Travado pelo disparo: o último foi em segundo plano, de dentro "
+              "de um\n  subagente, e a notificação não chega ali. Não volta sozinho.")
+    if any(i["estado"] == "esperando retorno" for i in itens):
+        print("  `esperando retorno` está parado DENTRO de um disparo bloqueante: "
+              "é o\n  estado saudável de quem orquestra, por mais que demore.")
     print()
     print("O que isto NÃO prova: que o agente está produzindo algo útil. Prova")
     print("que ele está vivo — laço infinito escreve o tempo todo e passa aqui.")
@@ -195,6 +242,9 @@ def imprimir(itens: list[dict], pasta: Path) -> int:
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     p.add_argument("--dir", help="diretório de tarefas da sessão")
+    p.add_argument("--raiz", metavar="PROJETO",
+                   help="olha os transcritos de subagente deste projeto, "
+                        "inclusive os aninhados")
     p.add_argument("--recentes", type=float, default=0, metavar="MIN",
                    help="só os que estão parados há pelo menos MIN minutos")
     p.add_argument("--agente", action="append", metavar="ID", default=[],
@@ -207,18 +257,26 @@ def main(argv=None) -> int:
                    help="intervalo de --ate-travar (padrão: 5min)")
     args = p.parse_args(argv)
 
-    pasta = Path(args.dir).expanduser() if args.dir else pasta_da_sessao()
+    arquivos = None
+    if args.raiz:
+        pasta = DG.raiz_de_transcritos(Path(args.raiz).expanduser())
+        arquivos = list(pasta.glob("*/subagents/*.jsonl")) if pasta.is_dir() else []
+    else:
+        pasta = Path(args.dir).expanduser() if args.dir else pasta_da_sessao()
     if pasta is None or not pasta.is_dir():
-        print("erro: não achei o diretório de tarefas. Passe --dir <caminho>.",
-              file=sys.stderr)
+        print("erro: não achei o diretório de tarefas. Passe --dir <caminho> "
+              "ou --raiz <projeto>.", file=sys.stderr)
         return 2
 
+    def rodada() -> list[dict]:
+        return olhar(pasta, args.recentes * 60, args.todos, set(args.agente),
+                     arquivos)
+
     if not args.ate_travar:
-        return imprimir(olhar(pasta, args.recentes * 60, args.todos, set(args.agente)), pasta)
+        return imprimir(rodada(), pasta)
 
     while True:
-        itens = olhar(pasta, args.recentes * 60, args.todos,
-                      set(args.agente))
+        itens = rodada()
         vivos = [i for i in itens if i["estado"] != "TRAVADO"]
         codigo = imprimir(itens, pasta)
         if codigo == 1 or not vivos:

@@ -194,9 +194,12 @@ def carregar(caminho: Path) -> dict:
         raise DoutorError("este Python não tem tomllib; use 3.11+")
     if not caminho.is_file():
         raise DoutorError(f"config não encontrado: {caminho}")
+    # O MESMO carregador das skills, com as camadas da organização e da
+    # máquina por baixo. Lendo só o arquivo do projeto, o doutor conferia um
+    # config que ninguém usa: acusaria de ausente a marca que a máquina declara.
     try:
-        return tomllib.loads(caminho.read_text(encoding="utf-8"))
-    except Exception as exc:
+        return carregar_em_camadas(caminho)[0]
+    except FlowStateError as exc:
         raise DoutorError(f"config não é TOML válido: {exc}") from exc
 
 
@@ -254,7 +257,9 @@ def visivel_para_as_sessoes(raiz: Path, nome: str) -> bool:
 
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "flow-state"))
-from config import copias_do_pacote, versao  # noqa: E402
+from config import (camadas, carregar_em_camadas, copias_do_pacote,  # noqa: E402
+                    versao)
+from flow_state import FlowStateError  # noqa: E402
 
 
 def cmd_conferir(args) -> int:
@@ -694,6 +699,9 @@ def cmd_conferir(args) -> int:
     print(f"         contra {raiz}")
     if fonte:
         print(f"         pacote: {fonte}")
+    for nome, caminho in camadas(config)[:-1]:
+        if caminho.is_file():
+            print(f"         {nome}: {caminho}")
     print()
     for rotulo, itens in (("ALTO", altos), ("MEDIO", medios)):
         for item in itens:

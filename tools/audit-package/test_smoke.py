@@ -6,6 +6,12 @@ Cada verificação tem um caso plantado e um caso legítimo que se parece com el
 """
 from __future__ import annotations
 
+# Nenhum teste lê a camada da máquina de verdade: a pasta vem desta variável,
+# e os subprocessos a herdam (ver `tools/flow-state/config.py`).
+import os as _os, tempfile as _tempfile  # noqa: E401,E402
+_os.environ["ELCAMARGO_CONFIG_DIR"] = _tempfile.mkdtemp(prefix="elcamargo-maquina-")
+_os.environ.pop("ELCAMARGO_ORG_CONFIG", None)
+
 import contextlib
 import io
 import shutil
@@ -51,10 +57,14 @@ def agente(nome: str, tools: str | None = "Read, Grep") -> str:
     return f"---\nname: {nome}\ndescription: {DESCRICAO}\n{linha}---\n\ncorpo\n"
 
 
-def rodar(raiz: Path) -> tuple[int, str]:
+def rodar(raiz: Path, *extra: str, teto: Path | None = None) -> tuple[int, str]:
+    # O teto de verdade é o do pacote; o teste nunca o lê nem o escreve.
+    if teto is None:
+        teto = raiz / "teto-folgado.json"
+        teto.write_text('{"total": 10000000, "motivo": "teste"}', encoding="utf-8")
     buf = io.StringIO()
     with contextlib.redirect_stdout(buf):
-        codigo = A.main(["--raiz", str(raiz)])
+        codigo = A.main(["--raiz", str(raiz), "--teto", str(teto), *extra])
     return codigo, buf.getvalue()
 
 
@@ -117,6 +127,19 @@ def main() -> int:
     codigo, saida = rodar(tmp)
     ok(codigo == 0, "skill que dispara subagente COM o guarda passa", saida)
 
+    # Uma emenda pôs uma seção inteira dentro do modelo de fecho: o título
+    # ficou entre as cercas do bloco e a regra virou texto a imprimir.
+    montar(tmp, {"fecho": skill("fecho", corpo=(
+        "# Procedimento\n\n```\nStep 9 concluído.\n\n### Entregue o portão\n\n"
+        "Não peça leitura.\n```\n"))}, {})
+    codigo, saida = rodar(tmp)
+    ok(codigo == 1 and "título dentro de bloco de código" in saida,
+       "título de seção dentro de bloco de código reprova", saida)
+    montar(tmp, {"fecho": skill("fecho", corpo=(
+        "# Procedimento\n\n### Entregue o portão\n\n```\nStep 9 concluído.\n```\n"))}, {})
+    codigo, saida = rodar(tmp)
+    ok(codigo == 0, "o mesmo título fora do bloco passa", saida)
+
     # E a que não dispara nada não precisa do guarda — senão o auditor obriga
     # todo o pacote a carregar um aviso que só quatro steps precisam.
     montar(tmp, {"nao-dispara": skill("nao-dispara")},
@@ -132,6 +155,32 @@ def main() -> int:
     montar(tmp, {}, {"lista-longa": agente("lista-longa", tools="Read, Grep, Glob, Bash")})
     codigo, saida = rodar(tmp)
     ok(codigo == 0, "lista de ferramentas explícita e longa não é curinga", saida)
+
+    print("\nO total é uma catraca")
+    teto = Path(tempfile.mkdtemp(prefix="teto-")) / "teto.json"
+    teto.unlink(missing_ok=True)
+    montar(tmp, {"boa-skill": skill("boa-skill")}, {})
+    codigo, saida = rodar(tmp, teto=teto)
+    ok(codigo == 1 and "sem teto gravado" in saida, "sem teto gravado reprova e diz como gravar", saida)
+    codigo, saida = rodar(tmp, "--registrar", teto=teto)
+    ok(codigo == 0 and teto.is_file(), "--registrar grava o tamanho de hoje", saida)
+    codigo, saida = rodar(tmp, teto=teto)
+    ok(codigo == 0, "no tamanho gravado, passa", saida)
+
+    montar(tmp, {"boa-skill": skill("boa-skill", corpo="# Procedimento\nmais uma regra\n")}, {})
+    codigo, saida = rodar(tmp, teto=teto)
+    ok(codigo == 1 and "tire algo" in saida, "um byte a mais reprova, e diz o que fazer", saida)
+    codigo, saida = rodar(tmp, "--registrar", teto=teto)
+    ok(codigo == 1 and "recusado" in saida, "--registrar não sobe o teto às escondidas", saida)
+    codigo, saida = rodar(tmp, "--subir", "regra nova pedida", teto=teto)
+    ok(codigo == 0 and "regra nova pedida" in teto.read_text(encoding="utf-8"),
+       "--subir sobe, e o motivo fica gravado", saida)
+
+    montar(tmp, {"boa-skill": skill("boa-skill")}, {})
+    rodar(tmp, "--registrar", teto=teto)
+    montar(tmp, {"boa-skill": skill("boa-skill", corpo="# Procedimento\nde volta\n")}, {})
+    codigo, saida = rodar(tmp, teto=teto)
+    ok(codigo == 1, "encolher baixa o teto, e ele não volta a subir sozinho", saida)
 
     print("\nA saída declara o próprio limite")
     montar(tmp, {"boa-skill": skill("boa-skill")}, {})

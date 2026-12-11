@@ -156,7 +156,7 @@ LIMIAR_TROCA = 100_000
 # estão lá. Ler o arquivo inteiro a cada mensagem seria o hook pesando.
 CAUDA = 8 * 1024 * 1024
 # Comando da porta com card: os números ali são atividade mesmo sem arquivo.
-PORTA = re.compile(r"^\s*/(?:elcamargo-ai-flow:)?elcamargo-")
+PORTA = re.compile(r"^\s*/(?:elcamargo-ai-flow:)?elcamargo(?:-|\s|$)")
 CARD = re.compile(r"(?<![\w.-])\d{4,6}(?![\w.-])")
 
 
@@ -348,7 +348,7 @@ def principal(argv=None, evento: dict | None = None) -> int:
     # bonito que a sessão lê e ignora.
     linhas.append(
         "Se o pedido é sobre uma delas, siga o fluxo pelo step em que ela está "
-        "— não recomece nem improvise fora dele. `/elcamargo-ai-flow` resolve "
+        "— não recomece nem improvise fora dele. `/elcamargo` resolve "
         "onde retomar."
     )
     if troca:

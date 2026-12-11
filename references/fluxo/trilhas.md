@@ -6,18 +6,17 @@ toda skill lê; este arquivo se lê quando o step precisa do que está aqui.
 ## As trilhas
 
 A trilha é decidida uma vez, no step 1, com o usuário, e fica gravada na
-atividade. Ela existe para o fluxo não virar cerimônia: dez steps para um botão
-que não desabilita é como o processo morre.
+atividade. O step 1 mostra três — `curta`, `sistema`, `completa` — e as outras
+ficam atrás de "outras…"; todas valem, e as métricas contam cada uma. Quatro
+foram aposentadas na 3.17.0 — ver *Trilhas aposentadas*, adiante. A trilha
+existe para o fluxo não virar cerimônia: dez steps para um botão que não
+desabilita é como o processo morre.
 
 | Trilha | Quando usar | Steps |
 | --- | --- | --- |
 | `completa` | Feature nova, com análise de negócio a revisar | 1 → 2 → 3 → 5 → 6 → 7 → 8 → 9 → 10 |
 | `sistema` | Card claro, sem análise de negócio a revisar | 1 → 3 → 5 → 6 → 7 → 8 → 9 → 10 |
 | `curta` | Bug, ajuste, correção pontual | 1 → 8 → 9 → 10 |
-| `rapida` | O Fluxo Rápido: pressa declarada, com o preço escrito | 1 → 3 → 6 → 8 → 9 → 10 |
-| `ultra-rapida` | **Pedida pela gerência, não recomendada por este pacote.** Sem revisão da entrega | 1 → 3 → 6 → 8 → 10 |
-| `especificacao-completa` | O analista especifica tudo e para; o card fica aguardando dev | 1 → 2 → 3 → 5 → 6 → 7 |
-| `construcao` | O dev implementa a especificação que o analista deixou | 1 → 8 → 9 → 10 |
 | `revisao` | Revisar o trabalho de outra pessoa, num card que não é seu | 1 → 2 → 4 → 9 → 10 |
 | `backend` | A metade de trás de um card, entregue antes da tela | 1 → 2 → 3 → 5 → 8 → 9 → 10 |
 | `frontend` | A metade da frente, depois que a de trás fechou | 1 → 2 → 3 → 5 → 6 → 7 → 8 → 9 → 10 |
@@ -80,121 +79,6 @@ push.
 Doutrina inteira em `references/foreign-review.md`, lida pelos steps 1, 2, 4 e 9
 quando a trilha é `revisao`.
 
-### A trilha `rapida` — o Fluxo Rápido
-
-Ela mantém **quem produz** — especificação de sistema, tela e código — mais o
-revisor da entrega, e corta os dois portões que ficam entre eles, o 5 e o 7. Até
-a 2.68.0 cortava também o step 4; desde que a conferência da SDD roda dentro do
-step 3, ela vem junto com quem produz. Do analista de sistema a tela vai direto para o
-desenvolvedor; do desenvolvedor, com o step 9 no meio, direto para o portão 10.
-
-**A diferença para a `curta` não é de tamanho, é de natureza.** A `curta` não
-passa pelos portões 5 e 7 porque não produz nada que eles validem — a omissão é
-gratuita. A `rapida` **produz** a especificação e a tela, e decide não
-conferi-las. Isso não é o mesmo, e o fluxo não finge que é: o `iniciar` avisa o
-que ficou de fora e **grava no histórico da atividade**, para quem estiver no
-portão 10 achar. Quem valida no fim precisa saber o que não foi validado no
-meio.
-
-O que ela mantém, e o motivo de manter: o step 9 continua rodando inteiro. O
-revisor da entrega é a única conferência que sobrou entre o código e a produção,
-e tirá-lo não deixaria o fluxo rápido — deixaria o fluxo sem função.
-
-| O que se ganha | O que se paga |
-| --- | --- |
-| Quatro steps a menos que a `sistema`, e dois portões humanos a menos de espera | A SDD vai para o código **sem ninguém ter conferido** se ela entrega o que o negócio pediu |
-| Nenhuma volta possível nos pares 3↔4 — que na POC custaram ~7h de retrabalho | A tela vai para o código sem aprovação de quem pediu; retrabalho aqui aparece **depois** de estar implementado |
-
-**Quando ela é a escolha certa:** demanda pequena e bem entendida, com prazo
-que não cabe outra coisa, e alguém disposto a assumir o retrabalho se a
-especificação estiver errada. **Quando não é:** quando o custo de refazer o que
-foi construído é maior que o custo dos dois portões — que é quase sempre o caso
-quando a demanda toca autorização, dinheiro ou dado de cliente.
-
-### O par `especificacao-*` → `construcao` — quando quem analisa não é quem constrói
-
-Esta ferramenta nasceu do modo de trabalho de quem **faz a análise e
-implementa**. Nem todo dev especifica, e nem todo analista constrói. Estas duas
-partem o fluxo no **portão 7**: a especificação entrega negócio, sistema e tela
-decididos, e o card fica `Aguardando desenvolvimento`.
-
-| | `especificacao-completa` | `construcao` |
-| --- | --- | --- |
-| steps | 1 → 2 → 3 → 5 → 6 → 7 | 1 → 8 → 9 → 10 |
-| produz | as SDDs, as matrizes, as decisões de tela | o software |
-| portões humanos | 5 e 7 | 10 |
-| implementa | **nada** | tudo |
-
-**Somadas dão exatamente a `completa`, e a interseção é só o step 1** — que cada
-uma precisa para abrir a própria atividade. Nada do fluxo se perde no corte e
-nada roda duas vezes. Há teste prendendo isso, porque a propriedade é o que
-torna o par seguro e ela **não se vê olhando as duas listas separadas**.
-
-Um card vira **duas atividades** — `1081-especificacao` e `1081-construcao` —,
-como em `backend`/`frontend`.
-
-#### A `construcao` tem a MESMA FORMA da `curta`, e essa é a armadilha
-
-`1 → 8 → 9 → 10` nos dois casos. **A diferença inteira é o que a `construcao`
-herda**, e por isso ela é invisível na lista de steps.
-
-Ao abrir, o step 1 traz os artefatos da `especificacao` — SDDs, matrizes,
-decisões de tela — **como artefatos registrados da atividade nova**. O step 8
-implementa contra eles e o step 9 os confere como se esta atividade os tivesse
-produzido.
-
-O ganho é concreto e mensurável: **a `construcao` roda as seis frentes no step
-9; a `curta` roda três.** As duas que faltam na `curta` — SDD implementada e
-negócio implementado — são as únicas que respondem *"é isto que foi pedido?"*, e
-elas precisam de um documento que só a especificação produz.
-
-**Por isso o guarda RECUSA em vez de avisar.** Aberta sem a metade de
-especificação, a `construcao` não fica pior: ela vira uma `curta` sem que nada
-na lista de steps mostre isso. O `iniciar` nomeia a atividade que falta, e
-`--forcar --nota` abre assim mesmo deixando escrito por quê.
-
-#### Duas regras que a `construcao` carrega
-
-**A especificação envelhece.** Entre o portão 7 e o dev passam dias, e o código
-andou. Confira contra o que **existe**, não contra o que a spec supunha — a
-mesma regra que a `frontend` carrega sobre o backend.
-
-**Divergência volta ao analista, e não vira decisão do dev.** Achou que a spec
-está errada: **relate e devolva**. A `construcao` não tem step 3 para
-consertá-la, e corrigir a especificação de quem não aprovou a correção
-transforma o contrato em rascunho. A conferência `especificacao-conferida`
-segura o `concluir` até isso estar resolvido.
-
-### A trilha `ultra-rapida` — pedida pela gerência, e o pacote não a recomenda
-
-Ela é a `rapida` **sem o step 9**, e essa subtração é de outra ordem. A `rapida`
-corta conferências de **documento** e mantém a última conferência do **código**.
-A `ultra-rapida` corta também a do código: o desenvolvedor entrega direto ao
-portão humano.
-
-Duas seções acima, sobre a `rapida`, este documento já dizia — antes de esta
-trilha existir — que tirar o step 9 *"não deixaria o fluxo rápido, deixaria o
-fluxo sem função"*. **A frase fica.** A trilha existe porque foi pedida pela
-gerência do projeto em 18/09/2026, com o custo de qualidade assumido por quem a
-pediu, e não porque o pacote mudou de opinião.
-
-| O que se ganha | O que se paga |
-| --- | --- |
-| Cinco steps a menos que a `completa`; nenhuma espera de portão até o fim | **Nada confere o código** — nem legibilidade, nem segurança, nem qualidade, nem se a tela funciona |
-| A entrega chega ao aceite no menor tempo que este fluxo permite | O portão 10 recebe código que nenhuma máquina e nenhum revisor olhou |
-
-**E há uma consequência que nenhum aviso genérico alcançaria**, por isso ela é
-dita à parte: as conferências — árvore, memória, guardas — são registradas como
-`exigida` ao **entrar** no step 9. Sem step 9, **nenhuma é pedida**, então
-nenhuma aparece como pendência e o `concluir` não segura nada.
-
-> **Ausência de pendência aqui não é sinal de que está tudo certo. É sinal de
-> que ninguém perguntou.**
-
-Ela emite **nove avisos** no `iniciar`, mais que qualquer outra trilha, e todos
-vão para o histórico da atividade — que é onde quem estiver no portão 10 precisa
-achá-los. O fluxo não impede a escolha; ele impede que ela seja silenciosa.
-
 ### As trilhas `backend` e `frontend` — um card, duas entregas
 
 As outras cinco entregam um card de uma vez. Estas duas o partem em dois, em
@@ -229,8 +113,28 @@ Um card vira **duas atividades** — `1081-backend` e `1081-frontend` —, com
 branches e PRs separados. Ver `references/half-delivery.md`.
 
 Mudar de trilha no meio exige `--forcar` e uma nota dizendo por quê. Não é
-proibido; é registrado. **Subir da `rapida` para a `sistema` no meio é o
-caminho previsto** quando a especificação se mostrar maior do que parecia.
+proibido; é registrado. Pular um portão humano na pressa é o mesmo:
+`avancar --step <n> --forcar --nota '<por quê>'`, e a nota fica no histórico
+para o portão 10 achar o que não foi conferido no meio.
+
+### Trilhas aposentadas
+
+Medidas 435 atividades em três projetos, quatro trilhas saíram na 3.17.0, e a
+`rapida` na 3.19.0, depois de dois meses sem uso. O
+`iniciar` e o `avancar --trilha` recusam cada uma e dizem qual usar; a
+atividade antiga continua legível, avança e conclui pelos steps dela, e as
+métricas a contam.
+
+| Trilha | Usos | Use no lugar |
+| --- | --- | --- |
+| `especificacao-completa` | 0 | `completa` |
+| `especificacao-sistema` | 0 | `sistema` |
+| `construcao` | 4, todas com `--forcar` | `curta`, registrando a especificação herdada |
+| `ultra-rapida` | 2 | `sistema`, que mantém o step 9 |
+| `rapida` | 6, a última em 08/10 | `sistema`, pulando o portão com `--forcar` e nota |
+
+Com a `ultra-rapida` foi junto a última trilha que implementava sem step 9 —
+e, com ela, a recusa de risco `alto` que existia só para ela.
 
 ### O risco — o segundo eixo
 
@@ -238,11 +142,13 @@ A trilha diz **quantos** steps a atividade percorre; o risco diz **quanta
 conferência** ela recebe no 9. São perguntas diferentes: uma correção de uma
 linha na rota de login é `curta` e é `alto`.
 
-O step 1 propõe o risco a partir de um checklist de superfícies — `autenticacao`,
-`pagamento`, `dados-pessoais`, `migracao`, `contrato-publico`, que o `fluxo`
-imprime com onde olhar — e **a pessoa confirma**, na mesma pergunta da trilha.
-O `iniciar` grava `risco` e `superficies` no front matter, e o histórico diz que
-foi confirmado.
+O step 1 **calcula** o risco por um checklist de superfícies — `autenticacao`,
+`pagamento`, `dados-pessoais`, `migracao`, `contrato-publico`, `infraestrutura`,
+que o `fluxo` imprime com onde olhar. Nenhuma tocada: `padrao`, sem pergunta.
+Alguma tocada: `--superficies` sem `--risco` sai `alto`, e só então **a pessoa
+confirma**, na mesma pergunta da trilha; se não é alto, `--risco padrao` com o
+motivo na nota. Perguntar só onde a resposta muda o que roda.
+O `iniciar` grava `risco` e `superficies` no front matter.
 
 | Risco | O que muda |
 | --- | --- |
@@ -250,10 +156,9 @@ foi confirmado.
 | `padrao` | O de sempre. Atividade sem `--risco` conta como `padrao`, e o `iniciar` avisa. |
 | `baixo` | Nada é cortado. É declaração, e as métricas separam por ela. |
 
-**Recusas que o `--forcar` não atravessa:** `alto` em trilha que implementa sem
-step 9 (`ultra-rapida`), porque o código iria da escrita direto à pessoa; e
-`baixo` com superfície marcada, que se contradiz. As duas saídas são mudar a
-trilha ou o risco, e as duas ficam escritas. `padrao` com superfície marcada e
+**Recusa que o `--forcar` não atravessa:** `baixo` com superfície marcada, que
+se contradiz. A saída é mudar o risco ou desmarcar a superfície, e a mudança
+fica escrita. `padrao` com superfície marcada e
 `baixo` em trilha longa abrem com aviso.
 
 Mudar o risco depois é `risco <id> --nivel <novo> --nota '<por quê>'`. Subir

@@ -14,12 +14,20 @@ setup de agentes. Duas coisas foram roubadas de lá e uma foi corrigida:
 - **e eles escreveram o limiar sem nunca verificá-lo**, com 145 skills. Aqui ele
   é verificado, que é a diferença entre regra e intenção.
 
-    audit_package.py            audita e sai 1 se houver violação
-    audit_package.py --tamanho  só o relatório de tamanho, sem veredicto
+    audit_package.py                    audita e sai 1 se houver violação
+    audit_package.py --tamanho          só o relatório de tamanho, sem veredicto
+    audit_package.py --registrar        baixa o teto ao tamanho de hoje
+    audit_package.py --subir 'motivo'   sobe o teto, com o motivo escrito
+
+**O total é uma catraca.** O que entra em contexto (skills, agentes e o
+FLOW.md) não pode passar do teto gravado em `size-baseline.json`. Quem inclui
+algo tira algo do mesmo tamanho, ou sobe o teto com `--subir` e o motivo fica
+no diff. Encolher baixa o teto com `--registrar`, e ele não volta a subir sozinho.
 """
 from __future__ import annotations
 
 import argparse
+import json
 import re
 import sys
 from pathlib import Path
@@ -31,6 +39,8 @@ PACOTE = Path(__file__).resolve().parents[2]
 # inteiro entra na janela do step toda vez que ele roda.
 TETO_SKILL = 12 * 1024
 TETO_AGENTE = 8 * 1024
+
+LINHA_DE_BASE = Path(__file__).resolve().parent / "size-baseline.json"
 
 RE_FRONTMATTER = re.compile(r"\A---\n(.*?)\n---\n", re.S)
 
@@ -60,6 +70,21 @@ def frontmatter(texto: str) -> dict[str, str] | None:
         elif chave and linha.startswith(" "):
             campos[chave] += " " + linha.strip()
     return campos
+
+
+def titulos_em_bloco(texto: str) -> list[str]:
+    """Títulos `## ` e `### ` que caíram dentro de um bloco de código.
+
+    Uma emenda pôs uma seção inteira dentro do modelo de fecho de três steps,
+    e o modelo passou a ler a regra como texto a imprimir para a pessoa.
+    """
+    dentro, achados = False, []
+    for linha in texto.split("\n"):
+        if linha.lstrip().startswith("```"):
+            dentro = not dentro
+        elif dentro and linha.startswith(("## ", "### ")):
+            achados.append(linha.strip())
+    return achados
 
 
 def auditar(raiz: Path) -> tuple[list[Achado], list[tuple[int, str]]]:
@@ -102,9 +127,13 @@ def auditar(raiz: Path) -> tuple[list[Achado], list[tuple[int, str]]]:
                 "rodada dentro de um subagente ela não consegue esperar o "
                 "retorno, e gasta o orçamento inteiro descobrindo isso: "
                 "193.310 tokens e zero entrega em 18/09/2026"))
+        for titulo in titulos_em_bloco(texto):
+            achados.append(Achado(
+                True, rotulo, f"título dentro de bloco de código: {titulo}",
+                "a seção vira texto do modelo a imprimir, não regra a seguir"))
         if len(texto.encode()) > TETO_SKILL:
             achados.append(Achado(
-                False, rotulo, f"{len(texto.encode()) // 1024} KB, acima de {TETO_SKILL // 1024} KB",
+                False, rotulo, f"{len(texto.encode()) / 1024:.1f} KB, acima de {TETO_SKILL // 1024} KB",
                 "o corpo inteiro entra na janela do step toda vez; o que é "
                 "referência pertence a `references/`"))
 
@@ -134,9 +163,43 @@ def auditar(raiz: Path) -> tuple[list[Achado], list[tuple[int, str]]]:
                 "curinga é o mesmo que não declarar"))
         if len(texto.encode()) > TETO_AGENTE:
             achados.append(Achado(
-                False, rotulo, f"{len(texto.encode()) // 1024} KB, acima de {TETO_AGENTE // 1024} KB", ""))
+                False, rotulo, f"{len(texto.encode()) / 1024:.1f} KB, acima de {TETO_AGENTE // 1024} KB", ""))
 
+    fluxo = raiz / "FLOW.md"
+    if fluxo.is_file():
+        tamanhos.append((len(fluxo.read_bytes()), "FLOW.md"))
     return achados, sorted(tamanhos, reverse=True)
+
+
+def teto_gravado(caminho: Path) -> dict | None:
+    if not caminho.is_file():
+        return None
+    return json.loads(caminho.read_text(encoding="utf-8"))
+
+
+def conferir_catraca(total: int, base: dict | None) -> Achado | None:
+    """O que entra em contexto cresceu além do teto gravado?"""
+    if base is None:
+        return Achado(True, "size-baseline.json", "sem teto gravado",
+                      "rode `--registrar` uma vez para gravar o tamanho de hoje")
+    if total > base["total"]:
+        return Achado(
+            True, "pacote",
+            f"{total} bytes em contexto, teto {base['total']} (+{total - base['total']})",
+            "tire algo do mesmo tamanho, ou rode `--subir 'motivo'` e deixe "
+            "o motivo no diff")
+    return None
+
+
+def gravar_teto(caminho: Path, total: int, motivo: str | None,
+                base: dict | None) -> str:
+    if base is not None and total > base["total"] and not motivo:
+        return (f"recusado: {total} passa do teto {base['total']}. "
+                "Para subir, use --subir 'motivo'.")
+    dado = {"total": total, "motivo": motivo or "baixou ao tamanho medido"}
+    caminho.write_text(json.dumps(dado, ensure_ascii=False, indent=2) + "\n",
+                       encoding="utf-8")
+    return f"teto gravado: {total} bytes"
 
 
 def main(argv=None) -> int:
@@ -144,10 +207,27 @@ def main(argv=None) -> int:
     p.add_argument("--raiz", default=str(PACOTE))
     p.add_argument("--tamanho", action="store_true",
                    help="só o relatório de tamanho")
+    p.add_argument("--registrar", action="store_true",
+                   help="baixa o teto ao tamanho de hoje")
+    p.add_argument("--subir", metavar="MOTIVO",
+                   help="sobe o teto, com o motivo escrito")
+    p.add_argument("--teto", default=str(LINHA_DE_BASE), help=argparse.SUPPRESS)
     args = p.parse_args(argv)
     raiz = Path(args.raiz).expanduser()
+    caminho_teto = Path(args.teto)
 
     achados, tamanhos = auditar(raiz)
+    total = sum(n for n, _ in tamanhos)
+    base = teto_gravado(caminho_teto)
+
+    if args.registrar or args.subir:
+        msg = gravar_teto(caminho_teto, total, args.subir, base)
+        print(msg)
+        return 1 if msg.startswith("recusado") else 0
+
+    excesso = conferir_catraca(total, base)
+    if excesso:
+        achados.append(excesso)
 
     if args.tamanho:
         print("Tamanho dos arquivos que entram em contexto:\n")
@@ -155,8 +235,8 @@ def main(argv=None) -> int:
             marca = "!" if (rotulo.startswith("skills") and n > TETO_SKILL) or \
                            (rotulo.startswith("agents") and n > TETO_AGENTE) else " "
             print(f"  {marca} {n // 1024:>3} KB  {rotulo}")
-        total = sum(n for n, _ in tamanhos)
-        print(f"\n  {total // 1024} KB no total.")
+        teto = f", teto {base['total'] // 1024} KB" if base else ""
+        print(f"\n  {total // 1024} KB no total{teto}.")
         return 0
 
     graves = [a for a in achados if a.grave]

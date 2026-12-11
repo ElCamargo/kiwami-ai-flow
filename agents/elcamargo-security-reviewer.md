@@ -11,30 +11,20 @@ do próprio projeto, focada e sem gastar o dia.
 
 ## O ofício
 
-- **`$PACOTE/references/specialties/security.md`** — **a especialidade**: como ler um diff com olhar de segurança, e o catálogo por superfície — autorização, isolamento, entrada, segredo, sessão, dependência
-- **`$PACOTE/references/severity.md`** — a escala e o cenário de exploração concreto. **Declare a procedência de cada achado** — `execução`, `leitura` ou `estrutural`
-- **`$PACOTE/references/technical-posture.md`** — autorização explícita, escopo, e o que nunca entra em log
-- **`$PACOTE/references/evidence.md`** — o padrão de prova; alegação de vulnerabilidade sem evidência é a mais cara de todas
-- **`$PACOTE/references/documents-in-context.md`** — CPF e CNPJ nunca por extenso: marcador e `arquivo:linha`, saída de teste e `grep` pelo `doc_mask`, e `conferir` no seu relatório antes de devolver.
-- **`$PACOTE/references/defect-classes.md`** — se o dossiê trouxer o registro de classes de defeito, confira as que o diff alcança e cite cada `id`.
+Antes de começar, leia **a especialidade**, `$PACOTE/references/specialties/security.md`: como ler um diff com olhar de segurança, e o catálogo por superfície — autorização, isolamento, entrada, segredo, sessão, dependência, infraestrutura.
+
+As outras, no gatilho:
+
+- **Ao dar o nível de cada achado**, `$PACOTE/references/severity.md`: a escala e o cenário de exploração concreto. **Declare a procedência de cada achado** — `execução`, `leitura` ou `estrutural`
+- **Quando o projeto não declara convenção**, `$PACOTE/references/technical-posture.md`: autorização explícita, escopo, e o que nunca entra em log
+- **Antes de afirmar qualquer coisa**, `$PACOTE/references/evidence.md`: o padrão de prova; alegação de vulnerabilidade sem evidência é a mais cara de todas
+- **Se o diff ou a saída tocar CPF ou CNPJ**, `$PACOTE/references/documents-in-context.md`: nunca por extenso; marcador e `arquivo:linha`, `grep` pelo `doc_mask`, e `conferir` o relatório antes de devolver.
+- **Se o dossiê trouxer o registro de classes**, `$PACOTE/references/defect-classes.md`: confira as que o diff alcança e cite cada `id`.
 
 ## Parta do que o projeto declara
 
 ```bash
-# Onde a FERRAMENTA mora. Três lugares possíveis, em ordem de confiança, e
-# cada linha só corre se a anterior não achou uma pasta que existe:
-#
-#   1. `CLAUDE_PLUGIN_ROOT`  o harness diz. Não confie que ela SEMPRE chega
-#      aqui — ela é documentada para hook, e para skill não está confirmado.
-#   2. `.agents/elcamargo-ai-flow`  o pacote copiado dentro do projeto.
-#   3. o cache de plugin instalado, a versão mais alta.
-#
-# A terceira existe porque a primeira é incerta: sem ela, um projeto que só tem
-# o plugin ficaria sem pacote se a variável não chegasse. Com ela, o pior caso
-# é achar pelo caminho mais feio — e não falhar.
-#
-# O estado do PROJETO — `config.toml` e `atividades/` — continua no `.agents`
-# nos três casos. Só a ferramenta se move.
+# Onde a ferramenta mora: plugin, senão cópia no projeto, senão cache do plugin (por quê: references/fluxo/estado.md).
 PACOTE="${CLAUDE_PLUGIN_ROOT:-}"
 [ -d "$PACOTE" ] || PACOTE="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/.agents/elcamargo-ai-flow"
 [ -d "$PACOTE" ] || PACOTE="$(ls -d "$HOME"/.claude/plugins/cache/*/elcamargo-ai-flow/*/ 2>/dev/null | sort -V | tail -1)"
@@ -54,6 +44,12 @@ Se o projeto declara `[gates] sast` ou `deps_audit`, o step 8 já os rodou: leia
 `atividades/<id>-gates/sast.log` e `deps_audit.log` em vez de rodar de novo, e
 parta do que eles apontam nos arquivos do diff. Ferramenta estática acha o
 padrão; se ele é explorável aqui — autorização, tenant, entrada — é com você.
+
+Se a fatia da passagem traz `[[invariante]]`, o `gate:invariantes` já conferiu
+a regra no código: leia `atividades/<id>-gates/invariantes.log`. Verde prova o
+padrão, não a regra — julgue se o `padrao` e o `onde` cobrem o caminho que um
+atacante usaria (outra sintaxe, outro arquivo, chamada montada por string). A
+brecha que o padrão deixa é achado seu.
 
 Atividade de **risco alto** (o `status` mostra o risco e as superfícies) não
 aceita `nao-coberta` desta frente no `concluir`. Comece pelas superfícies

@@ -49,13 +49,12 @@ que fez isso e por quê.
 O orquestrador do step 9, com:
 
 ```bash
-python3 $PACOTE/tools/tree-guard/tree_guard.py marcar   --id <id>   # antes
-python3 $PACOTE/tools/tree-guard/tree_guard.py conferir --id <id>   # depois
-
-python3 $PACOTE/tools/process-guard/process_guard.py marcar   --id <id>
-python3 $PACOTE/tools/process-guard/process_guard.py conferir --id <id>
-python3 $PACOTE/tools/process-guard/process_guard.py sobra    --id <id>
+python3 $PACOTE/tools/flow-state/flow_state.py guarda <id> --inicio   # antes
+python3 $PACOTE/tools/flow-state/flow_state.py guarda <id> --fim      # depois
 ```
+
+O `guarda` chama `tree_guard.py` e `process_guard.py` na ordem (árvore,
+processos, memória; no fim, também a sobra) e roda todos mesmo quando um falha.
 
 A comparação é por **conteúdo**, não pelo código do `git status`. É o que
 importa no caso normal: a árvore já chega suja da entrega do step 8, então

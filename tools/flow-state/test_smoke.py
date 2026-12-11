@@ -10,9 +10,16 @@ run wherever the package lands.
 
 from __future__ import annotations
 
+# Nenhum teste lê a camada da máquina de verdade: a pasta vem desta variável,
+# e os subprocessos a herdam (ver `tools/flow-state/config.py`).
+import os as _os, tempfile as _tempfile  # noqa: E401,E402
+_os.environ["ELCAMARGO_CONFIG_DIR"] = _tempfile.mkdtemp(prefix="elcamargo-maquina-")
+_os.environ.pop("ELCAMARGO_ORG_CONFIG", None)
+
 import contextlib
 import io
 import json
+import re
 import os
 import shutil
 import subprocess
@@ -164,29 +171,18 @@ def main_teste() -> int:
         checar("portão humano" in texto,
                "e o erro nomeia o portão das telas")
 
-        print("\nTrilha rapida — o Fluxo Rapido")
-        checar(rodar("iniciar", "RAP", "--titulo", "Rapida",
-                     "--trilha", "rapida") == 0, "iniciar na trilha rapida")
-        _rap = Atividade.ler(agents / "atividades" / "RAP.md")
-        checar(_rap.proximo_step() == 3, "a rapida pula o step 2")
-        rodar("avancar", "RAP", "--nota", "x")
-        _rap = Atividade.ler(agents / "atividades" / "RAP.md")
-        checar(_rap.proximo_step() == 6,
-               "e pula o 5: do analista de sistema direto para a tela")
-        rodar("avancar", "RAP", "--nota", "x")
-        _rap = Atividade.ler(agents / "atividades" / "RAP.md")
-        checar(_rap.proximo_step() == 8, "e o 7: da tela direto para o codigo")
-
-        # O preco da trilha fica ESCRITO, e nao so' impresso: quem le' o
-        # portao 10 tem de achar o que nao foi conferido no meio.
-        _texto = (agents / "atividades" / "RAP.md").read_text(encoding="utf-8")
-        checar("TRILHA `rapida`" in _texto and "FORA DA TRILHA" in _texto,
-               "o que a rapida deixou de conferir entra no historico")
-        checar(len(flow_state.avisos_da_trilha("rapida")) == 3,
-               "e sai como aviso na hora da escolha: 5, 7 e o preco")
+        # O substituto da `rapida` (3.19.0): o portao se pula com --forcar e
+        # nota, e a nota fica no historico para o portao 10 achar.
+        rodar("avancar", "G", "--step", "8", "--forcar", "--nota",
+              "pressa: portao 7 pulado")
+        _g = (agents / "atividades" / "G.md").read_text(encoding="utf-8")
+        checar(Atividade.ler(atividades / "G.md").step == 8
+               and "portao 7 pulado" in _g,
+               "com --forcar e nota o portao se pula, e a nota fica escrita")
         checar(not any("Revisor da Especifica" in a
-                       for a in flow_state.avisos_da_trilha("rapida")),
-               "e NAO avisa do 4: a conferencia da SDD roda dentro do step 3")
+                       for a in flow_state.avisos_da_trilha("sistema")),
+               "a sistema NAO avisa do 4: a conferencia da SDD roda dentro do "
+               "step 3")
         # A `curta` nao produz o que o 5 e o 7 confeririam, entao o aviso
         # GENERICO nao tem o que dizer — e havia o que dizer: o step 9 dela
         # cobre tres das seis dimensoes. Ate' 2.42.0 este teste afirmava
@@ -201,145 +197,96 @@ def main_teste() -> int:
         checar(flow_state.avisos_da_trilha("completa") == [],
                "a completa continua muda: nao deixa nenhuma conferencia de fora")
 
-        print("\nTrilha ultra-rapida — pedida pela gerencia, nao recomendada")
-        checar(flow_state.TRILHAS["ultra-rapida"] == [1, 3, 6, 8, 10],
-               "a ultra-rapida e' a rapida SEM o step 9")
-        checar(rodar("iniciar", "ULT", "--titulo", "Ultra",
-                     "--trilha", "ultra-rapida") == 0, "iniciar na ultra-rapida")
-        _ult = Atividade.ler(agents / "atividades" / "ULT.md")
-        checar(_ult.proximo_step() == 3, "pula o step 2")
-        rodar("avancar", "ULT", "--nota", "x")
-        rodar("avancar", "ULT", "--nota", "x")
-        _ult = Atividade.ler(agents / "atividades" / "ULT.md")
-        checar(_ult.proximo_step() == 8, "e o 5 e o 7")
-        rodar("avancar", "ULT", "--nota", "x")
-        _ult = Atividade.ler(agents / "atividades" / "ULT.md")
-        checar(_ult.proximo_step() == 10,
-               "do desenvolvedor DIRETO ao portao humano, sem o step 9")
+        print("\nTrilhas aposentadas")
+        # Ninguem abre uma nova, e a recusa diz qual usar no lugar: recusar
+        # sem apontar o caminho so' troca uma duvida por outra.
+        for _velha, _nova in (("especificacao-completa", "completa"),
+                              ("especificacao-sistema", "sistema"),
+                              ("construcao", "curta"),
+                              ("ultra-rapida", "sistema"),
+                              ("rapida", "sistema")):
+            checar(_velha not in flow_state.TRILHAS
+                   and _velha in flow_state.TRILHAS_APOSENTADAS,
+                   f"`{_velha}` saiu das trilhas vivas e ficou nas aposentadas")
+            _c, _t = codigo_e_saida("iniciar", f"APO-{_velha}", "--titulo", "x",
+                                    "--trilha", _velha)
+            checar(_c != 0 and "aposentada" in _t and f"`{_nova}`" in _t,
+                   f"iniciar na `{_velha}` recusa e aponta a `{_nova}`")
+        checar(not (agents / "atividades" / "APO-construcao.md").exists(),
+               "e a recusa nao deixa arquivo pela metade")
+        checar(all(9 in st for nome, st in flow_state.TRILHAS.items()
+                   if 8 in st),
+               "nenhuma trilha viva implementa sem o step 9 — era a "
+               "`ultra-rapida`, e o guarda de risco alto que a recusava caiu "
+               "junto")
 
-        _avisos = flow_state.avisos_da_trilha("ultra-rapida")
-        checar(any("9 · Revisor da Entrega" in a for a in _avisos),
-               "o step 9 ausente e' acusado pelo aviso GENERICO — foi para isso "
-               "que o `9: 8` entrou no mapa de conferidores")
-        checar(any("NÃO SEGURA NADA" in a for a in _avisos),
-               "e o concluir que nao segura nada e' dito a parte: nenhum aviso "
-               "generico alcancaria isso")
-        checar(len(_avisos) > len(flow_state.avisos_da_trilha("rapida")),
-               "ela avisa MAIS que a rapida, porque tira mais")
-        _txt = (agents / "atividades" / "ULT.md").read_text(encoding="utf-8")
-        checar("TRILHA `ultra-rapida`" in _txt,
-               "e o preco entra no historico, para o portao 10 achar")
+        # A atividade ANTIGA continua legivel, avancavel e concluivel: apagar
+        # a trilha tornaria o historico ilegivel. Ela nasce numa trilha viva
+        # de mesma forma e tem o nome trocado no arquivo, que e' o que um
+        # repositorio com historico anterior a 3.17.0 tem.
+        def _envelhecer(ident, trilha):
+            _arq = agents / "atividades" / f"{ident}.md"
+            _txt = _arq.read_text(encoding="utf-8")
+            _antes = _txt
+            _txt = re.sub(r"^trilha: .*$", f"trilha: {trilha}", _txt,
+                          count=1, flags=re.M)
+            assert _txt != _antes, "o front matter nao tem `trilha:`"
+            _arq.write_text(_txt, encoding="utf-8")
 
-        print("\nO par especificacao -> construcao")
-        # A propriedade que torna o par seguro, e que nao se ve olhando as duas
-        # listas separadas: somadas dao a `completa`, e so o step 1 se repete.
-        _e = set(flow_state.TRILHAS["especificacao-completa"])
-        _c = set(flow_state.TRILHAS["construcao"])
-        checar(sorted(_e | _c) == flow_state.TRILHAS["completa"],
-               "especificacao-completa U construcao == completa: o corte nao perde step")
-        checar(sorted(_e & _c) == [1],
-               "e a intersecao e so o step 1, que cada uma precisa para abrir")
-
-        # A porta para quem esta na `sistema`: card claro, sem step 2. Sem ela,
-        # quem nao tem analise de negocio a revisar ou era obrigado ao step 2 ou
-        # batia no guarda da construcao — que estava certo em recusar.
-        _es = set(flow_state.TRILHAS["especificacao-sistema"])
-        checar(sorted(_es | _c) == flow_state.TRILHAS["sistema"],
-               "especificacao-sistema U construcao == sistema")
-        checar(sorted(_es & _c) == [1],
-               "e tambem so o step 1 em comum")
-        checar(2 not in _es and 2 in _e,
-               "a diferenca entre as duas especificacoes e o step 2, e so ele")
-        checar(flow_state.SUFIXO_DE_ESCOPO["especificacao-sistema"]
-               == flow_state.SUFIXO_DE_ESCOPO["especificacao-completa"],
-               "as duas usam o MESMO sufixo de id: do lado do dev nao importa "
-               "qual produziu a spec")
-        checar(flow_state.id_da_outra_metade("1081-especificacao",
-                                             "especificacao-sistema")
-               == "1081-construcao",
-               "e o par se acha a partir da variante tambem")
-        _avs = flow_state.avisos_da_trilha("especificacao-sistema")
-        checar(any("SEM O STEP 2" in a for a in _avs),
-               "ela avisa que e para card ja claro")
-        checar(all(a in _avs for a in
-                   flow_state.AVISOS_PROPRIOS_DA_TRILHA["especificacao-completa"]),
-               "e HERDA os avisos da especificacao em vez de copia-los")
-        checar(not any("portão 5 e para" in a for a in
-                       flow_state.avisos_da_trilha("especificacao-completa")),
-               "e nenhuma das duas diz que para no portao 5: a tela levou as "
-               "duas ate o 7")
-
-        # Sem a especificacao, a construcao RECUSA — em vez de degradar em
-        # silencio para uma curta, que e o modo de falha que o par existe para
-        # impedir.
-        _t = saida("iniciar", "77001-construcao", "--titulo", "Sem spec",
-                   "--trilha", "construcao")
-        checar("roda DEPOIS" in _t and "77001-especificacao" in _t,
-               "a construcao recusa abrir sem a especificacao, e a NOMEIA")
-        checar("curta" in _t and "três das seis" in _t,
-               "e diz POR QUE recusa: sem spec ela vira uma curta")
-
-        checar(rodar("iniciar", "77001-especificacao", "--titulo", "A spec",
-                     "--trilha", "especificacao-completa") == 0, "a especificacao abre")
-        _esp = Atividade.ler(agents / "atividades" / "77001-especificacao.md")
-        checar(_esp.proximo_step() == 2, "e comeca no step 2")
-        rodar("artefato", "77001-especificacao", "--tipo", "sdd-negocio",
-              "--caminho", "docs/neg.md")
-        rodar("artefato", "77001-especificacao", "--tipo", "sdd-sistema",
-              "--caminho", "docs/sis.md")
-        rodar("artefato", "77001-especificacao", "--tipo", "decisoes-ux",
-              "--caminho", "docs/tela.md")
-        for _ in range(6):
+        rodar("iniciar", "77001-especificacao", "--titulo", "A spec antiga",
+              "--trilha", "completa")
+        for _tipo, _cam in (("sdd-negocio", "docs/neg.md"),
+                            ("sdd-sistema", "docs/sis.md"),
+                            ("decisoes-ux", "docs/tela.md")):
+            rodar("artefato", "77001-especificacao", "--tipo", _tipo,
+                  "--caminho", _cam)
+        for _ in range(8):
+            if Atividade.ler(agents / "atividades"
+                             / "77001-especificacao.md").step == 7:
+                break
             rodar("avancar", "77001-especificacao", "--nota", "x")
+        _envelhecer("77001-especificacao", "especificacao-completa")
         _esp = Atividade.ler(agents / "atividades" / "77001-especificacao.md")
-        checar(_esp.step == 7, "e vai ate o portao 7: a tela e do analista")
-        rodar("concluir", "77001-especificacao")
+        checar(_esp.trilha == [1, 2, 3, 5, 6, 7] and _esp.step == 7,
+               "a atividade antiga e' lida com os steps da trilha dela")
+        checar("especificacao-completa" in saida("status", "77001-especificacao"),
+               "o `status` mostra a trilha aposentada sem tropecar")
+        checar(rodar("concluir", "77001-especificacao") == 0,
+               "e ela conclui no ultimo step DELA, o 7 — sem --forcar")
 
-        # Aberta a construcao, os artefatos da spec vem junto. E o que separa
-        # esta trilha de uma curta: com eles o step 9 roda as seis frentes.
-        _t = saida("iniciar", "77001-construcao", "--titulo", "A obra",
-                   "--trilha", "construcao")
-        checar("herdei" in _t and "sdd-sistema" in _t,
-               "a construcao HERDA os artefatos da especificacao, e diz quais")
-        _con = Atividade.ler(agents / "atividades" / "77001-construcao.md")
-        _tipos = {a[0] for a in _con.artefatos}
-        checar({"sdd-negocio", "sdd-sistema", "decisoes-ux"} <= _tipos,
-               "negocio, sistema E tela chegaram como artefatos DESTA atividade")
-        checar(_con.meta.get("herdou_de") == "77001-especificacao",
-               "e o estado diz de quem herdou — sem isso ninguem reconstitui")
-        checar(_con.proximo_step() == 8,
-               "ela vai direto ao step 8 — MESMA forma da curta, e a diferenca "
-               "inteira e o que herdou")
+        rodar("iniciar", "77001-construcao", "--titulo", "A obra antiga",
+              "--trilha", "curta")
+        _envelhecer("77001-construcao", "construcao")
+        checar(rodar("avancar", "77001-construcao", "--nota", "x") == 0
+               and Atividade.ler(agents / "atividades"
+                                 / "77001-construcao.md").step == 8,
+               "a `construcao` antiga avanca pelos steps dela")
+        erra("trocar PARA trilha aposentada e' recusado, mesmo com --forcar",
+             "avancar", "77001-construcao", "--trilha", "ultra-rapida",
+             "--forcar", "--nota", "x")
 
-        # O CONTROLE que a sessao do portal propos: abrir uma `construcao`
-        # herdando de cada uma das duas especificacoes e ver se a lista de
-        # frentes muda. Se sair igual nas duas, o numero esta fixo — e uma
-        # frente sem baseline nao fica quieta, ela INFERE.
+        # O controle que a sessao do portal propos: duas atividades com
+        # artefatos diferentes, e a lista de frentes tem de mudar. Se sair
+        # igual nas duas, o numero esta fixo — e uma frente sem baseline nao
+        # fica quieta, ela INFERE.
         print("\nA baseline do step 9 sai do ARTEFATO, nao do nome da trilha")
-        rodar("iniciar", "77002-especificacao", "--titulo", "So sistema",
-              "--trilha", "especificacao-sistema")
-        rodar("artefato", "77002-especificacao", "--tipo", "sdd-sistema",
+        rodar("iniciar", "77002", "--titulo", "So sistema", "--trilha", "curta")
+        rodar("artefato", "77002", "--tipo", "sdd-sistema",
               "--caminho", "docs/sis2.md")
-        for _ in range(5):
-            rodar("avancar", "77002-especificacao", "--nota", "x")
-        rodar("concluir", "77002-especificacao")
-        rodar("iniciar", "77002-construcao", "--titulo", "Obra 2",
-              "--trilha", "construcao")
-
-        _c1 = Atividade.ler(agents / "atividades" / "77001-construcao.md")
-        _c2 = Atividade.ler(agents / "atividades" / "77002-construcao.md")
+        _c1 = Atividade.ler(agents / "atividades" / "77001-especificacao.md")
+        _c2 = Atividade.ler(agents / "atividades" / "77002.md")
         _com1, _sem1 = flow_state.frentes_com_baseline(_c1)
         _com2, _sem2 = flow_state.frentes_com_baseline(_c2)
         checar(_sem1 == [],
-               "vinda da especificacao-COMPLETA: as duas frentes tem baseline")
+               "com negocio, sistema e tela: as duas frentes tem baseline")
         checar(_sem2 == ["implemented-business"],
-               "vinda da especificacao-SISTEMA: a de negocio NAO tem, porque o "
-               "step 2 nunca rodou")
+               "so com a de sistema: a de negocio NAO tem, porque o step 2 "
+               "nunca rodou")
         checar(_com1 != _com2,
                "a lista MUDA entre as duas — se saisse igual, o numero estaria "
                "fixo e uma frente reviaria contra documento inexistente")
-        rodar("avancar", "77002-construcao", "--nota", "vai ao 8")
-        _t = saida("avancar", "77002-construcao", "--nota", "vai ao 9")
+        rodar("avancar", "77002", "--nota", "vai ao 8")
+        _t = saida("avancar", "77002", "--nota", "vai ao 9")
         checar("SEM BASELINE" in _t and "sdd-negocio" in _t,
                "e o avancar para o step 9 IMPRIME qual frente ficou sem, e o "
                "que falta")
@@ -351,7 +298,7 @@ def main_teste() -> int:
         # base limpa, e a frente mede o codigo de antes — que numa volta de
         # correcao PARECE confirmacao de conserto.
         print("\nEntrega nao commitada ao entrar no step 9")
-        _a3 = Atividade.ler(agents / "atividades" / "77002-construcao.md")
+        _a3 = Atividade.ler(agents / "atividades" / "77002.md")
         import subprocess as _sp, tempfile as _tf
         # A atividade nasceu pelo `iniciar`, entao o lugar dela e' PENDENTE —
         # e sem arvore declarada NAO HA O QUE CONTAR. Ate 2.45.5 o contador
@@ -1891,6 +1838,41 @@ def main_teste() -> int:
     finally:
         shutil.rmtree(_t3, ignore_errors=True)
 
+    print("\nMutação como portão (3.9.0): roda por último, e vermelho segura o 9")
+    import subprocess as _spm
+    _tm = Path(tempfile.mkdtemp(prefix="mutacao-")).resolve()
+    try:
+        _agm = _tm / ".agents"
+        (_agm / "elcamargo-ai-flow").mkdir(parents=True)
+        # Declarada ANTES do lint no arquivo: a ordem vem da lista, não do TOML.
+        (_agm / "config.toml").write_text(
+            '[projeto]\nnome = "t"\n[gates]\nmutacao = "python3 -c \\"import sys; '
+            'print(\'sobreviveu: limite >= virou >\'); sys.exit(1)\\""\nlint = "true"\n',
+            encoding="utf-8")
+        _spm.run(["git", "init", "-q"], cwd=_tm, capture_output=True)
+        _envm = {**os.environ, "ELCAMARGO_AGENTS_DIR": str(_agm)}
+        _Fm = str(Path(__file__).resolve().parent / "flow_state.py")
+
+        def _gm(*args):
+            r = _spm.run([sys.executable, _Fm, *args], capture_output=True, text=True,
+                         encoding="utf-8", errors="replace", cwd=str(_tm), env=_envm,
+                         timeout=120)
+            return r.returncode, r.stdout + r.stderr
+
+        checar([n for n, _ in flow_state.gates_declarados(_agm)] == ["lint", "mutacao"],
+               "`mutacao` roda depois do lint, mesmo declarada antes no arquivo")
+        _gm("iniciar", "MU1", "--titulo", "t", "--trilha", "curta")
+        _gm("avancar", "MU1", "--step", "8", "--forcar", "--nota", "t")
+        _c, _o = _gm("gates", "MU1")
+        checar(_c == 1 and "VERMELHO em mutacao" in _o, "o gate de mutação vermelho é nomeado", _o)
+        checar("sobreviveu" in (_agm / "atividades" / "MU1-gates" / "mutacao.log").read_text(),
+               "e o log guarda o sobrevivente, que a frente de qualidade lê")
+        _c, _o = _gm("avancar", "MU1", "--step", "9", "--forcar", "--nota", "pulo")
+        checar(_c != 0 and "`mutacao` falhou" in _o,
+               "mutante sobrevivente segura o 8→9, mesmo com --forcar", _o)
+    finally:
+        shutil.rmtree(_tm, ignore_errors=True)
+
     print("\nPortões do step 8: `gates` grava, e o 8→9 lê a tabela")
     # A frase "não feche o step com gate vermelho" viveu na skill do 8 desde a
     # primeira versão, e nada a conferia. Agora o código de saída vai para a
@@ -2076,16 +2058,20 @@ def main_teste() -> int:
         _c, _o = _r("fluxo")
         checar("autenticacao" in _o and "contrato-publico" in _o,
                "`fluxo` imprime o checklist de superfícies", _o)
-        _c, _o = _r("iniciar", "RU1", "--titulo", "t", "--trilha", "ultra-rapida",
-                    "--risco", "alto", "--forcar", "--nota", "t")
-        checar(_c != 0 and "não tem step 9" in _o,
-               "alto em trilha que implementa sem o 9 é recusado, MESMO com --forcar", _o)
+        checar("infraestrutura" in _o and "socket do Docker" in _o,
+               "`fluxo` imprime a superfície de infraestrutura, com onde olhar", _o)
+        _c, _o = _r("iniciar", "RI1", "--titulo", "t", "--trilha", "sistema",
+                    "--risco", "alto", "--superficies", "infraestrutura,dados-pessoais")
+        checar(_c == 0 and "infraestrutura" in _md("RI1"),
+               "`--superficies infraestrutura` é aceita e gravada", _o)
         _c, _o = _r("iniciar", "RB1", "--titulo", "t", "--trilha", "curta",
                     "--risco", "baixo", "--superficies", "pagamento")
         checar(_c != 0 and "se contradiz" in _o, "baixo com superfície marcada é recusado", _o)
         _c, _o = _r("iniciar", "RS1", "--titulo", "t", "--trilha", "curta",
                     "--superficies", "pagamento")
-        checar(_c != 0, "superfície sem --risco é recusada", _o)
+        checar(_c == 0 and "risco:  alto (pagamento)" in _o
+               and "RISCO ALTO, calculado" in _o and "risco RS1 --nivel padrao" in _o,
+               "superfície sem --risco calcula `alto` e diz como rebaixar", _o)
         _c, _o = _r("iniciar", "RS2", "--titulo", "t", "--trilha", "curta",
                     "--risco", "alto", "--superficies", "carteira")
         checar(_c != 0 and "carteira" in _o, "superfície desconhecida é recusada", _o)
@@ -2108,13 +2094,9 @@ def main_teste() -> int:
                "alto abre, grava risco e superfícies, e o histórico diz quem confirmou", _o)
         _c, _o = _r("status", "RA1")
         checar("risco:" in _o and "alto" in _o, "`status` mostra o risco", _o)
-        _c, _o = _r("avancar", "RA1", "--step", "8", "--trilha", "rapida")
+        _c, _o = _r("avancar", "RA1", "--step", "8", "--trilha", "sistema")
         checar(_c != 0 and "--trilha muda RA1" in _o,
                "--trilha sem --forcar é recusado (a ajuda dizia, o código não conferia)", _o)
-        _c, _o = _r("avancar", "RA1", "--step", "8", "--forcar", "--trilha",
-                    "ultra-rapida", "--nota", "t")
-        checar(_c != 0 and "não tem step 9" in _o,
-               "trilha mudada para uma sem o 9, com risco alto, é recusada", _o)
         _r("avancar", "RA1", "--step", "8", "--forcar", "--nota", "t")
         _r("conferencia", "RA1", "--ferramenta", "gate:lint", "--veredicto", "ok")
         _r("conferencia", "RA1", "--ferramenta", "gate:sast", "--veredicto",
@@ -2145,9 +2127,6 @@ def main_teste() -> int:
         checar(_c == 0 and "risco: alto" in _t and "| seguranca | exigida |" in _t
                and "Risco: padrao → alto" in _t,
                "subir para alto já no 9 grava a exigência que o `avancar` teria gravado", _o)
-        _r("iniciar", "RU2", "--titulo", "t", "--trilha", "ultra-rapida")
-        _c, _o = _r("risco", "RU2", "--nivel", "alto", "--nota", "t")
-        checar(_c != 0 and "não tem step 9" in _o, "`risco` recusa alto na ultra-rápida", _o)
 
         _cfg5.write_text('[projeto]\nnome = "t"\n[gates]\nlint = "true"\n', encoding="utf-8")
         _r("iniciar", "RA2", "--titulo", "t", "--trilha", "curta", "--risco", "alto")
@@ -2562,6 +2541,234 @@ def main_teste() -> int:
             os.environ.pop("ELCAMARGO_AGENTS_DIR", None)
         else:
             os.environ["ELCAMARGO_AGENTS_DIR"] = _ant
+
+    print("\nConfig em camadas: organização, máquina e projeto")
+    import config as _cam
+    _maq_ant = os.environ.get("ELCAMARGO_CONFIG_DIR")
+    _org_ant = os.environ.pop("ELCAMARGO_ORG_CONFIG", None)
+    _base = Path(tempfile.mkdtemp(prefix="elcamargo-camadas-"))
+    try:
+        maq = _base / "maquina"
+        (maq / "marca").mkdir(parents=True)
+        (maq / "marca" / "logo.png").write_bytes(b"png")
+        os.environ["ELCAMARGO_CONFIG_DIR"] = str(maq)
+        proj = _base / "repo" / ".agents"
+        proj.mkdir(parents=True)
+        cfg = proj / "config.toml"
+
+        def escrever(alvo, corpo):
+            alvo.write_text(corpo, encoding="utf-8")
+            _cam._cache.clear()
+
+        escrever(cfg, '[projeto]\nnome = "r"\n\n[documento.fornecedor]\n'
+                      'nome = ""\nlogo = ""\n\n[recursos]\nsegundos_por_gate = 60\n')
+        checar(_cam.obter("documento.fornecedor.logo", None, proj) is None,
+               "sem camada de fora, o config é só o do projeto")
+
+        escrever(maq / "config.toml",
+                 '[documento.fornecedor]\nlogo = "marca/logo.png"\n\n'
+                 '[recursos]\nmax_workers_teste = 3\n')
+        logo = _cam.obter("documento.fornecedor.logo", None, proj)
+        checar(logo == str(maq / "marca" / "logo.png") and Path(logo).exists(),
+               "caminho declarado na máquina vale a partir da pasta da máquina", str(logo))
+        checar(_cam.obter("recursos.max_workers_teste", None, proj) == 3
+               and _cam.obter("recursos.segundos_por_gate", None, proj) == 60,
+               "as seções se juntam chave por chave, não uma no lugar da outra")
+        _, origem = _cam.carregar_em_camadas(cfg)
+        checar(origem.get("documento.fornecedor.logo") == "máquina",
+               "o `logo = \"\"` do projeto não apaga o da máquina: vazio não declara",
+               str(origem))
+
+        org = _base / "rede" / "empresa.toml"
+        org.parent.mkdir()
+        escrever(org, '[documento.fornecedor]\nnome = "Empresa"\n'
+                      'logo = "nao-vence.png"\n')
+        os.environ["ELCAMARGO_ORG_CONFIG"] = str(org)
+        _cam._cache.clear()
+        checar(_cam.obter("documento.fornecedor.nome", None, proj) == "Empresa",
+               "a organização vem do arquivo que ELCAMARGO_ORG_CONFIG aponta")
+        checar(_cam.obter("documento.fornecedor.logo", None, proj)
+               == str(maq / "marca" / "logo.png"),
+               "a máquina vence a organização")
+
+        escrever(cfg, '[projeto]\nnome = "r"\n\n[documento.fornecedor]\n'
+                      'nome = "Outra"\nlogo = "docs/logo.png"\n')
+        checar(_cam.obter("documento.fornecedor.nome", None, proj) == "Outra",
+               "o projeto vence a organização")
+        checar(_cam.obter("documento.fornecedor.logo", None, proj) == "docs/logo.png",
+               "caminho declarado no projeto continua relativo à raiz do repositório")
+
+        texto = _cam.ver("documento.fornecedor", proj)
+        checar("organização" in texto and str(org) in texto
+               and "docs/logo.png" in texto,
+               "`config.py ver` mostra as camadas e a origem de cada chave", texto)
+        checar("padrão do pacote" in _cam.ver("nada.disso", proj),
+               "`ver` de chave que ninguém declara diz que vale o padrão do pacote")
+
+        escrever(maq / "config.toml", "[recursos\n")
+        try:
+            _cam.carregar(proj)
+            checar(False, "camada da máquina quebrada é recusada")
+        except flow_state.FlowStateError as exc:
+            checar(str(maq / "config.toml") in str(exc),
+                   "camada da máquina quebrada é recusada, dizendo qual arquivo", str(exc))
+
+        escrever(maq / "config.toml", "")
+        cfg.unlink()
+        _cam._cache.clear()
+        try:
+            _cam.carregar(proj)
+            checar(False, "sem config do projeto, as outras camadas não bastam")
+        except flow_state.FlowStateError as exc:
+            checar("/elcamargo-config" in str(exc),
+                   "sem config do projeto, as outras camadas não bastam", str(exc))
+    finally:
+        os.environ.pop("ELCAMARGO_ORG_CONFIG", None)
+        if _org_ant is not None:
+            os.environ["ELCAMARGO_ORG_CONFIG"] = _org_ant
+        if _maq_ant is not None:
+            os.environ["ELCAMARGO_CONFIG_DIR"] = _maq_ant
+        _cam._cache.clear()
+        shutil.rmtree(_base, ignore_errors=True)
+
+    print("\nPerfil de cota: a máquina decide quanto o fluxo gasta")
+    # O perfil é da MÁQUINA: o mesmo repositório gasta conforme o computador.
+    # `enxuto` troca o step 8 para Sonnet e escolhe as frentes do 9 pelo risco;
+    # não toca o 3, o consolidador do 9 nem o modelo das frentes.
+    import config as _cot
+    _maq_cot_ant = os.environ.get("ELCAMARGO_CONFIG_DIR")
+    _env_cot_ant = os.environ.pop("ELCAMARGO_PERFIL_COTA", None)
+    _base_cot = Path(tempfile.mkdtemp(prefix="elcamargo-cota-")).resolve()
+    try:
+        _maq_cot = _base_cot / "maquina"
+        _maq_cot.mkdir()
+        os.environ["ELCAMARGO_CONFIG_DIR"] = str(_maq_cot)
+        _cot._cache.clear()
+        checar(flow_state.perfil_de_cota() == "padrao",
+               "sem declaração, o perfil é `padrao`")
+        checar(flow_state.modelo_do_disparo(8) == "opus"
+               and "perfil de cota" not in flow_state.disparo(8),
+               "no `padrao`, o 8 dispara em Opus e o disparo não fala de perfil")
+
+        (_maq_cot / "config.toml").write_text('[cota]\nperfil = "enxuto"\n',
+                                              encoding="utf-8")
+        _cot._cache.clear()
+        checar(flow_state.perfil_de_cota() == "enxuto",
+               "a camada da máquina declara o perfil")
+        _d8 = flow_state.disparo(8)
+        checar(flow_state.modelo_do_disparo(8) == "sonnet"
+               and 'model: "sonnet"' in _d8 and "enxuto" in _d8 and "`opus`" in _d8,
+               "no `enxuto`, o 8 dispara em Sonnet, e o disparo diz por quê", _d8)
+        checar(all(flow_state.modelo_do_disparo(n) == m
+                   for n, m in flow_state.MODELO_DO_DISPARO.items() if n != 8),
+               "no `enxuto`, os outros steps não mudam de modelo")
+
+        os.environ["ELCAMARGO_PERFIL_COTA"] = "padrao"
+        checar(flow_state.perfil_de_cota() == "padrao",
+               "a variável vence a máquina, para uma janela só")
+        os.environ["ELCAMARGO_PERFIL_COTA"] = "barato"
+        _buf = io.StringIO()
+        with contextlib.redirect_stderr(_buf):
+            _p = flow_state.perfil_de_cota()
+        checar(_p == "padrao" and "barato" in _buf.getvalue(),
+               "perfil desconhecido avisa e vale `padrao` (errar para o lado de gastar)",
+               _buf.getvalue())
+        os.environ["ELCAMARGO_PERFIL_COTA"] = "enxuto"
+
+        # O projeto NÃO declara perfil: a mesma chave no config do projeto é
+        # ignorada, porque `obter_da_maquina` só lê organização e máquina.
+        os.environ.pop("ELCAMARGO_PERFIL_COTA")
+        (_maq_cot / "config.toml").write_text("", encoding="utf-8")
+        _cot._cache.clear()
+        _proj_cot = _base_cot / "repo" / ".agents"
+        _proj_cot.mkdir(parents=True)
+        (_proj_cot / "config.toml").write_text(
+            '[projeto]\nnome = "r"\n\n[cota]\nperfil = "enxuto"\n', encoding="utf-8")
+        _ant_ag = os.environ.get("ELCAMARGO_AGENTS_DIR")
+        os.environ["ELCAMARGO_AGENTS_DIR"] = str(_proj_cot)
+        try:
+            checar(flow_state.perfil_de_cota() == "padrao",
+                   "o perfil declarado no PROJETO não vale: a cota é da máquina")
+        finally:
+            if _ant_ag is None:
+                os.environ.pop("ELCAMARGO_AGENTS_DIR", None)
+            else:
+                os.environ["ELCAMARGO_AGENTS_DIR"] = _ant_ag
+        os.environ["ELCAMARGO_PERFIL_COTA"] = "enxuto"
+
+        def _ativ(risco, *arts):
+            meta = {"id": "X", "risco": risco} if risco else {"id": "X"}
+            return flow_state.Atividade(meta, [], [(a, f"docs/{a}.md", "") for a in arts])
+
+        _ambas = ["implemented-business", "implemented-sdd"]
+        _rodam, _saem = flow_state.frentes_do_perfil(_ativ("alto"), _ambas)
+        checar(not _saem and set(_rodam) >= {"security", "runtime", *_ambas},
+               "risco alto: nenhuma frente sai, nem no `enxuto`", str(_saem))
+        _rodam, _saem = flow_state.frentes_do_perfil(_ativ("padrao"), _ambas)
+        checar(set(_rodam) == {"code", "quality", "security", "implemented-sdd"}
+               and set(_saem) == {"runtime", "implemented-business"},
+               "risco padrão: sai a execução sem tela, e a de negócio quando a de "
+               "SDD já responde pelas duas", f"{_rodam} {_saem}")
+        _rodam, _saem = flow_state.frentes_do_perfil(_ativ("", "prototipo"), [])
+        checar("runtime" in _rodam and "runtime" not in _saem,
+               "sem risco declarado vale o padrão, e trilha com tela mantém a execução",
+               f"{_rodam} {_saem}")
+        _rodam, _saem = flow_state.frentes_do_perfil(_ativ("baixo"),
+                                                      ["implemented-sdd"])
+        checar(set(_rodam) == {"code", "quality", "implemented-sdd"}
+               and set(_saem) == {"security", "runtime"},
+               "risco baixo: saem segurança e execução", f"{_rodam} {_saem}")
+        checar(all("enxuto" in m for m in _saem.values()),
+               "toda frente que sai leva o motivo, para virar `nao-coberta`")
+        os.environ["ELCAMARGO_PERFIL_COTA"] = "padrao"
+        _rodam, _saem = flow_state.frentes_do_perfil(_ativ("baixo"), [])
+        checar(not _saem and flow_state.linhas_do_perfil(_ativ("baixo"), []) == "",
+               "no `padrao`, nenhuma frente sai e nada se imprime")
+
+        # Ponta a ponta: o `avancar` para o 9 diz e GRAVA quem sai — na nota
+        # da entrada que já existe, não numa linha nova (o contador de voltas
+        # do 9 conta entradas).
+        import subprocess as _sp_cot
+        _ag_cot = _base_cot / "e2e" / ".agents"
+        (_ag_cot / "elcamargo-ai-flow").mkdir(parents=True)
+        (_ag_cot / "config.toml").write_text('[projeto]\nnome = "t"\n',
+                                             encoding="utf-8")
+        _sp_cot.run(["git", "init", "-q"], cwd=_ag_cot.parent, capture_output=True)
+        _env_cot = {**os.environ, "ELCAMARGO_AGENTS_DIR": str(_ag_cot),
+                    "ELCAMARGO_PERFIL_COTA": "enxuto"}
+        _fs = str(Path(__file__).resolve().parent / "flow_state.py")
+
+        def _rc(*args):
+            r = _sp_cot.run([sys.executable, _fs, *args], capture_output=True,
+                            text=True, encoding="utf-8", errors="replace",
+                            cwd=str(_ag_cot.parent), env=_env_cot, timeout=120)
+            return r.returncode, r.stdout + r.stderr
+
+        _rc("iniciar", "CT1", "--titulo", "t", "--trilha", "curta",
+            "--risco", "baixo")
+        _rc("artefato", "CT1", "--tipo", "sdd-sistema", "--caminho", "docs/s.md")
+        _c, _o = _rc("avancar", "CT1", "--step", "8", "--forcar", "--nota", "t")
+        checar('model: "sonnet"' in _o, "o `avancar` para o 8 dispara em Sonnet", _o)
+        _antes = Atividade.ler(_ag_cot / "atividades" / "CT1.md").history
+        _c, _o = _rc("avancar", "CT1", "--step", "9", "--forcar", "--nota", "t")
+        _depois = Atividade.ler(_ag_cot / "atividades" / "CT1.md").history
+        checar(_c == 0 and "PERFIL DE COTA `enxuto`" in _o and "SAI `security`" in _o
+               and "SAI `runtime`" in _o,
+               "o `avancar` para o 9 diz quais frentes saem e por quê", _o)
+        checar(len(_depois) == len(_antes) + 1
+               and "Perfil enxuto: saem runtime, security" in _depois[-1][2],
+               "e grava na nota da mesma entrada, sem linha a mais",
+               str(_depois[-1]))
+        _c, _o = _rc("status", "CT1")
+        checar("PERFIL DE COTA `enxuto`" in _o, "o `status` no 9 repete o perfil", _o)
+    finally:
+        os.environ.pop("ELCAMARGO_PERFIL_COTA", None)
+        if _env_cot_ant is not None:
+            os.environ["ELCAMARGO_PERFIL_COTA"] = _env_cot_ant
+        if _maq_cot_ant is not None:
+            os.environ["ELCAMARGO_CONFIG_DIR"] = _maq_cot_ant
+        _cot._cache.clear()
+        shutil.rmtree(_base_cot, ignore_errors=True)
 
     print()
     if falhas:

@@ -127,6 +127,18 @@ com `75` e "Interrompido pela vigia": o resultado não vale como vermelho nem
 como verde. A vigia não obedece ao `ELCAMARGO_SWAP_FORCAR`: forçar é aceitar
 começar com a memória apertada, e não deixar a máquina travar.
 
+**Onde mudar os números (desde 3.4.0).** Cada limite acima também mora em
+`[recursos.memoria]` da camada da máquina (`~/.config/elcamargo-ai-flow/config.toml`),
+com o nome da variável sem o `ELCAMARGO_` e em minúsculas: `swap_ativo_mb_s`,
+`folga_min_pct`, `swap_teto_gb`, `vigia_s`, `swap_crescimento_gb`,
+`folga_critica_pct`. A fila é uma por máquina, então essa seção **só** é lida
+na máquina ou na organização: declarada no config do projeto, ninguém a lê. A
+variável de ambiente continua vencendo, para a decisão de uma janela só. O
+comando que grava no lugar certo:
+`python3 <pacote>/tools/config-wizard/configure.py definir recursos.memoria.folga_min_pct 15 --json --maquina`.
+O `ELCAMARGO_SWAP_FORCAR` não tem chave: forçar é decisão de um comando, e não da
+máquina.
+
 **A versão nova sem reiniciar.** Uma sessão aberta antes de um `plugin update`
 chama a pasta da versão antiga até o `/reload-plugins`. A fila, chamada de
 uma pasta do cache, procura a versão instalada mais nova e passa a vez a ela

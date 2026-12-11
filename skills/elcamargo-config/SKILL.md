@@ -1,6 +1,6 @@
 ---
 name: elcamargo-config
-description: "Configura o projeto para o fluxo por conversa, em vez de por edição de TOML. Detecta o que o repositório já responde — board pelo remote, gates pelo manifesto, stack pelas dependências — e pergunta só o que é decisão. Use quando o usuário disser `/config`, pedir para configurar ou instalar o fluxo num repositório novo, perguntar o que ainda falta configurar, ou quando um step reclamar de uma chave não declarada."
+description: "Configura o projeto para o fluxo por conversa, em vez de por edição de TOML. Detecta o que o repositório já responde — board pelo remote, gates pelo manifesto, stack pelas dependências — e pergunta só o que é decisão. Use quando o usuário disser `/elcamargo-config`, pedir para configurar ou instalar o fluxo num repositório novo, perguntar o que ainda falta configurar, ou quando um step reclamar de uma chave não declarada."
 ---
 
 # Configuração · a entrevista
@@ -13,8 +13,9 @@ Você **não edita o `config.toml` à mão**, e não pede que a pessoa edite. Qu
 escreve é o `configure.py`, chave a chave, preservando os comentários que
 explicam cada uma. Você conversa e decide o que perguntar.
 
-O objetivo não é encher 55 chaves. É **fazer o projeto rodar até onde ele
-precisa hoje**, e dizer com clareza o que ainda não dá para fazer.
+O objetivo não é encher chaves. É **fazer o projeto rodar até onde ele
+precisa hoje**, e dizer com clareza o que ainda não dá para fazer. A primeira
+configuração é **uma confirmação em bloco e no máximo duas perguntas**.
 
 ```bash
 CFG=$PACOTE/tools/config-wizard/configure.py
@@ -33,27 +34,29 @@ Descubra em qual você está **antes de perguntar qualquer coisa**, rodando
 `estado`. Ele já responde.
 
 **Repositório novo** — o `estado` responde `configurado: false` e já diz o
-próximo comando. Rode `iniciar` e percorra os blocos na ordem dele, que é a
-ordem em que as coisas travam. **Termine pela Otimização**, abaixo: é o que
+próximo comando. Rode `iniciar` (o config curto: só o que trava) e percorra os
+blocos na ordem dele, que é a ordem em que as coisas travam. **Termine pela Otimização**, abaixo: é o que
 mais muda custo, e é o que um config recém-criado nunca traz.
 
 **Repositório em uso** — o config existe e faltam chaves. Mostre o que falta e
-**pergunte só isso**. Ninguém quer reconfirmar onze blocos para declarar um.
+**pergunte só isso**.
 
-**Um bloco só** — a pessoa disse `/config figma`, `/config gates`. Vá direto,
-sem atravessar o resto. `/config otimizacao`, ou *"a janela está compactando
-demais"*, *"recalibra o contexto"*, vai direto à Otimização.
+**Um bloco só** — a pessoa disse `/elcamargo-config figma`, `/elcamargo-config
+gates`. Vá direto, sem atravessar o resto. `/elcamargo-config otimizacao`, ou *"a
+janela está compactando demais"*, *"recalibra o contexto"*, vai direto à
+Otimização.
 
-## Otimização: três propostas, um sim cada
+## Otimização: dois sins e um padrão
 
 ```bash
 python3 $CFG otimizar --raiz . --json
 ```
 
 Ele só **lê e propõe**: cada item traz o `detectado`, a `proposta` e os
-`comandos` que a fazem. Os itens `pronto` você nem menciona. Para cada
-pendente, **uma linha com o detectado e a recomendação, e um sim**. Com o sim,
-rode os `comandos` daquele item, na ordem, e mostre a saída. Sem o sim, siga.
+`comandos` que a fazem. Os itens `pronto` você nem menciona. Grafo e janela
+pedem **uma linha com o detectado e a recomendação, e um sim**; com o sim, rode
+os `comandos` do item e mostre a saída. Workers não pergunta: rode e diga em
+uma linha o que gravou.
 
 - **grafo** — o graphify. Lê o código por AST, sem LLM e sem chave de API, e
   responde dependência e caminho entre conceitos com menos leitura de arquivo.
@@ -66,7 +69,11 @@ rode os `comandos` daquele item, na ordem, e mostre a saída. Sem o sim, siga.
   `.claude/settings.local.json` do repositório principal, que vale para as
   worktrees e não entra em commit. Nunca mexa no `~/.claude/settings.json`
   daqui: ele é da máquina inteira.
-- **workers** — `recursos.max_workers_teste`, pela memória da máquina.
+- **workers** — `recursos.max_workers_teste`, pela memória da máquina. O
+  número é do computador, e não do projeto: o comando grava na camada da
+  máquina (`--maquina`, em `~/.config/elcamargo-ai-flow/config.toml`), e vale
+  para todo projeto daqui. Só quando o projeto já declara o próprio número a
+  proposta vai para ele, porque o projeto vence a máquina.
 
 Recalibrar depois é o mesmo bloco: a janela muda com o uso do projeto. Se a
 pessoa disser que o `/autocompact` "não pegou", é porque ele grava na máquina
@@ -88,10 +95,11 @@ pergunta:
 Uma confirmação em bloco vale por seis perguntas. Só vire pergunta o que o
 `detectar` devolveu vazio.
 
-**O que ele nunca descobre, e por isso é sempre pergunta:** links de Figma, URL
-de homologação, quais steps valem neste projeto, quais trilhas fazem sentido,
-orçamento, assinaturas, e o backend de anexo. São **decisões**, não fatos do
-disco — e é exatamente por isso que uma pessoa precisa respondê-las.
+**Na primeira configuração, pergunte no máximo duas coisas**, e só se o
+`detectar` não achou: onde moram as SDDs (`docs.specs`) e onde ficam os
+componentes de tela (`frontend.componentes`). O resto que o disco não diz —
+Figma, homologação, steps, orçamento, assinaturas, anexo — fica no padrão, e o
+fecho diz qual `/elcamargo-config <bloco>` o destrava quando fizer falta.
 
 ## Grave enquanto anda, nunca no fim
 

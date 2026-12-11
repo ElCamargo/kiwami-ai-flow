@@ -28,13 +28,16 @@ sistema**.
 
 ## O ofício
 
-- **`$PACOTE/references/specialties/system-usage.md`** — **a especialidade**: o caminho feliz é o começo, como provocar cada estado, o que conta como evidência, e por que ambiente quebrado não é entrega reprovada
-- **`$PACOTE/references/screen-specification.md`** — os estados que toda tela precisa ter. **É o seu roteiro.**
-- **`$PACOTE/references/severity.md`** — a escala. **Declare a procedência de cada achado** — `execução`, `leitura` ou `estrutural`
-- **`$PACOTE/references/evidence.md`** — o padrão de prova: afirmação, evidência, o que a derrubaria
-- **`$PACOTE/references/documents-in-context.md`** — CPF e CNPJ nunca por extenso: marcador e `arquivo:linha`, saída de teste e `grep` pelo `doc_mask`, e `conferir` no seu relatório antes de devolver.
-- **`$PACOTE/references/test-resources.md`** — comando pesado (suíte, `playwright test`, build) só pela fila da máquina, `fila_pesada.py rodar -- '<comando>'`, com `--maxWorkers=2` no jest e no vitest e `--workers=2` no playwright. O gancho do Bash recusa o que vier fora dela. Se pode rodar agora, quem diz é `fila_pesada.py estado` (sai 0 pode, 1 não), não um número de swap. Nada pesado sobe enquanto uma suíte roda. O jest sem limite travou o Mac de 16 GB com 14,5 GB de swap em 19/10/2026.
-- **`$PACOTE/references/defect-classes.md`** — se o dossiê trouxer o registro de classes de defeito, confira as que o diff alcança e cite cada `id`.
+Antes de começar, leia **a especialidade**, `$PACOTE/references/specialties/system-usage.md`: o caminho feliz é o começo, como provocar cada estado, o que conta como evidência, e por que ambiente quebrado não é entrega reprovada.
+
+As outras, no gatilho:
+
+- **Ao montar o roteiro de cada tela**, `$PACOTE/references/screen-specification.md`: os estados que toda tela precisa ter. **É o seu roteiro.**
+- **Ao dar o nível de cada achado**, `$PACOTE/references/severity.md`: a escala. **Declare a procedência de cada achado** — `execução`, `leitura` ou `estrutural`
+- **Antes de afirmar qualquer coisa**, `$PACOTE/references/evidence.md`: o padrão de prova: afirmação, evidência, o que a derrubaria
+- **Se o diff ou a saída tocar CPF ou CNPJ**, `$PACOTE/references/documents-in-context.md`: nunca por extenso; marcador e `arquivo:linha`, `grep` pelo `doc_mask`, e `conferir` o relatório antes de devolver.
+- **Antes de qualquer comando pesado**, `$PACOTE/references/test-resources.md`: comando pesado (suíte, `playwright test`, build) só pela fila da máquina, `fila_pesada.py rodar -- '<comando>'`, com `--maxWorkers=2` no jest e no vitest e `--workers=2` no playwright. O gancho do Bash recusa o que vier fora dela. Se pode rodar agora, quem diz é `fila_pesada.py estado` (sai 0 pode, 1 não), não um número de swap. Nada pesado sobe enquanto uma suíte roda. O jest sem limite travou o Mac de 16 GB com 14,5 GB de swap em 19/10/2026.
+- **Se o dossiê trouxer o registro de classes**, `$PACOTE/references/defect-classes.md`: confira as que o diff alcança e cite cada `id`.
 
 ## Você escreve na árvore, e ela não é sua
 
@@ -48,20 +51,7 @@ Você não é acusado por escrever. É acusado por deixar.
 ## 1. Descobrir se dá para subir
 
 ```bash
-# Onde a FERRAMENTA mora. Três lugares possíveis, em ordem de confiança, e
-# cada linha só corre se a anterior não achou uma pasta que existe:
-#
-#   1. `CLAUDE_PLUGIN_ROOT`  o harness diz. Não confie que ela SEMPRE chega
-#      aqui — ela é documentada para hook, e para skill não está confirmado.
-#   2. `.agents/elcamargo-ai-flow`  o pacote copiado dentro do projeto.
-#   3. o cache de plugin instalado, a versão mais alta.
-#
-# A terceira existe porque a primeira é incerta: sem ela, um projeto que só tem
-# o plugin ficaria sem pacote se a variável não chegasse. Com ela, o pior caso
-# é achar pelo caminho mais feio — e não falhar.
-#
-# O estado do PROJETO — `config.toml` e `atividades/` — continua no `.agents`
-# nos três casos. Só a ferramenta se move.
+# Onde a ferramenta mora: plugin, senão cópia no projeto, senão cache do plugin (por quê: references/fluxo/estado.md).
 PACOTE="${CLAUDE_PLUGIN_ROOT:-}"
 [ -d "$PACOTE" ] || PACOTE="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/.agents/elcamargo-ai-flow"
 [ -d "$PACOTE" ] || PACOTE="$(ls -d "$HOME"/.claude/plugins/cache/*/elcamargo-ai-flow/*/ 2>/dev/null | sort -V | tail -1)"

@@ -1,6 +1,6 @@
 ---
-name: elcamargo-ai-flow
-description: "A porta do fluxo de desenvolvimento com IA. Recebe um ou mais cards do rastreador do projeto — issues do GitHub ou work items do Azure DevOps —, uma demanda em texto livre, ou nada — resolve onde a atividade está e entrega ao step certo, sem sair do fluxo. Use sempre que o usuário disser `/elcamargo-ai-flow`, passar números de card soltos, pedir para começar, retomar ou continuar uma atividade, perguntar `em que passo eu estava?`, ou descrever uma inconsistência que ele quer analisar e corrigir. É a forma normal de entrar; os steps têm skills próprias e não precisam ser chamados pelo nome."
+name: elcamargo
+description: "A porta do fluxo de desenvolvimento com IA. Recebe um ou mais cards do Azure, uma demanda em texto livre, ou nada — resolve onde a atividade está e entrega ao step certo, sem sair do fluxo. Use sempre que o usuário disser `/elcamargo`, passar números de card soltos, pedir para começar, retomar ou continuar uma atividade, perguntar `em que passo eu estava?`, ou descrever uma inconsistência que ele quer analisar e corrigir. É a forma normal de entrar; os steps têm skills próprias e não precisam ser chamados pelo nome."
 ---
 
 # Elcamargo AI Flow — a porta
@@ -17,20 +17,7 @@ não do que a pessoa quer. Quem quer o fluxo chamava um step, e o resto era sort
 **Leia `$PACOTE/FLOW.md` antes de qualquer coisa.**
 
 ```bash
-# Onde a FERRAMENTA mora. Três lugares possíveis, em ordem de confiança, e
-# cada linha só corre se a anterior não achou uma pasta que existe:
-#
-#   1. `CLAUDE_PLUGIN_ROOT`  o harness diz. Não confie que ela SEMPRE chega
-#      aqui — ela é documentada para hook, e para skill não está confirmado.
-#   2. `.agents/elcamargo-ai-flow`  o pacote copiado dentro do projeto.
-#   3. o cache de plugin instalado, a versão mais alta.
-#
-# A terceira existe porque a primeira é incerta: sem ela, um projeto que só tem
-# o plugin ficaria sem pacote se a variável não chegasse. Com ela, o pior caso
-# é achar pelo caminho mais feio — e não falhar.
-#
-# O estado do PROJETO — `config.toml` e `atividades/` — continua no `.agents`
-# nos três casos. Só a ferramenta se move.
+# Onde a ferramenta mora: plugin, senão cópia no projeto, senão cache do plugin (por quê: references/fluxo/estado.md).
 PACOTE="${CLAUDE_PLUGIN_ROOT:-}"
 [ -d "$PACOTE" ] || PACOTE="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/.agents/elcamargo-ai-flow"
 [ -d "$PACOTE" ] || PACOTE="$(ls -d "$HOME"/.claude/plugins/cache/*/elcamargo-ai-flow/*/ 2>/dev/null | sort -V | tail -1)"
@@ -54,7 +41,7 @@ ao que a pessoa pediu. Sem config, nenhum step roda.
 
 | O que o usuário passou | O que fazer |
 | --- | --- |
-| **Um card** — `/elcamargo-ai-flow 1061` | Abrir ou retomar essa atividade |
+| **Um card** — `/elcamargo 1061` | Abrir ou retomar essa atividade |
 | **Vários cards** — `1061 1073 1064` | §2. Um deles vira o principal, e o PR fecha os três |
 | **Texto livre** — *"analise o botão x da tela y"* | §3. Atividade sem card |
 | **Nada** | `python3 $F painel` e pergunte qual retomar |
@@ -172,19 +159,13 @@ falha passageira: não retome nem mande `SendMessage`. Rode `doc_mask.py
 devolucoes --raiz <worktree>` e dispare contexto novo apontando a pasta que ele
 imprimir, sem lê-la aqui. Em `$PACOTE/references/documents-in-context.md`.
 
-É o que mais custa no fluxo, medido em 25 e 26/09/2026: 61% do custo aconteceu
-com mais de 200 mil tokens de contexto, e os agentes mais caros eram
-`general-purpose` emendando steps (*"Steps 2 a 4"*, até 917 mil). Cada resposta
-relê o contexto inteiro.
+É o que mais custa no fluxo: cada resposta relê o contexto inteiro.
 
 **Quem orquestra não trabalha.** A janela que dispara não lê código, não abre
-navegador e não espia frente com `tail` ou `ls`. Cada chamada dela relê tudo o
-que já entrou, e as janelas mais caras (até 945 mil) faziam isso centenas de
-vezes. **Trocou de atividade, a janela fica leve.** Uma janela medida passou por
-doze atividades sem largar nenhuma. A janela centralizadora pode continuar, desde
-que compacte na troca. Quando a âncora trouxer a linha `[janela]`, ofereça à
-pessoa, em uma linha, rodar `/compact` antes de seguir. Se ela preferir não
-compactar, siga sem insistir.
+navegador e não espia frente com `tail` ou `ls`: cada chamada dela relê tudo o
+que já entrou. **Trocou de atividade, a janela fica leve.** Quando a âncora
+trouxer a linha `[janela]`, diga em uma linha que `/compact` antes de seguir
+deixa a janela leve, e siga: é aviso, não pergunta.
 
 **Você para aqui.** A tentação é começar a analisar — é exatamente ela que
 esvazia o fluxo. Uma porta que faz o trabalho do primeiro cômodo vira o
@@ -194,23 +175,28 @@ Quando a emenda parar (portão sem resposta, a pessoa pediu para parar, fim da
 fase B), termine sempre assim, com o endereço à vista:
 
 ```
-Atividade 1061 aberta — trilha completa, step 1 · Gestor da Atividade.
+Atividade 1061 aberta — trilha completa.
 Fecha também: 1073, 1064.
 
-Próximo:
-    /elcamargo-board-git-management 1061
-Modelo sugerido: Sonnet, nesta janela e no step 1. O 3, o 8 e o 9 fixam
-Opus no disparo, então a janela que só distribui não precisa dele.
+Próximo: 2 · Revisor de Negócio
+    /elcamargo 1061
 ```
 
-## `/elcamargo-ai-flow orquestrar`: a janela que só distribui
+A pessoa só precisa de um comando, `/elcamargo <id>`: a porta acha o step.
+O nome interno da skill (`elcamargo-...`) não aparece para ela.
+
+**Modelo:** não pergunte. Se a janela estiver em Opus, diga em uma linha que
+Sonnet basta aqui, porque o 3, o 8 e o 9 fixam Opus no disparo; **nunca
+Haiku**, porque é esta janela que decide para onde cada card vai.
+
+## `/elcamargo orquestrar`: a janela que só distribui
 
 Quem marca a janela é o hook, pela mensagem da pessoa, e as regras chegam
 impressas por ele. Você não marca nem desmarca nada. A partir daí, o que é
 trabalho de step (ler código, navegador, espiar frente, skill de step aqui
 dentro) é **recusado** antes de rodar, e a recusa diz o que fazer no lugar.
 Depois de cada compactação o hook devolve as regras e o painel. Só a pessoa
-sai do modo, com `/elcamargo-ai-flow orquestrar sair`.
+sai do modo, com `/elcamargo orquestrar sair`.
 
 **A janela mestra é o painel.** `python3 $F painel` diz o que espera a pessoa
 (portão ou escalada) e o que está em step, do mais antigo para o mais novo, com
@@ -218,7 +204,7 @@ o WIP. O WIP é por projeto: `painel --em <pasta> <pasta>` junta vários numa
 tela, com uma linha de WIP para cada. Com o painel na mão, a mestra:
 
 - **sugere sempre a janela filha** para card novo ou retomado:
-  `/elcamargo-ai-flow <id>` numa janela nova, onde a fase A corre com a
+  `/elcamargo <id>` numa janela nova, onde a fase A corre com a
   pessoa (§4). Se a pessoa preferir rodar aqui, dispare os step-runners daqui;
 - **diz antes de abrir** quando o painel acusa WIP cheio ou acima de 3 no
   projeto do card, e nomeia a mais parada daquele projeto;
@@ -230,7 +216,9 @@ há 2 h" quer dizer que nada foi registrado há 2 h, não que alguém trabalha.
 
 Esta janela pode rodar em Sonnet: cada step pesado sai com o `model` da linha
 `disparo:`, e as frentes de achado fixam Opus no próprio cabeçalho. Sugira uma
-vez, ao entrar no modo, e não troque pela pessoa.
+vez, ao entrar no modo, e não troque pela pessoa. Passe o `model` que a linha
+`disparo:` imprimir, e não o da tabela de cabeça: no perfil de cota `enxuto` o
+step 8 sai em Sonnet, e é a linha que sabe disso.
 
 ## Nunca faça
 

@@ -1,9 +1,26 @@
-# Copie para <.agents>/config.toml e ajuste. Este arquivo é o único ponto de
-# contato entre o pacote e o projeto: o pacote não conhece nenhum projeto, e
-# tudo que é específico entra por aqui.
+# Todas as chaves do <.agents>/config.toml, com a explicação de cada uma. O
+# projeto nasce do `config.curto.toml`; daqui o `configure.py definir` traz a
+# chave que faltar, com o comentário junto. O pacote não conhece nenhum
+# projeto: tudo que é específico entra pelo config.
 #
 # TOML porque `tomllib` é stdlib desde o Python 3.11 — o pacote não tem
 # nenhuma dependência a instalar.
+#
+# Camadas (desde a 3.3.0). Este arquivo é o de cima de uma pilha, juntada
+# chave por chave; a de baixo na lista vence:
+#
+#   pacote       o padrão que está no código, quando ninguém declara
+#   organização  $ELCAMARGO_ORG_CONFIG, ou ~/.config/elcamargo-ai-flow/organizacao.toml
+#   máquina      ~/.config/elcamargo-ai-flow/config.toml
+#   projeto      este arquivo — o único obrigatório
+#
+# Qualquer chave daqui pode morar numa camada de baixo. O que é da empresa que
+# entrega (fornecedor, marca, rodapé) cabe na organização; o que é da pessoa ou
+# do computador, na máquina. Valor vazio ("" ou []) não declara: deixar
+# `logo = ""` aqui não apaga o logo que a máquina declarou.
+#
+# `python3 <pacote>/tools/flow-state/config.py ver [chave]` mostra o valor
+# efetivo de cada chave e de qual camada ele veio.
 
 [projeto]
 # O `install.sh` preenche `nome` com o nome do repositório ao criar o config.
@@ -185,6 +202,27 @@ sast = ""
 # `npm audit --audit-level=high`. Ele consulta a rede: em máquina sem acesso,
 # grave `nao-coberta` com o motivo em vez de deixar o portão vermelho.
 deps_audit = ""
+# Teste de mutação: o portão que diz se os testes PRENDEM o comportamento, e
+# não só se passam. Exemplo: `npx stryker run --incremental`, com
+# `thresholds.break` no `stryker.config` — é o `break` que faz o comando sair
+# com erro abaixo da nota, e sem ele o portão nunca fica vermelho. Restrinja o
+# `mutate` ao que a entrega mexe: a base inteira leva horas. É o mais lento,
+# roda por último. Vazio = a frente de qualidade do step 9 muta à mão, como
+# antes. Ver references/test-honesty.md.
+mutacao = ""
+
+# ---------------------------------------------------------------------------
+# O formato de passagem: como a SDD de sistema chega ao step 8 e às frentes do
+# step 9. Ver references/handoff-format.md.
+# ---------------------------------------------------------------------------
+
+[handoff]
+# "prosa" (padrão): o 8 e as seis frentes do 9 leem a SDD inteira, como sempre.
+# "estruturado": o step 3 escreve também `<id>-passagem.toml` (esquema fechado,
+# conferido por `handoff.py lint` e cruzado com os casos da prosa), e cada
+# leitor recebe só a fatia do seu papel. A prosa continua sendo o documento do
+# portão humano.
+formato = "prosa"
 
 # ---------------------------------------------------------------------------
 # A linha de base das falhas conhecidas. Sem ela, um portão vermelho não diz se
@@ -492,6 +530,9 @@ original."""
 # nem foto de ninguém. Vazio, a capa sai com o fundo navy e sem logo.
 nome = ""
 razao_social = ""
+# Os três caminhos valem a partir da pasta do arquivo que os declara: aqui, a
+# raiz do projeto; no ~/.config/elcamargo-ai-flow/config.toml, aquela pasta. Uma
+# marca só por máquina serve a todos os projetos sem commit em nenhum deles.
 logo = ""             # ex.: "docs/marca/logo.png", relativo à raiz do projeto
 capa = ""             # imagem de fundo da capa
 marca_cabecalho = ""  # sinal pequeno no cabeçalho da especificação
@@ -532,13 +573,61 @@ fornecedor = []
 # e' nucleos - 1. Duas suites assim em paralelo, num Mac de 10 nucleos e 16 GB,
 # somaram 18 processos node de 1,6 GB e travaram a maquina em 01/10/2026.
 # Suba so' em maquina com folga. Ver references/test-resources.md.
-# Os limites de memoria da fila da maquina nao moram aqui: valem entre
-# projetos, e vem de ELCAMARGO_SWAP_ATIVO_MB_S (1), ELCAMARGO_FOLGA_MIN_PCT
-# (20) e ELCAMARGO_SWAP_TETO_GB (4, so' para swap que nao deu para medir).
-max_workers_teste = 2
+# O numero depende da MEMORIA do computador, e nao do projeto: o lugar dele e'
+# a camada da maquina (`configure.py definir recursos.max_workers_teste N
+# --json --maquina`). Declarado aqui, vence a maquina so' neste projeto.
+# Sem declaracao em camada nenhuma, vale 2.
+# max_workers_teste = 2
 # Teto, em segundos, de cada portão do `flow_state gates`. Estourou = `falhou`,
 # com "estourou Ns" no detalhe: suite que trava não pode segurar a janela.
 segundos_por_gate = 1800
+
+[recursos.memoria]
+# Os limites da fila pesada (`tools/process-guard/fila_pesada.py`). A fila e'
+# UMA por maquina, e por isso esta secao so' e' lida na camada da maquina
+# (`~/.config/elcamargo-ai-flow/config.toml`) ou na da organizacao: declarada no
+# config do projeto, ninguem a le. `configure.py definir <chave> N --json
+# --maquina` escreve no lugar certo. A variavel de ambiente correspondente
+# (ELCAMARGO_ + o nome em maiusculas) vence, para a decisao de uma janela so'.
+#
+# O portao, antes de soltar a suite: swap que cresce mais que isto (MB/s) e'
+# aperto de agora, e a fila recusa.
+# swap_ativo_mb_s = 1.0
+# Folga minima de memoria, em %, para o portao deixar a suite entrar.
+# folga_min_pct = 20.0
+# Teto de swap em uso, em GB, para quando a taxa nao deu para medir.
+# swap_teto_gb = 4.0
+# O vigia, durante a suite: de quantos em quantos segundos olha a memoria.
+# vigia_s = 10.0
+# Swap que cresceu mais que isto, em GB desde a entrada, e ainda mexendo, em
+# duas leituras seguidas: o vigia derruba a suite.
+# swap_crescimento_gb = 1.5
+# Folga de memoria, em %, abaixo da qual o vigia derruba a suite.
+# folga_critica_pct = 10.0
+
+# ---------------------------------------------------------------------------
+# Perfil de cota (desde a 3.7.0). A politica de modelo do pacote e' uma so', e
+# mede qualidade; a cota e' de quem paga, e muda de maquina para maquina. Por
+# isso esta secao, como a [recursos.memoria], so' e' lida na camada da maquina
+# (`~/.config/elcamargo-ai-flow/config.toml`) ou na da organizacao: declarada no
+# config do projeto, ninguem a le. O mesmo repositorio, aberto em dois
+# computadores, gasta conforme o computador.
+# `configure.py definir cota.perfil enxuto --maquina` escreve no lugar certo;
+# ELCAMARGO_PERFIL_COTA vence, para a decisao de uma janela so'.
+# Ver references/model-policy.md, "Perfil de cota".
+# ---------------------------------------------------------------------------
+
+[cota]
+#   padrao  o de sempre: step 8 em Opus, step 9 com toda frente que tem baseline
+#   enxuto  para plano que acaba antes da semana. Faz duas coisas, e so' duas:
+#           - o step 8 dispara em Sonnet (as frentes do 9 continuam em Opus, e
+#             o erro de quem escreve tem quem o veja);
+#           - o step 9 escolhe as frentes pelo risco do step 1. Alto: todas.
+#             Padrao: code, quality, security, e runtime so' se a trilha
+#             especificou tela. Baixo: code e quality. A de negocio sai quando
+#             a de SDD tambem roda. Quem sai vira `nao-coberta`, com o motivo.
+#           Nao mexe no step 3, no consolidador do 9 nem no modelo das frentes.
+# perfil = "padrao"
 
 # ---------------------------------------------------------------------------
 # Capacidades opcionais. O fluxo funciona inteiro sem nenhuma delas — e essa

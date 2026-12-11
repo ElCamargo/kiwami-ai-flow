@@ -1,6 +1,6 @@
 ---
 name: elcamargo-ux-reviewer
-description: "Step 6 do fluxo de desenvolvimento com IA. Orquestra a validação ou a criação dos protótipos de tela: pergunta se há link de Figma, dispara o leitor de Figma ou o desenhista de telas em subagente, e documenta as decisões visuais que o desenvolvedor vai seguir. Use quando uma atividade estiver no step 6, ou quando o usuário pedir para validar protótipos contra as SDDs."
+description: "Step 6 do fluxo de desenvolvimento com IA. Orquestra a validação ou a criação dos protótipos de tela: acha o link de Figma no card ou no config, e só pergunta se não achar, dispara o leitor de Figma ou o desenhista de telas em subagente, e documenta as decisões visuais que o desenvolvedor vai seguir. Use quando uma atividade estiver no step 6, ou quando o usuário pedir para validar protótipos contra as SDDs."
 ---
 
 # Step 6 · UX Reviewer
@@ -44,7 +44,7 @@ aparece para a pessoa em vez de escapar calado. Regra em
 **Leia `$PACOTE/FLOW.md` antes de começar.**
 
 ```bash
-# Onde a FERRAMENTA mora: três lugares em ordem de confiança; o estado do PROJETO continua sempre em .agents.
+# Onde a ferramenta mora: plugin, senão cópia no projeto, senão cache do plugin (por quê: references/fluxo/estado.md).
 PACOTE="${CLAUDE_PLUGIN_ROOT:-}"
 [ -d "$PACOTE" ] || PACOTE="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/.agents/elcamargo-ai-flow"
 [ -d "$PACOTE" ] || PACOTE="$(ls -d "$HOME"/.claude/plugins/cache/*/elcamargo-ai-flow/*/ 2>/dev/null | sort -V | tail -1)"
@@ -66,14 +66,16 @@ A atividade está no portão humano do step 5. Aprove a especificação e rode:
 depois me chame de novo.
 ```
 
-## 1. Perguntar — portão
+## 1. Achar o protótipo
 
-Pergunte ao usuário, e espere:
+Procure antes de perguntar: no card e nos anexos, e em `frontend.prototipos`
+do config. Achou: diga em uma linha qual link vai usar, e siga. Não achou:
+pergunte uma vez, e espere:
 
 > Tem protótipo no Figma para esta atividade? Se tiver, me passa o link. Se não
 > tiver, eu gero as telas de preview a partir das SDDs.
 
-Não decida sozinho, e não presuma que não há porque ninguém mencionou.
+Não presuma que não há porque ninguém mencionou.
 
 ## 2. Disparar o subagente
 
@@ -93,7 +95,8 @@ degradação**: é o outro caminho previsto do step.
 ### Ler o Figma NÃO usa MCP
 
 Leitura é **API REST**, pelo `$PACOTE/tools/figma/figma.py`, com um token
-pessoal em `~/.config/elcamargo-ai-flow/figma-token`. Sem MCP, sem app desktop,
+pessoal em `figma-token`, na pasta da camada da máquina
+(`~/.config/elcamargo-ai-flow/`, ou `$ELCAMARGO_CONFIG_DIR`). Sem MCP, sem app desktop,
 sem navegador logado, sem nada no repositório do cliente. O MCP é o caminho da
 **escrita**, que é decisão separada e nasce desligada.
 
@@ -152,12 +155,12 @@ python3 $F artefato <id> --tipo decisoes-ux --caminho <caminho>
 python3 $F artefato <id> --tipo prototipo --caminho <caminho do componente>
 ```
 
-### Publicar no Figma — dois portões, nesta ordem
+### Publicar no Figma — o projeto permite, e você permite
 
 Quando o protótipo nasceu do `screen-drawer` e o Figma não tem aquela tela, faz
 sentido devolvê-la para lá.
 
-**Portão 1, o projeto.** Escrever nasce desligado:
+**Primeiro, o projeto permite.** Escrever nasce desligado:
 
 ```bash
 python3 $PACOTE/tools/flow-state/capabilities.py figma_escrita
@@ -166,19 +169,19 @@ python3 $PACOTE/tools/flow-state/capabilities.py figma_escrita
 `off` — que é o padrão do pacote — significa **não ofereça**. Não pergunte, não
 sugira, não construa a tela "para o caso de".
 
-**Portão 2, a pessoa.** Liberado pelo projeto, ainda **pergunte a cada vez**, e
+**Depois, a pessoa permite.** Liberado pelo projeto, ainda **pergunte a cada vez**, e
 só ofereça quando o `whoami` indicar seat que permite.
 
-Por que são dois, e por que a escrita nasce desligada, está em
+Por que são duas permissões, e por que a escrita nasce desligada, está em
 `$PACOTE/references/capacidades.md`.
 
 **E há um terceiro estado, entre os dois: `?`.** A política deixa, e o pacote
 **não sabe** se a máquina consegue. Procure `use_figma` (ou `mcp__figma__*`)
 antes de qualquer coisa:
 
-- **Não tem** → não abra o portão 2. **Feche o step normalmente e declare** —
+- **Não tem** → não pergunte à pessoa. **Feche o step normalmente e declare** —
   nos dois lugares abaixo.
-- **Tem** → aí sim o portão 2, e a `figma-writing.md`.
+- **Tem** → aí sim a pergunta à pessoa, e a `figma-writing.md`.
 
 Nunca leia `on` como "consegue".
 
@@ -217,6 +220,14 @@ Zero pendências é o caso **normal**, não uma falha sua.
 Com pendência, o procedimento inteiro está em
 `$PACOTE/references/card-attachment.md`. Nenhuma dessas obrigações é opcional.
 
+### Entregue o portão como perguntas, não como leitura
+
+Não peça leitura. Traga como **card de pergunta clicável**, no máximo quatro por
+vez, com opções reais e a consequência de cada uma, as decisões tomadas sobre a tela: divergência com o protótipo, componente escolhido, estado que não estava desenhado. Antes, três
+linhas: o que o step fez, o que as verificações automáticas disseram, e onde
+ler. Comece por `python3 $F desde-aprovacao <id>`: o que já foi aprovado não volta. A regra inteira está em `FLOW.md`, *O portão humano chega como
+pergunta, nunca como leitura*.
+
 ### E então
 
 Chame `elcamargo-board-git-management` para commitar — ela delega ao gerenciador de Git do projeto e não mexe no estado da atividade, que é seu. Depois avance e termine assim:
@@ -224,30 +235,12 @@ Chame `elcamargo-board-git-management` para commitar — ela delega ao gerenciad
 ```
 Step 6 concluído. 4 telas documentadas, 2 divergências resolvidas, 0 pendentes.
 
-
-### Entregue o portão como perguntas, não como leitura
-
-**Não peça para a pessoa ler o documento e opinar.** Levante as decisões que
-o desenhista ou o leitor de Figma tomou sobre a tela — divergência com o
-protótipo, componente escolhido, estado que não estava desenhado e traga cada uma como **card de pergunta clicável**, no máximo quatro
-por vez, com opções reais e a consequência de cada uma. A pessoa lê, entende e
-responde.
-
-A regra inteira — o que vira card, o que não vira, e como escrever — está em
-`FLOW.md`, *O portão humano chega como pergunta, nunca como leitura*.
-
-Antes das perguntas, `python3 $F desde-aprovacao <id>` e três linhas: o que
-mudou desde o último portão, o que os portões mecânicos disseram, e onde ler.
-
-**A aprovação é a última pergunta, não a única.** Portão que só pergunta
-"aprovado?" é carimbo, não portão.
-
 Próximo: PORTÃO HUMANO — revisão das telas (step 7).
 Artefatos em docs/specs/...
 
 Quando aprovar, rode você mesmo:
     python3 $F avancar 1042 --nota 'telas aprovadas'
-    /elcamargo-developer 1042
+    /elcamargo 1042
 ```
 
 O step 7 é humano. **Você para aqui.** Quem atravessa é a pessoa: rodando o

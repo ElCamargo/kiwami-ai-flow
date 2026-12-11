@@ -21,10 +21,24 @@ Toda skill começa com este bloco, literalmente. Ele resolve o pacote a partir d
 qualquer lugar do projeto, worktree inclusive:
 
 ```bash
-PACOTE="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/.agents/elcamargo-ai-flow"
+PACOTE="${CLAUDE_PLUGIN_ROOT:-}"
+[ -d "$PACOTE" ] || PACOTE="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/.agents/elcamargo-ai-flow"
+[ -d "$PACOTE" ] || PACOTE="$(ls -d "$HOME"/.claude/plugins/cache/*/elcamargo-ai-flow/*/ 2>/dev/null | sort -V | tail -1)"
 F="$PACOTE/tools/flow-state/flow_state.py"
 C="$PACOTE/tools/flow-state/config.py"
 ```
+
+A ferramenta pode morar em três lugares, e cada linha só corre se a anterior
+não achou uma pasta que existe:
+
+1. `CLAUDE_PLUGIN_ROOT`, quando o harness a entrega. Ela é documentada para
+   hook; para skill não está garantida.
+2. `.agents/elcamargo-ai-flow`, o pacote copiado dentro do projeto.
+3. O cache do plugin instalado, na versão mais alta. Existe porque a primeira
+   é incerta: sem ela, um projeto só com o plugin ficaria sem pacote.
+
+O estado do **projeto** (`config.toml` e `atividades/`) fica no `.agents` nos
+três casos; só a ferramenta muda de lugar.
 
 `--git-common-dir` aponta para o `.git` do repositório principal de qualquer
 worktree, e `.agents` fica ao lado dele. Não use caminho relativo: uma worktree
@@ -192,6 +206,7 @@ entra em nenhum.
 | `revisao-desenvolvimento` | 9, ao fim de **cada volta** | 8, na volta de correção |
 | `revisao-publicada` | 9 ou 10, **só na trilha `revisao`** | — (vai ao dono do card, fora do fluxo) |
 | `sdd-backend` | 3, nas trilhas `backend` e `frontend` | 4, 8 e 9 da `backend`; na `frontend` é o que se confere contra o backend que EXISTE |
+| `passagem` | 3, com `handoff.formato = "estruturado"` | 8 (`ler --para dev`, contrato de casos), 9 (a fatia de cada frente). Ver `references/handoff-format.md` |
 | `sdd-frontend` | 3, nas trilhas `backend` e `frontend` | 4, 8 e 9 da `frontend`; na `backend` é o **contrato**, exercitado rota a rota pela `runtime-reviewer` |
 
 `--caminho` é caminho de arquivo, sempre. Prosa nesse campo produz um artefato

@@ -83,13 +83,13 @@ onde alguém vai procurar depois.
 
 `figma_escrita = "on"` **não** autoriza escrever. Autoriza *oferecer*.
 
-São dois portões, e eles respondem a coisas diferentes:
+São duas permissões, e elas respondem a coisas diferentes:
 
 1. **Política** — decidida uma vez, para todas as atividades, por quem responde
    pelo projeto.
 2. **Consentimento** — pedido toda vez, a quem está na sessão.
 
-Com `off`, o primeiro portão fecha e o segundo nem chega a ser aberto: não
+Com `off`, o projeto não permite, e a pessoa nem chega a ser perguntada: não
 ofereça, não sugira, não construa "para o caso de". Insistir contra a política
 do projeto é o mesmo que rodar um step desligado.
 
@@ -123,6 +123,6 @@ fallback; política pede parar e declarar.
 
 ## Onde se mexe
 
-No `/config`, bloco **"O que este projeto deixa o fluxo fazer"**. Na instalação
+No `/elcamargo-config`, bloco **"O que este projeto deixa o fluxo fazer"**. Na instalação
 ou no meio do caminho: um projeto que libera a escrita no Figma depois de o
 time ganhar confiança muda uma chave, e não reinstala nada.

@@ -60,6 +60,11 @@ no cabeçalho, e você não passa `model` na chamada, com duas exceções: a lin
 perna sombra. Nas duas, o `model` da chamada vale sobre o cabeçalho. A regra
 está em `$PACOTE/references/model-policy.md`.
 
+**O perfil de cota da máquina não muda o modelo de ninguém aqui.** No perfil
+`enxuto` (`[cota] perfil`) quem desce para Sonnet é o step 8; este
+step e as frentes ficam em Opus, e é por isso que descer o 8 é seguro. O que o
+`enxuto` muda aqui é QUANTAS frentes rodam: ver §1, "Perfil enxuto".
+
 
 **Leia `$PACOTE/FLOW.md` antes de começar.** Ele é o contrato do fluxo, e traz o
 que nenhuma skill repete por inteiro: como o portão humano é entregue, como você
@@ -67,7 +72,7 @@ fala dos steps no chat, o limite de voltas entre quem faz e quem revisa, e o que
 todo step deve ao próximo.
 
 ```bash
-# Onde a FERRAMENTA mora: 1) CLAUDE_PLUGIN_ROOT, 2) .agents/elcamargo-ai-flow copiado no projeto, 3) o cache de plugin instalado (versão mais alta). O estado do PROJETO (config.toml, atividades/) continua sempre em .agents, nos três casos.
+# Onde a ferramenta mora: plugin, senão cópia no projeto, senão cache do plugin (por quê: references/fluxo/estado.md).
 PACOTE="${CLAUDE_PLUGIN_ROOT:-}"
 [ -d "$PACOTE" ] || PACOTE="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/.agents/elcamargo-ai-flow"
 [ -d "$PACOTE" ] || PACOTE="$(ls -d "$HOME"/.claude/plugins/cache/*/elcamargo-ai-flow/*/ 2>/dev/null | sort -V | tail -1)"
@@ -94,18 +99,16 @@ A trilha da atividade decide quantas frentes rodam.
 | `elcamargo-code-reviewer` | O código é legível, sem duplicação, mantível? | todas |
 | `elcamargo-quality-reviewer` | Os gates passam? O teste prova o requisito? | todas |
 | `elcamargo-security-reviewer` | Autorização, tenancy, dado sensível, entrada? | todas |
-| `elcamargo-implemented-sdd-reviewer` | O código faz o que a SDD de sistema diz? | onde houver `sdd-sistema` — completa, sistema, backend, frontend, revisao*, **construcao** |
-| `elcamargo-implemented-business-reviewer` | O comportamento é o que o negócio pediu? | onde houver `sdd-negocio` — completa, backend, frontend, revisao, **e a `construcao` que herdou de `especificacao-completa`** |
+| `elcamargo-implemented-sdd-reviewer` | O código faz o que a SDD de sistema diz? | onde houver `sdd-sistema` — completa, sistema, backend, frontend, revisao* |
+| `elcamargo-implemented-business-reviewer` | O comportamento é o que o negócio pediu? | onde houver `sdd-negocio` — completa, backend, frontend, revisao |
 | `elcamargo-runtime-reviewer` | O sistema faz isso **de verdade**, incluindo os estados de erro? | todas, salvo prova de que não há superfície |
 
 O critério para pular uma frente é um só: **ela não tem contra o que conferir.**
 
 **E quem responde isso é o ESTADO, não esta tabela.** A lista de trilhas acima é
-atalho, e o atalho quebrou uma vez: a `construcao` herda `sdd-negocio` se veio da
-`especificacao-completa` e **não herda** se veio da `especificacao-sistema`, que
-pula o step 2 — mesma trilha, baselines diferentes. Lida ao pé da letra, uma
-tabela por nome de trilha faria a `construcao` pular justamente as duas frentes
-que ela existe para habilitar.
+atalho: a mesma trilha pode chegar ao 9 com ou sem `sdd-negocio`, conforme o
+que foi registrado, e uma tabela por nome de trilha faria a frente conferir
+contra documento que não existe — ou pular a que tem baseline.
 
 Por isso o `avancar` para o step 9 **imprime quais frentes têm baseline**, tirado
 dos artefatos registrados, e grava no histórico:
@@ -116,68 +119,42 @@ dos artefatos registrados, e grava no histórico:
 **Frente sem baseline não fica quieta: ela infere**, e produz achado contra
 documento que ninguém escreveu. Declare `nao-coberta` e siga.
 
-- `implemented-sdd-reviewer` precisa de `sdd-sistema`, que a trilha `curta` não
-  produz.
-- `implemented-business-reviewer` precisa de `sdd-negocio`, que a trilha
-  `completa` produz — a `sistema` pula o step 2. **Na `revisao` ele roda**, e é
-  a frente que responde a pergunta central dela: *o dev implementou o que o card
-  pedia?* A baseline vem do step 2, que ali lê o card.
-- \* Na `revisao`, `implemented-sdd-reviewer` só roda **se o dev escreveu
-  especificação**. Ele confere o código contra o documento DELE — e vale pouco
-  sozinho, porque uma SDD que leu o card errado produz código fiel ao erro. Por
-  isso a conferência que manda é a de negócio, contra o card. Ver
-  `$PACOTE/references/foreign-review.md`.
-- `security-reviewer` **roda sempre**. Ele não lê SDD nenhuma: parte da stack
-  declarada e do diff. Um ajuste de uma linha numa query ou numa rota é
-  exatamente onde um vazamento entre tenants entra em produção, e a trilha
-  `curta` existe para ser rápida, não para ser desprotegida.
-- `code-reviewer` e `quality-reviewer` também rodam sempre.
+### Perfil enxuto: as frentes pelo risco
+
+Com `[cota] perfil = "enxuto"` na máquina, o `avancar` para o 9 e o `status`
+imprimem `PERFIL DE COTA`: as frentes que rodam e cada uma que **SAI**, com o
+motivo, calculado pelo risco. Quem sai vira `nao-coberta` no relatório, com o
+motivo. A lista é o **corte máximo**: o dossiê pode trazer uma frente de volta
+(autorização, dado pessoal ou entrada externa chamam a `security`; mudança
+visível chama a `runtime`), dizendo por quê. **Tirar outra frente, não pode.**
+No risco alto nada sai. Sem o perfil, vale o resto desta seção:
+
+- `implemented-sdd-reviewer` precisa de `sdd-sistema`, que a `curta` não produz.
+  Na `revisao`, só roda **se o dev escreveu especificação**: confere o código
+  contra o documento dele, e uma SDD que leu o card errado gera código fiel ao
+  erro. Ali manda a de negócio (`$PACOTE/references/foreign-review.md`).
+- `implemented-business-reviewer` precisa de `sdd-negocio`, que a `sistema` não
+  produz. **Na `revisao` ele roda**: responde *o dev implementou o que o card
+  pedia?*, contra a baseline do step 2.
+- `security-reviewer`, `code-reviewer` e `quality-reviewer` rodam sempre. A de
+  segurança parte da stack e do diff, não de SDD: uma linha numa query é onde
+  o vazamento entre tenants entra, e a `curta` é rápida, não desprotegida.
 - `runtime-reviewer` **roda sempre que a entrega toca código de aplicação.**
-  Dispensá-la exige provar que não há superfície alcançada — e *"o diff não tem
-  arquivo de frontend"* **não é essa prova**. Se ela não subir, o resultado é
-  `não-coberta` escrito no relatório, nunca silêncio.
+  Dispensar exige provar que não há superfície alcançada, e *"o diff não tem
+  arquivo de frontend"* **não é essa prova**. Se ela não subir, é `não-coberta`
+  no relatório, nunca silêncio.
 
 ### Trilhas `backend` e `frontend`: leia o `escopo` ANTES de julgar
 
-A entrega é **metade de um card, de propósito**. O campo `escopo` no front
-matter da atividade diz qual metade:
+A entrega é metade de um card, de propósito. Na `backend` revisa-se **só a
+metade entregue**: ausência de tela é o escopo, não defeito, e o achado mais
+valioso é o contrato prometer o que o backend não entrega. Na `frontend`,
+a entrega **inteira**, de ponta a ponta. Diga isso às frentes no dossiê.
+Antes de julgar, leia `$PACOTE/references/half-delivery.md`.
 
-```bash
-python3 $PACOTE/tools/flow-state/flow_state.py status <id> | grep escopo
-```
-
-| | `backend` | `frontend` |
-| --- | --- | --- |
-| o que se revisa | **só a metade entregue** | **a entrega inteira**, backend já mesclado mais a tela nova |
-| a conferência que segura o `concluir` | `contrato` | `entrega-ponta-a-ponta` |
-
-> **Na `backend`, ausência da camada de tela não é defeito: é o escopo.** Achado
-> contra a metade que não foi entregue é achado contra uma decisão de quem
-> pediu — e as duas frentes que perguntam *"faz o que foi pedido?"* vão
-> encontrá-la inteira se ninguém lhes disser.
-
-O que essas duas frentes continuam devendo achar na `backend`: o backend não faz
-o que a `sdd-backend` especificou; o backend contradiz o card; **o contrato
-promete o que o backend não entrega**. O terceiro é o achado mais valioso da
-trilha, porque o custo dele cai num time que não está aqui.
-
-**Na `frontend` a régua é a oposta**, e por aritmética: é a última metade, e não
-há uma terceira para conferir o conjunto depois. Achado sobre o backend já
-mesclado é legítimo ali — e a `runtime-reviewer` percorre o fluxo do usuário de
-ponta a ponta, não só a tela nova.
-
-Ver `$PACOTE/references/half-delivery.md`.
-
-> [!atencao] O gatilho é comportamento, não arquivo de frontend
-> O gatilho perguntava *"o diff tocou arquivo de tela?"*. A pergunta útil é **"a
-> entrega muda comportamento que alguém vê?"**. As duas coincidem quase sempre,
-> e divergem exatamente onde mais dói: **backend que serve tela** — adapter,
-> DTO, migration, guard, contrato de rota. Nenhum deles aparece como arquivo de
-> frontend, e todos derrubam a tela inteira.
->
-> Por isso o ônus inverteu. Não é a frente que prova que precisa rodar; é a
-> dispensa que precisa se justificar. É a mesma doutrina que rege o resto do
-> pacote: lacuna se **declara**, não se presume.
+O gatilho da `runtime` é **comportamento que alguém vê**, não arquivo de tela:
+adapter, DTO, migration, guard e contrato de rota derrubam a tela sem aparecer
+como frontend. Dispensa é que se justifica.
 
 ### A frente que usa o sistema
 
@@ -215,51 +192,28 @@ referencia, os portões declarados, os caminhos dos documentos e a stack.
 Confira a saída antes de passar adiante. Se ela avisar que o diff foi truncado,
 ou que há arquivo não rastreado, isso vale para você também.
 
-### Marque a árvore antes de disparar
+### Arme os guardas ANTES de disparar, e confira ao consolidar
 
 ```bash
-python3 $PACOTE/tools/tree-guard/tree_guard.py marcar --id <id>
+python3 $F guarda <id> --inicio     # antes da primeira leva
+python3 $F guarda <id> --fim        # ao consolidar
 ```
 
-Duas frentes **escrevem na árvore por ofício** — a de qualidade insere mutantes
-no código-fonte, a de execução cria fixtures e tokens — e as outras estão lendo
-essa mesma árvore.
+O `--inicio` marca três coisas que as frentes podem estragar sem perceber: a
+**árvore** (a de qualidade insere mutantes e a de execução cria fixtures,
+enquanto as outras leem a mesma árvore; a marca guarda o conteúdo, não só o
+status), os **processos** (as portas de antes, para saber se alguém derrubou o
+serviço do vizinho) e a **memória** (um amostrador, porque pico de memória não
+sai de transcrito). O `--fim` confere os três e a **sobra**: *o que havia antes
+caiu?* e *o que eu subi continua de pé?* são perguntas opostas, e verde numa
+não diz nada da outra.
 
-A marca guarda o **conteúdo**, não só o status.
-
-### E marque os processos, pelo mesmo motivo
-
-```bash
-python3 $PACOTE/tools/process-guard/process_guard.py marcar --id <id>
-```
-
-O guarda da árvore protege o **disco**; este protege a **máquina**.
-
-### E ligue o amostrador de memória
-
-```bash
-python3 $PACOTE/tools/process-guard/process_guard.py medir --id <id> --iniciar
-```
-
-**Pico de memória não sai de transcrito.**
-
-Ao consolidar, `conferir` os dois guardas, `medir --parar` e `sobra`:
-
-```bash
-python3 $PACOTE/tools/process-guard/process_guard.py medir --id <id> --parar
-python3 $PACOTE/tools/process-guard/process_guard.py sobra --id <id>
-```
-
-Porta de antes que caiu é dano a religar e a **declarar no relatório**, não
-detalhe de ambiente. E se o amostrador não tiver rodado, a dimensão é
-`nao-coberta` declarada — não silêncio.
-
-`conferir` e `sobra` são perguntas opostas sobre a mesma marca: a primeira é
-*o que havia antes caiu?*, a segunda é *o que eu subi continua de pé?*. O
-`conferir` pode responder verde com dez contêineres seus de pé — foi o que
-aconteceu em 02/10/2026, quando o Mac de 16 GB travou com 5,2 dos 6 GB de swap
-em uso. Derrube o que for seu com `sobra --id <id> --derrubar`, que mata por id
-e por PID exatos e confere numa segunda foto.
+Cada guarda grava a própria conferência, e o `concluir` segura com qualquer uma
+em aberto. Porta de antes que caiu é dano a religar e a **declarar no
+relatório**. Amostrador que não rodou é `nao-coberta` declarada, não silêncio.
+O que for seu e ficou de pé sai com
+`$PACOTE/tools/process-guard/process_guard.py sobra --id <id> --derrubar`, que mata por id e PID exatos,
+depois de você ler a lista.
 
 ### Dispare em três levas, e espere cada uma
 
@@ -313,6 +267,13 @@ A doutrina inteira, e o que a conferência **não** prova, está em
 
 O id da atividade, **o caminho do dossiê**, e os caminhos dos artefatos que ela
 precisa conferir.
+
+**Com uma `passagem` registrada**, a SDD de sistema chega a cada frente como o
+comando da fatia dela, e não como o caminho do documento inteiro:
+`handoff.py ler <passagem> --para <papel>`, com `codigo`, `sdd`, `negocio`,
+`seguranca`, `qualidade` e `runtime` para as frentes de mesmo nome. Junto, o
+caminho da prosa, **para abrir a seção que a fatia cita** quando o detalhe
+decidir o achado. Ver `$PACOTE/references/handoff-format.md`.
 
 **Com `docs.classes_de_defeito` declarado, o caminho do registro também**, com a
 instrução de conferir as entradas que alcançam o diff e citar cada `id` no
@@ -534,8 +495,8 @@ lista de frentes que falharam. É ele que diz o que re-rodar.
    Step 9, volta 1: 4 achados, 2 bloqueiam. Frentes que falharam: code, security.
    Relatório em docs/...
 
-   Próximo:
-       /elcamargo-developer 1042
+   Próximo: 8 · Desenvolvedor
+       /elcamargo 1042
    ```
 6. **No máximo 2 voltas.**
 
@@ -630,6 +591,17 @@ por quê, a conferência obrigatória depois de anexar, e a linha de assinatura 
 abre todo comentário no card. Nenhuma dessas obrigações é opcional — as três
 vieram de falhas medidas, e duas delas só apareceram uma atividade depois.
 
+### Entregue o portão como perguntas, não como leitura
+
+Não peça leitura. Traga como **card de pergunta clicável**, no máximo quatro por
+vez, com opções reais e a consequência de cada uma, as decisões que a entrega
+deixou em aberto: achado que não bloqueou, ressalva declarada, e o que a
+homologação precisa exercitar. Antes, três linhas: o que o step fez, o que as
+verificações automáticas disseram, e onde ler. Depois de uma devolução do 10,
+os cards saem do `--stat` de `python3 $F desde-aprovacao <id>`: o que já foi
+aceito não volta. A regra inteira está em `FLOW.md`, *O portão humano chega
+como pergunta, nunca como leitura*.
+
 ### E então
 
 Chame a skill de Git para commitar. Depois avance e termine assim:
@@ -637,29 +609,6 @@ Chame a skill de Git para commitar. Depois avance e termine assim:
 ```
 Step 9 concluído. 7 achados em 2 voltas: 6 corrigidos, 1 descartado (falso
 positivo de duplicação). Gates verdes.
-
-
-### Entregue o portão como perguntas, não como leitura
-
-**Não peça para a pessoa ler o documento e opinar.** Levante as decisões que
-a entrega deixou em aberto — achado que não bloqueou, ressalva declarada, e o
-que a validação em homologação precisa exercitar e traga cada uma como **card de pergunta clicável**, no máximo quatro
-por vez, com opções reais e a consequência de cada uma. A pessoa lê, entende e
-responde.
-
-A regra inteira — o que vira card, o que não vira, e como escrever — está em
-`FLOW.md`, *O portão humano chega como pergunta, nunca como leitura*.
-
-Três linhas de contexto antes das perguntas: o que este step fez, o que os
-portões mecânicos disseram, e onde ler se a pessoa quiser. O documento continua
-sendo a evidência; ele só deixa de ser o pedido.
-
-**Na segunda passagem, comece pelo que mudou:** `python3 $F desde-aprovacao
-<id>`. Depois de uma devolução do 10, o `--stat` do código é o que a correção
-mexeu, e é dele que saem os cards; o que já foi aceito não volta como pergunta.
-
-**A aprovação é a última pergunta, não a única.** Portão que só pergunta
-"aprovado?" é carimbo, não portão.
 
 Próximo: PORTÃO HUMANO — validação da entrega (step 10).
 Branch feat/..., PR aberto. Revise antes de liberar o merge.

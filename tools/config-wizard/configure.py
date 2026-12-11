@@ -15,7 +15,7 @@ e trazer `tomlkit` quebraria a regra do pacote de não ter dependência externa.
 O subconjunto de valores que este config usa é pequeno o bastante para caber em
 `como_toml()`.
 
-    configure.py iniciar                      cria o config a partir do exemplo
+    configure.py iniciar                      cria o config curto (config.curto.toml)
     configure.py detectar                     o que o repositorio responde sozinho
     configure.py estado                       o que falta, e o que trava por faltar
     configure.py definir <chave> <valor>      escreve UMA chave
@@ -39,6 +39,9 @@ from typing import Any
 
 PACOTE = Path(__file__).resolve().parents[2]
 EXEMPLO = PACOTE / "config.example.toml"
+# O que o `iniciar` copia (desde a 3.18.0). O EXEMPLO continua sendo o esquema
+# e a fonte da explicação de cada chave; o curto é só o ponto de partida.
+CURTO = PACOTE / "config.curto.toml"
 
 
 class ConfigError(Exception):
@@ -319,13 +322,13 @@ ROTEIRO = [
         "chaves": ["projeto.nome", "projeto.descricao", "projeto.idioma_docs"],
     },
     {
-        "bloco": "fluxo", "ordem": 2, "essenciais": ["fluxo.steps"],
+        "bloco": "fluxo", "ordem": 2, "essenciais": [],
         "titulo": "Quais steps valem aqui",
-        "trava": "sem `steps`, o fluxo assume os dez e cobra portões que este projeto talvez não queira",
-        "chaves": ["fluxo.steps", "fluxo.segundos_de_step_relampago"],
+        "trava": "nada trava — sem `steps`, valem os dez, e um projeto que não queira algum portão o desliga depois",
+        "chaves": ["fluxo.steps", "fluxo.segundos_de_step_relampago", "handoff.formato"],
     },
     {
-        "bloco": "git", "ordem": 3, "essenciais": ["board.tipo", "anexos.backend"],
+        "bloco": "git", "ordem": 3, "essenciais": ["board.tipo"],
         "titulo": "Board e Git",
         "trava": "sem `board.tipo`, o step 1 não sabe de onde ler o card, e passa a pedir o texto colado",
         "chaves": ["board.tipo", "board.org", "board.projeto", "board.repo",
@@ -349,10 +352,11 @@ ROTEIRO = [
     },
     {
         "bloco": "gates", "ordem": 6, "essenciais": ["gates.lint", "gates.test", "gates.build"],
-        "titulo": "Os portões mecânicos",
+        "titulo": "As verificações: lint, teste e build",
         "trava": "sem comando de lint, teste e build, o step 9 não tem o que rodar e a entrega passa sem conferência",
         "chaves": ["gates.lint", "gates.test", "gates.build", "gates.visual",
                    "gates.qualidade_de_tela", "gates.sast", "gates.deps_audit",
+                   "gates.mutacao",
                    "catraca.arquivo"],
     },
     {
@@ -725,21 +729,52 @@ def _item_janela(raiz: Path) -> dict:
             "recalibrar_depois": f"python3 {Path(K.__file__).resolve()} recalibrar --projeto {principal}"}
 
 
+def _config():
+    """O `config.py` do pacote: as camadas e a pasta da máquina."""
+    pasta = str(PACOTE / "tools" / "flow-state")
+    if pasta not in sys.path:
+        sys.path.insert(0, pasta)
+    import config  # noqa: PLC0415
+    return config
+
+
+def _workers_em_camadas(raiz: Path) -> tuple[Any, str | None]:
+    """O `max_workers_teste` que vale de fato, e a camada que o declara."""
+    C = _config()
+    dados, origem = C.carregar_em_camadas(caminho_config(raiz))
+    chave = "recursos.max_workers_teste"
+    return valor_em(dados, chave), origem.get(chave)
+
+
 def _item_workers(raiz: Path, dados: dict | None) -> dict:
+    # Workers dependem da memória do COMPUTADOR, e por isso o lugar do número é
+    # a camada da máquina (desde a 3.4.0): medido uma vez, vale para todo
+    # projeto daqui. Só quando o próprio projeto declara é que a proposta vai
+    # para ele — escrever na máquina não mudaria nada, o projeto vence.
     memoria, nucleos = _memoria_gb(), os.cpu_count()
     n = workers_sugeridos(memoria, nucleos)
-    atual = valor_em(dados or {}, "recursos.max_workers_teste")
+    atual, camada = _workers_em_camadas(raiz)
     detectado = (f"{nucleos} núcleos, {memoria:.0f} GB" if memoria else f"{nucleos} núcleos")
-    detectado += f"; o config declara {atual}" if atual is not None else "; o config não declara (vale 2)"
+    detectado += (f"; a camada {camada} declara {atual}" if atual is not None
+                  else "; nenhuma camada declara (vale 2)")
     vale = atual if atual is not None else 2
     if dados is None:
         return {"nome": "workers", "pronto": True, "comandos": [], "detectado": detectado,
                 "proposta": f"{n} workers, depois que o config existir"}
-    comandos = [] if vale == n else [
-        f"python3 {Path(__file__).resolve()} definir recursos.max_workers_teste {n} --json --raiz {raiz}"]
+    if vale == n:
+        comandos = []
+    elif camada == "projeto":
+        comandos = [f"python3 {Path(__file__).resolve()} definir recursos.max_workers_teste {n} "
+                    f"--json --raiz {raiz}"]
+    else:
+        comandos = [f"python3 {Path(__file__).resolve()} definir recursos.max_workers_teste {n} "
+                    f"--json --maquina"]
+    onde = ("neste projeto, que já declara o número" if camada == "projeto"
+            else "na camada da máquina, para todo projeto daqui")
     return {"nome": "workers", "pronto": not comandos, "comandos": comandos, "detectado": detectado,
             "proposta": ("nada a fazer" if not comandos else
-                         f"{n} workers por suíte (cerca de 8 GB de memória por worker de jest)")}
+                         f"{n} workers por suíte, {onde} "
+                         f"(cerca de 8 GB de memória por worker de jest)")}
 
 
 def otimizar(raiz: Path) -> dict:
@@ -777,18 +812,55 @@ def cmd_iniciar(args) -> int:
     if alvo.exists():
         raise ConfigError(f"`{alvo}` já existe. Use `definir` para ajustar chave a chave.")
     alvo.parent.mkdir(parents=True, exist_ok=True)
-    # Cópia LITERAL, byte a byte. Gerar o arquivo a partir do esquema perderia
-    # os comentários, que são a metade útil dele.
-    shutil.copyfile(EXEMPLO, alvo)
+    # Cópia LITERAL do modelo CURTO (desde a 3.18.0): só as chaves cuja falta
+    # trava algum step. As outras valem o padrão do pacote, e `definir` traz
+    # cada uma do exemplo completo com a explicação junto quando for preciso.
+    shutil.copyfile(CURTO, alvo)
+    curtas = len(indexar(CURTO.read_text(encoding="utf-8").splitlines()))
     print(f"  config criado em {alvo}")
-    print(f"  {len(chaves_do_exemplo())} chaves, com a explicação de cada uma preservada")
+    print(f"  {curtas} chaves, o essencial; as outras "
+          f"{len(chaves_do_exemplo()) - curtas} valem o padrão e entram com `definir`")
     return 0
 
 
-def cmd_definir(args) -> int:
-    alvo = caminho_config(Path(args.raiz))
+# Chaves que só a camada da máquina (ou a da organização) lê. Escrevê-las no
+# projeto seria a mesma classe da chave fora do esquema: parece configurado, e
+# ninguém lê. Ver `obter_da_maquina` em `tools/flow-state/config.py`.
+SO_DA_MAQUINA = ("recursos.memoria.", "cota.")
+
+CABECALHO_DA_MAQUINA = """\
+# Camada da máquina do Elcamargo AI Flow (desde a 3.3.0).
+# Vale para todo projeto deste computador; o .agents/config.toml do projeto
+# vence. Caminhos relativos contam a partir desta pasta.
+# `python3 <pacote>/tools/flow-state/config.py ver` mostra de onde vem cada valor.
+"""
+
+
+def _alvo_do_definir(args) -> Path:
+    so_maquina = args.chave.startswith(SO_DA_MAQUINA)
+    if not getattr(args, "maquina", False):
+        if so_maquina:
+            raise ConfigError(
+                f"`{args.chave}` vale para a máquina inteira, e só a camada da "
+                f"máquina a lê.\n  Rode de novo com `--maquina`.")
+        alvo = caminho_config(Path(args.raiz))
+        if not alvo.exists():
+            raise ConfigError(f"não existe `{alvo}`. Rode: configure.py iniciar")
+        return alvo
+    alvo = _config().arquivo_da_maquina()
     if not alvo.exists():
-        raise ConfigError(f"não existe `{alvo}`. Rode: configure.py iniciar")
+        # Nasce só com o cabeçalho, e não com a cópia do exemplo: a camada da
+        # máquina diz o que a máquina decidiu. Um exemplo inteiro copiado aqui
+        # declararia, para todo projeto, os valores do pacote como se alguém
+        # os tivesse escolhido.
+        alvo.parent.mkdir(parents=True, exist_ok=True)
+        alvo.write_text(CABECALHO_DA_MAQUINA, encoding="utf-8")
+        print(f"  camada da máquina criada em {alvo}")
+    return alvo
+
+
+def cmd_definir(args) -> int:
+    alvo = _alvo_do_definir(args)
     linhas = alvo.read_text(encoding="utf-8").splitlines(keepends=True)
     indice = indexar([l.rstrip("\n") for l in linhas])
 
@@ -923,6 +995,8 @@ def main(argv=None) -> int:
     s.add_argument("--raiz", default=".")
     s.add_argument("--json", action="store_true",
                    help="interpreta o valor como JSON (para lista, número e booleano)")
+    s.add_argument("--maquina", action="store_true",
+                   help="escreve na camada da máquina, que vale para todo projeto daqui")
     s.set_defaults(fn=cmd_definir)
 
     args = p.parse_args(argv)

@@ -10,11 +10,14 @@ Uma pergunta: **o que a SDD manda está no código?**
 
 ## O ofício
 
-- **`$PACOTE/references/specialties/implementation-check.md`** — **a especialidade**: da especificação para o código, os quatro veredictos, e onde as coisas costumam faltar
-- **`$PACOTE/references/severity.md`** — a escala. **Declare a procedência de cada achado** — `execução`, `leitura` ou `estrutural`
-- **`$PACOTE/references/evidence.md`** — o padrão de prova de cada item que você marca como atendido
-- **`$PACOTE/references/documents-in-context.md`** — CPF e CNPJ nunca por extenso: marcador e `arquivo:linha`, saída de teste e `grep` pelo `doc_mask`, e `conferir` no seu relatório antes de devolver.
-- **`$PACOTE/references/defect-classes.md`** — se o dossiê trouxer o registro de classes de defeito, confira as que o diff alcança e cite cada `id`.
+Antes de começar, leia **a especialidade**, `$PACOTE/references/specialties/implementation-check.md`: da especificação para o código, os quatro veredictos, e onde as coisas costumam faltar.
+
+As outras, no gatilho:
+
+- **Ao dar o nível de cada achado**, `$PACOTE/references/severity.md`: a escala. **Declare a procedência de cada achado** — `execução`, `leitura` ou `estrutural`
+- **Antes de afirmar qualquer coisa**, `$PACOTE/references/evidence.md`: o padrão de prova de cada item que você marca como atendido
+- **Se o diff ou a saída tocar CPF ou CNPJ**, `$PACOTE/references/documents-in-context.md`: nunca por extenso; marcador e `arquivo:linha`, `grep` pelo `doc_mask`, e `conferir` o relatório antes de devolver.
+- **Se o dossiê trouxer o registro de classes**, `$PACOTE/references/defect-classes.md`: confira as que o diff alcança e cite cada `id`.
 
 ## Método
 

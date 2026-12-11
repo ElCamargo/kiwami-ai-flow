@@ -93,7 +93,22 @@ def _bloco(linhas: list[str], inicio: int, eh_definicao) -> str:
 
 
 def extrair_casos(caminho: Path, prefixos: list[str] | None) -> tuple[list[str], list[dict]]:
-    """Os casos de UMA fonte. Sem prefixo pedido: CT se houver, senão CA."""
+    """Os casos de UMA fonte. Sem prefixo pedido: CT se houver, senão CA.
+
+    A fonte pode ser o formato de passagem (`elcamargo-handoff/1`, 3.8.0): lá os
+    casos já vêm em `[[caso]]`, com id, requisito e Dado/Quando/Então, e não
+    há prosa para varrer. A impressão é do texto montado dos campos — mudar
+    qualquer um muda a impressão, que é a mesma garantia da prosa.
+    """
+    sys.path.insert(0, str(AQUI.parent / "handoff"))
+    import handoff as H
+    if H.eh_handoff(caminho):
+        casos = []
+        for c in H.casos_do_handoff(caminho):
+            casos.append({"id": c["id"], "fonte": str(caminho), "linha": c["linha"],
+                          "texto": normalizar(c["texto"])[:2000],
+                          "sha": impressao(c["texto"])})
+        return ["CT"], casos
     import matrix as M
     texto = M.ler_documento(caminho)
     linhas = texto.splitlines()

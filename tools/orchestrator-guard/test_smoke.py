@@ -2,6 +2,12 @@
 """Fumaça da trava da orquestradora: o JSON que o Claude Code manda, e a saída."""
 from __future__ import annotations
 
+# Nenhum teste lê a camada da máquina de verdade: a pasta vem desta variável,
+# e os subprocessos a herdam (ver `tools/flow-state/config.py`).
+import os as _os, tempfile as _tempfile  # noqa: E401,E402
+_os.environ["ELCAMARGO_CONFIG_DIR"] = _tempfile.mkdtemp(prefix="elcamargo-maquina-")
+_os.environ.pop("ELCAMARGO_ORG_CONFIG", None)
+
 import json
 import os
 import subprocess
@@ -40,7 +46,7 @@ def main() -> int:
     checar(rc == 0 and not out, "mensagem comum não marca")
 
     print("\nA pessoa liga o modo")
-    rc, out, _ = rodar("prompt", {**S, "prompt": "/elcamargo-ai-flow orquestrar"}, marcas)
+    rc, out, _ = rodar("prompt", {**S, "prompt": "/elcamargo orquestrar"}, marcas)
     checar(rc == 0 and "ORQUESTRA" in out and "elcamargo-step-runner" in out,
            "o comando marca e imprime as regras")
     checar((Path(marcas) / "sessao-A").exists(), "a marca fica em arquivo, fora da conversa")
@@ -53,7 +59,7 @@ def main() -> int:
         ("Agent", {"subagent_type": "general-purpose", "prompt": "steps 2 a 4"}, "general-purpose conduzindo step"),
         ("Agent", {"prompt": "sem tipo"}, "Agent sem tipo, que vira general-purpose"),
         ("Skill", {"skill": "elcamargo-ai-flow:elcamargo-system-analyst"}, "skill de step na própria janela"),
-        ("Skill", {"skill": "elcamargo-ai-flow", "args": "orquestrar sair"}, "o modelo tentando sair sozinho"),
+        ("Skill", {"skill": "elcamargo-ai-flow:elcamargo", "args": "orquestrar sair"}, "o modelo tentando sair sozinho"),
         ("mcp__Claude_Browser__navigate", {"url": "http://localhost"}, "navegador"),
         ("WebFetch", {"url": "https://x"}, "pesquisa"),
         ("Bash", {"command": "grep -rn foo src/"}, "grep em código"),
@@ -71,7 +77,7 @@ def main() -> int:
     print("\nDeixa passar o que é de quem orquestra")
     for nome, entrada, descricao in [
         ("Agent", {"subagent_type": "elcamargo-ai-flow:elcamargo-step-runner"}, "disparar step-runner"),
-        ("Skill", {"skill": "elcamargo-ai-flow"}, "a porta do fluxo"),
+        ("Skill", {"skill": "elcamargo-ai-flow:elcamargo"}, "a porta do fluxo"),
         ("Read", {"file_path": "/repo/.agents/atividades/1054.md"}, "ler o estado da atividade"),
         ("Bash", {"command": "python3 $F listar"}, "flow_state"),
         ("Bash", {"command": "interfone caixa portal --sessao x | head -5"}, "interfone, com filtro depois do pipe"),
@@ -99,7 +105,7 @@ def main() -> int:
     checar(not out, "outra sessão, sem marca, não recebe nada")
 
     print("\nA pessoa desliga")
-    rc, out, _ = rodar("prompt", {**S, "prompt": "/elcamargo-ai-flow orquestrar sair"}, marcas)
+    rc, out, _ = rodar("prompt", {**S, "prompt": "/elcamargo orquestrar sair"}, marcas)
     checar("retirada" in out and not (Path(marcas) / "sessao-A").exists(), "o comando de sair tira a marca")
     rc, _, err = pre("Read", {"file_path": "/repo/src/app.ts"})
     checar(rc == 0 and not err, "depois de sair, ler código volta a passar")

@@ -32,7 +32,7 @@ vale no silêncio.
 **Leia `$PACOTE/FLOW.md` antes de começar** — é o contrato do fluxo, e traz o que nenhuma skill repete por inteiro.
 
 ```bash
-# Onde a FERRAMENTA mora, em ordem de confiança: CLAUDE_PLUGIN_ROOT, senão .agents/elcamargo-ai-flow, senão o cache do plugin instalado.
+# Onde a ferramenta mora: plugin, senão cópia no projeto, senão cache do plugin (por quê: references/fluxo/estado.md).
 PACOTE="${CLAUDE_PLUGIN_ROOT:-}"
 [ -d "$PACOTE" ] || PACOTE="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/.agents/elcamargo-ai-flow"
 [ -d "$PACOTE" ] || PACOTE="$(ls -d "$HOME"/.claude/plugins/cache/*/elcamargo-ai-flow/*/ 2>/dev/null | sort -V | tail -1)"
@@ -63,6 +63,17 @@ Os artefatos da atividade dizem o que ler.
 | `decisoes-ux` | Telas, estados, componentes. |
 | `sdd-negocio` | Consulta, quando o sistema não esclarecer o *porquê*. |
 | Convenções do projeto | `docs.convencoes` do config. Sempre. |
+
+**Com uma `passagem` registrada** (o `status` imprime `passagem: estruturado`),
+leia a sua fatia no lugar da SDD inteira, e gere o contrato de casos dela:
+
+```bash
+python3 $PACOTE/tools/handoff/handoff.py ler <passagem> --para dev
+python3 $PACOTE/tools/matrix/matrix.py casos gerar --atividade <id> --sdd <passagem>
+```
+
+A prosa continua aberta para o detalhe que a fatia cita — a seção, não o
+documento. Ver `$PACOTE/references/handoff-format.md`.
 
 Se as três divergirem e a escolha mudar o comportamento, **não escolha em silêncio.** Escale com `contradicao` (abaixo): uma divergência entre especificações é defeito de especificação.
 
@@ -170,7 +181,10 @@ Enquanto escreve, já olhe pelas cinco lentes que o step 9 vai usar:
 
 - **Código** — legível, sem duplicação, arquivo e classe em tamanho que ainda
   permita manutenção manual. Componentize onde o projeto define que se
-  componentiza.
+  componentiza. Se você alterou `AGENTS.md`, `README`, `docs/` ou outra
+  especificação viva, o texto deve dizer o que vale hoje: reescreva a frase em
+  vez de emendar, e mantenha uma fonte por fato
+  (`$PACOTE/references/documentation-state.md`).
 - **SDD de sistema** — o que foi especificado está lá, inteiro.
 - **Negócio** — o comportamento visível é o que a regra pede.
 - **Segurança** — autorização, multi-tenancy, dado sensível, entrada não
@@ -212,19 +226,21 @@ O gancho do Bash recusa o que vier sem ela. Ver
 se aplica: `conferencia <id> --ferramenta gate:<nome> --veredicto nao-coberta
 --detalhe '<por quê>'`.
 
+**Com `[[invariante]]` na passagem**, o `gates` roda também o portão
+`invariantes`, que não está em `[gates]`: a regra estrutural que a SDD afirmou,
+conferida no código por padrão e glob. Vermelho mostra o `arquivo:linha` que
+quebra — corrija o código. Se a regra é que está errada, ela não se dispensa
+aqui: `nao-coberta` também segura o 9. Escale com `contradicao`.
+
 **Nunca regenere baseline visual para fazer uma falha desaparecer**: isso apaga a
 evidência em vez de corrigir a causa, e a decisão de atualizar baseline é do
 usuário.
 
 Se um gate falhar, corrija antes de fechar o step.
 
-**Varra o que você escreveu antes de entregar:**
-
-```bash
-python3 $PACOTE/tools/honesty/honesty.py testes --raiz . <seus arquivos de teste>
-```
-
-Um `.only` esquecido faz a suíte fechar verde sem rodar o resto do arquivo. Ver `$PACOTE/references/test-honesty.md`.
+**O `gates` também varre os testes** (`<id>-gates/honestidade.json`): `.only`,
+dublê do próprio módulo ou asserção trivial que forem seus, corrija antes de
+entregar. Ver `$PACOTE/references/test-honesty.md`.
 
 **A catraca decide de quem é o vermelho**, e o `gates` já passa a saída por ela
 quando o projeto declara `[catraca]`, gravando `catraca:<portão>`. O que ela
@@ -262,8 +278,8 @@ Este mesmo step recebe as correções. Nesse caso:
    ```
    Correções aplicadas: 4 achados em code e security. Gates verdes.
 
-   Próximo:
-       /elcamargo-development-reviewer 1042
+   Próximo: 9 · Revisor da Entrega
+       /elcamargo 1042
    ```
 
 Nesta volta você **não** fecha o step como no caminho normal: não gere resumo novo nem avance para o 9 pela trilha. O `--forcar --nota` acima é o caminho.
@@ -290,8 +306,8 @@ commitar. Depois avance e termine assim:
 ```
 Step 8 concluído. 12 arquivos, 8 testes novos, gates verdes.
 
-Próximo:
-    /elcamargo-development-reviewer 1042
+Próximo: 9 · Revisor da Entrega
+    /elcamargo 1042
 ```
 
 **Não o execute.**

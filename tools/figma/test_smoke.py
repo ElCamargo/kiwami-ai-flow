@@ -2,6 +2,12 @@
 """Teste de fumaça do leitor de Figma. Sem rede: só o que é lógica local."""
 from __future__ import annotations
 
+# Nenhum teste lê a camada da máquina de verdade: a pasta vem desta variável,
+# e os subprocessos a herdam (ver `tools/flow-state/config.py`).
+import os as _os, tempfile as _tempfile  # noqa: E401,E402
+_os.environ["ELCAMARGO_CONFIG_DIR"] = _tempfile.mkdtemp(prefix="elcamargo-maquina-")
+_os.environ.pop("ELCAMARGO_ORG_CONFIG", None)
+
 import contextlib
 import io
 import os
@@ -80,6 +86,28 @@ finally:
         os.environ.pop("FIGMA_TOKEN", None)
     else:
         os.environ["FIGMA_TOKEN"] = original_env
+
+# --------------------------------------------------------------------------
+print("\nO token mora na pasta da camada da máquina (3.4.0)")
+# Os dois leitores do caminho — esta ferramenta e a detecção de capacidade —
+# têm de achar o MESMO arquivo, pela mesma regra do `config.py`. Em processo
+# novo, porque o caminho é resolvido na importação.
+import subprocess  # noqa: E402
+
+_outra = Path(tempfile.mkdtemp(prefix="elcamargo-maquina-outra-"))
+_r = subprocess.run(
+    [sys.executable, "-c",
+     "import sys; sys.path[:0] = [sys.argv[1], sys.argv[2]];"
+     "import figma, capabilities, config;"
+     "print(figma.CAMINHO_TOKEN); print(capabilities.CAMINHO_TOKEN_FIGMA);"
+     "print(config.pasta_da_maquina() / 'figma-token')",
+     str(Path(__file__).parent), str(Path(__file__).resolve().parents[1] / "flow-state")],
+    capture_output=True, text=True, env={**os.environ, "ELCAMARGO_CONFIG_DIR": str(_outra)})
+_linhas = _r.stdout.split()
+ok(_r.returncode == 0 and len(_linhas) == 3 and len(set(_linhas)) == 1
+   and _linhas[0] == str(_outra / "figma-token"),
+   "ELCAMARGO_CONFIG_DIR leva o token junto, e os dois leitores concordam",
+   _r.stdout + _r.stderr)
 
 # --------------------------------------------------------------------------
 print("\nExtração de cor")

@@ -170,7 +170,7 @@ class AzureBoards(Board):
         if not org:
             raise BoardError(
                 "board `azure` exige `[board] org` declarado.\n"
-                "  Rode `/config board`, ou declare à mão no `.agents/config.toml`.")
+                "  Rode `/elcamargo-config board`, ou declare à mão no `.agents/config.toml`.")
         return ["--org", f"https://dev.azure.com/{org}"]
 
     def _org_projeto(self) -> list[str]:
@@ -289,7 +289,7 @@ class GitHub(Board):
         if not org or not repo:
             raise BoardError(
                 "board `github` exige `[board] org` e `[board] repo` declarados.\n"
-                "  Rode `/config board`, ou declare à mão no `.agents/config.toml`.")
+                "  Rode `/elcamargo-config board`, ou declare à mão no `.agents/config.toml`.")
         return f"{org}/{repo}"
 
     def ler(self, ident: str) -> dict:
@@ -385,7 +385,7 @@ def criar_board(cfg: dict, executar: Callable[..., str] = executar_cli) -> Board
         raise BoardError(
             f"`[board] tipo = \"{tipo}\"` não existe. Os aceitos são: "
             f"{', '.join(sorted(BACKENDS))}.\n"
-            f"  Rode `/config board` para declarar — o `detectar` já descobre o "
+            f"  Rode `/elcamargo-config board` para declarar — o `detectar` já descobre o "
             f"tipo pelo host do `git remote`.")
     return BACKENDS[tipo](cfg or {}, executar=executar)
 

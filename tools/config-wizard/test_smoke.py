@@ -11,6 +11,12 @@ aqui é sobre preservar comentário — não sobre gravar valor.
 """
 from __future__ import annotations
 
+# Nenhum teste lê a camada da máquina de verdade: a pasta vem desta variável,
+# e os subprocessos a herdam (ver `tools/flow-state/config.py`).
+import os as _os, tempfile as _tempfile  # noqa: E401,E402
+_os.environ["ELCAMARGO_CONFIG_DIR"] = _tempfile.mkdtemp(prefix="elcamargo-maquina-")
+_os.environ.pop("ELCAMARGO_ORG_CONFIG", None)
+
 import json
 import os
 import shutil
@@ -72,17 +78,42 @@ def main() -> int:
     ok(C.como_toml(0) == "0", "zero e' valor, nao ausencia")
     ok(C.como_toml("") == '""', "texto vazio e' valor, nao ausencia")
 
-    print("\nCriar o config a partir do exemplo preserva TODOS os comentarios")
+    print("\nO config nasce do modelo CURTO, copia literal (desde 3.18.0)")
     raiz = cenario()
     C.cmd_iniciar(C.Args(raiz=str(raiz)))
     alvo = raiz / ".agents" / "config.toml"
     ok(alvo.exists(), "o arquivo nasce")
-    origem = EXEMPLO.read_text(encoding="utf-8")
+    origem = C.CURTO.read_text(encoding="utf-8")
     copia = alvo.read_text(encoding="utf-8")
-    ok(copia.count("#") == origem.count("#"),
-       "nenhum comentario se perde na criacao",
-       f"exemplo={origem.count('#')} copia={copia.count('#')}")
-    ok(copia == origem, "e' copia literal -- nada e' reescrito")
+    ok(copia == origem, "e' copia literal do curto -- nada e' reescrito")
+    curtas = C.indexar(origem.splitlines())
+    ok(len(curtas) < len(C.chaves_do_exemplo()) / 3,
+       "o curto e' curto de verdade", f"{len(curtas)} de {len(C.chaves_do_exemplo())}")
+
+    print("\nO curto e' um recorte do exemplo, e nao um segundo esquema")
+    # O exemplo segue sendo o esquema: o `definir` recusa chave que nao esteja
+    # nele. Chave so' no curto nasceria no projeto e seria recusada no primeiro
+    # ajuste -- e valor diferente do exemplo faria o projeto novo divergir do
+    # padrao que o resto do pacote documenta.
+    do_exemplo = set(C.chaves_do_exemplo())
+    fora = sorted(set(curtas) - do_exemplo)
+    ok(not fora, "toda chave do curto existe no exemplo", str(fora))
+    padroes = C.tem_padrao_no_exemplo()
+    com_valor = [k for k in curtas if k in padroes]
+    ok(not com_valor, "o curto nao declara valor que o exemplo deixa no padrao",
+       str(com_valor))
+    essenciais = {k for b in C.ROTEIRO for k in b["essenciais"]}
+    sem = sorted(essenciais - set(curtas))
+    ok(not sem, "toda chave essencial do roteiro esta' no curto", str(sem))
+
+    print("\nChave fora do curto entra com a explicacao do exemplo")
+    C.cmd_definir(C.Args(raiz=str(raiz), chave="gates.sast", valor="npm run sast"))
+    texto = alvo.read_text(encoding="utf-8")
+    _, bloco = C.bloco_do_exemplo("gates.sast")
+    ok(all(l in texto for l in bloco if l.lstrip().startswith("#")),
+       "o comentario do exemplo veio junto", bloco[0][:80] if bloco else "")
+    ok(C.ler(raiz)["gates"]["sast"] == "npm run sast", "e o valor e' lido de volta")
+    C.cmd_definir(C.Args(raiz=str(raiz), chave="gates.sast", valor=""))
 
     print("\nEscrever uma chave nao toca em nenhuma outra linha")
     antes = alvo.read_text(encoding="utf-8").splitlines()
@@ -283,7 +314,11 @@ def main() -> int:
     # esquece de dizer como pergunta-la. Sem isto, o /config envelhece calado.
     do_exemplo = set(C.chaves_do_exemplo())
     do_roteiro = set(C.chaves_do_roteiro())
-    orfas = sorted(do_exemplo - do_roteiro)
+    # Fora: as chaves que so' a camada da maquina le (`[recursos.memoria]`).
+    # O roteiro e' a entrevista do PROJETO, e perguntar ali um numero que o
+    # projeto nao pode declarar seria a pergunta que configura o nada.
+    orfas = sorted(c for c in do_exemplo - do_roteiro
+                   if not c.startswith(C.SO_DA_MAQUINA))
     ok(not orfas,
        "nenhuma chave do exemplo ficou fora do roteiro",
        f"{len(orfas)} orfa(s): {orfas[:8]}")
@@ -422,6 +457,40 @@ def main() -> int:
            "workers: 32 GB e config em 2 propoe 4, pelo definir", w)
         subprocess.run(w["comandos"][0], shell=True, check=False, capture_output=True)
         ok(C.otimizar(raiz)["itens"][2]["pronto"], "o comando proposto resolve o item")
+
+        print("\nWorkers e limites de memoria na camada da maquina (3.4.0)")
+        CFG = C._config()
+        maquina = CFG.arquivo_da_maquina()
+        ok("--maquina" in w["comandos"][0] and "--raiz" not in w["comandos"][0],
+           "projeto sem declaracao: a proposta vai para a maquina", w["comandos"])
+        texto_m = maquina.read_text(encoding="utf-8")
+        ok(texto_m.startswith("# Camada da máquina") and "max_workers_teste = 4" in texto_m
+           and "[projeto]" not in texto_m,
+           "a camada nasce so' com o cabecalho e a chave pedida, sem copiar o exemplo",
+           texto_m)
+        cfg_proj = raiz / ".agents" / "config.toml"
+        C.main(["definir", "recursos.max_workers_teste", "3", "--json", "--raiz", str(raiz)])
+        CFG._cache.clear()
+        w2 = C.otimizar(raiz)["itens"][2]
+        ok(not w2["pronto"] and "camada projeto declara 3" in w2["detectado"]
+           and "--raiz" in w2["comandos"][0] and "--maquina" not in w2["comandos"][0],
+           "projeto que declara: a proposta vai para ele, porque ele vence a maquina", w2)
+        antes = cfg_proj.read_text(encoding="utf-8")
+        rc = C.main(["definir", "recursos.memoria.folga_min_pct", "15", "--json",
+                     "--raiz", str(raiz)])
+        ok(rc == 1 and cfg_proj.read_text(encoding="utf-8") == antes,
+           "chave so' da maquina e' recusada no projeto, sem tocar o arquivo")
+        rc = C.main(["definir", "recursos.memoria.folga_min_pct", "15", "--json", "--maquina"])
+        lido = tomllib.loads(maquina.read_text(encoding="utf-8"))
+        ok(rc == 0 and lido["recursos"]["memoria"]["folga_min_pct"] == 15
+           and lido["recursos"]["max_workers_teste"] == 4,
+           "com --maquina, entra em [recursos.memoria] da maquina, e o TOML segue valido",
+           maquina.read_text(encoding="utf-8"))
+        CFG._cache.clear()
+        ok(CFG.obter_da_maquina("recursos.memoria.folga_min_pct") == 15,
+           "e e' o valor que a fila le")
+        maquina.unlink()
+        CFG._cache.clear()
         try:
             C.otimizar(r0 / "nao-existe")
             ok(False, "raiz que nao existe e' recusada")

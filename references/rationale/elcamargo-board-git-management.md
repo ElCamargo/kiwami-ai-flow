@@ -41,16 +41,6 @@ complemento.** Texto original:
 
 ## Justificativa de mais de uma frase
 
-**Seção 4 — por que a trilha `rapida` merece dizer o preço em voz alta.**
-Texto original:
-
-> **A `rapida` é o caso oposto, e recomendá-la exige dizer isso em voz alta:** ela
-> produz a especificação e a tela e decide não conferi-las, então o que ela troca
-> por tempo é conferência, não cerimônia. Se o usuário a escolher, **não discuta
-> de novo** — a decisão é dele, o `iniciar` já grava o preço no histórico, e
-> repetir o argumento a cada step é o que faz uma ferramenta ser desligada. Diga
-> uma vez, na escolha, e siga.
-
 **Seção 4 — mecanismo por trás do sufixo de camada e da branch separada em
 `backend`/`frontend`.** Texto original dos itens 1 e 2:
 
@@ -114,7 +104,7 @@ caso.** Texto original:
 > ninguém descobre nada."*
 
 A doutrina põe a descoberta do caso no step 1; nesse uso real, quem descobriu
-foi a porta (`elcamargo-ai-flow`), que já tinha a branch e entregou a
+foi a porta (`elcamargo`), que já tinha a branch e entregou a
 resposta pronta. Funcionou, mas por coincidência — daí a regra de rodar o
 comando mesmo quando alguém já disse o caso, testada em
 `tools/flow-state/test_package.py`.

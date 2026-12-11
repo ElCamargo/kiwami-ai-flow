@@ -41,7 +41,7 @@ nessa ordem, e pare na primeira que responder:
 | Pergunta | Como custa segundos |
 | --- | --- |
 | **O artefato existe?** | `ls` no caminho que ele disse ter escrito, e o tamanho bate com o que ele descreveu |
-| **O comando que ele diz ter rodado passa?** | Rode o mais barato e decisivo. O gate, o teste, o portão mecânico |
+| **O comando que ele diz ter rodado passa?** | Rode o mais barato e decisivo. O gate, o teste, a verificação automática |
 | **A afirmação que sustenta tudo é verdade?** | Abra **uma** — a que, se falsa, derruba o resto |
 
 Não é desconfiança: é que a alternativa custa mais. Nesta POC, cada conferência
@@ -96,10 +96,12 @@ não insistiria no assunto. Ele estava certo.
 ```bash
 python3 $PACOTE/tools/watch/watch.py --dir <tasks da sessão>
 python3 $PACOTE/tools/watch/watch.py --agente <id>     # os que você espera
+python3 $PACOTE/tools/watch/watch.py --raiz .          # e as frentes aninhadas
 ```
 
-Ela separa quem entregou de quem parou no meio, ignora comando em background, e
-não lista agente de ontem. E declara o que não sabe: agente morto por interrupção
+Ela separa quem entregou de quem parou no meio, quem espera um retorno
+bloqueante de quem disparou em segundo plano e não vai voltar, ignora comando
+em background, e não lista agente de ontem. E declara o que não sabe: agente morto por interrupção
 também para no meio, e de fora isso é igual a travado.
 
 **Comando curto, uma coisa por chamada.** A execução que travou morreu num
@@ -129,8 +131,8 @@ Um step termina imprimindo o comando seguinte, pronto para rodar:
 ```
 Step 2 concluído. 4 pontos levantados, 2 bloqueiam a especificação.
 
-Próximo:
-    /elcamargo-system-analyst 1042
+Próximo: 3 · Analista de Sistema
+    /elcamargo 1042
 ```
 
 Duas regras, e as duas têm o mesmo motivo:
@@ -201,4 +203,5 @@ com sentido.
 ## Configuração do projeto
 
 O pacote não sabe nada de nenhum projeto. Tudo que é específico entra por
-`<.agents>/config.toml`. Ver `config.example.toml`.
+`<.agents>/config.toml`, que nasce do `config.curto.toml`. Todas as chaves, com a
+explicação, em `config.example.toml`.

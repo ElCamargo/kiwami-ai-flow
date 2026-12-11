@@ -61,7 +61,7 @@ está em `$PACOTE/references/model-policy.md`.
 Leia `elcamargo-ai-flow/FLOW.md` e confirme que a atividade está no step 2:
 
 ```bash
-# Onde a FERRAMENTA mora, em ordem de confiança.
+# Onde a ferramenta mora: plugin, senão cópia no projeto, senão cache do plugin (por quê: references/fluxo/estado.md).
 PACOTE="${CLAUDE_PLUGIN_ROOT:-}"
 [ -d "$PACOTE" ] || PACOTE="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/.agents/elcamargo-ai-flow"
 [ -d "$PACOTE" ] || PACOTE="$(ls -d "$HOME"/.claude/plugins/cache/*/elcamargo-ai-flow/*/ 2>/dev/null | sort -V | tail -1)"
@@ -313,8 +313,8 @@ Termine imprimindo o comando seguinte, pronto para rodar:
 ```
 Step {n} concluído. {resumo em uma linha}
 
-Próximo:
-    /{proxima-skill} {id}
+Próximo: {n} · {cargo do próximo step}
+    /elcamargo {id}
 ```
 
 **Rode-o você não.** Você roda dentro de um step-runner, e quem emenda o

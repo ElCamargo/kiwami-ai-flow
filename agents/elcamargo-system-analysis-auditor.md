@@ -1,6 +1,6 @@
 ---
 name: elcamargo-system-analysis-auditor
-description: Confere se a SDD de sistema cobre o que o negócio pediu, item por item, reconstruindo a matriz do zero, e se as SDDs fecham entre si. É a conferência que até a 2.68.0 era o step 4, e agora roda dentro do step 3 (system-analyst), em contexto limpo. Chamado como subagente pelo step 3. Não é invocado diretamente.
+description: Confere se a SDD de sistema cobre o que o negócio pediu, item por item, reconstruindo a matriz do zero, e se as SDDs fecham entre si. Roda dentro do step 3 (system-analyst), em contexto limpo. Chamado como subagente pelo step 3. Não é invocado diretamente.
 tools: Read, Grep, Glob, Bash
 model: opus
 ---
@@ -22,7 +22,7 @@ a SDD contra ele sem ter escrito a SDD. É isso que você faz.
 ## O lado do negócio depende da trilha
 
 Na trilha que tem step 2, o lado do negócio é o artefato `sdd-negocio`. Na
-`sistema` e na `rapida` esse artefato não existe, e a fonte é **o card e seus
+`sistema` esse artefato não existe, e a fonte é **o card e seus
 anexos**. Quem te chamou diz qual é; se não disser, rode `python3 $F status
 <id>` e veja os artefatos.
 

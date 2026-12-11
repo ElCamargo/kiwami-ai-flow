@@ -101,6 +101,26 @@ Pacote novo introduzido nesta entrega: de onde veio, quem mantém, há quanto
 tempo. Um pacote com nome parecido com o popular é ataque conhecido. Versão
 fixada, e não faixa aberta que muda sozinha.
 
+## Infraestrutura e privilégio
+
+O que a aplicação pode fazer **fora dela mesma**. Um defeito aqui não vaza um
+registro: entrega a máquina.
+
+- **Socket do Docker montado** num container (`/var/run/docker.sock`) é root no
+  host: quem fala com ele sobe um container privilegiado e monta o disco.
+  Container `privileged`, `--cap-add` amplo, `network_mode: host` e volume do
+  host com escrita pedem o porquê escrito.
+- Processo rodando como root dentro do container, quando nada exige.
+- Permissão de nuvem com curinga (`*` em ação ou recurso), papel que o serviço
+  assume sem condição, chave de acesso de longa duração no lugar de papel.
+- Pipeline de CI/CD: segredo exposto a branch ou fork que não é de confiança,
+  passo que roda código do pull request com credencial de deploy, ação de
+  terceiro sem versão fixada.
+- Porta de banco, fila ou painel de administração exposta para fora da rede
+  interna.
+- Segredo de ambiente que passa para a imagem (`ARG`/`ENV` no build, arquivo
+  copiado), e fica nas camadas mesmo depois de apagado.
+
 ## Escopo e limites
 
 Revise **o que esta entrega mudou**. Falha pré-existente encontrada de passagem
@@ -116,7 +136,8 @@ não explora.
 Use a escala de `$PACOTE/references/severity.md`. Traduzida para segurança:
 
 - **bloqueia** — dado de um cliente acessível a outro; ação sem autorização;
-  segredo exposto; dado pessoal em log.
+  segredo exposto; dado pessoal em log; caminho até root no host ou
+  credencial de deploy.
 - **alta** — exige condição improvável mas alcançável; expõe informação que
   ajuda um ataque seguinte.
 - **baixa** — defesa em profundidade que falta, sem caminho de exploração hoje.

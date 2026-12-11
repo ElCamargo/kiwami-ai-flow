@@ -10,6 +10,12 @@ antes e depois. Por isso cada caminho carrega o hash do conteudo.
 """
 from __future__ import annotations
 
+# Nenhum teste lê a camada da máquina de verdade: a pasta vem desta variável,
+# e os subprocessos a herdam (ver `tools/flow-state/config.py`).
+import os as _os, tempfile as _tempfile  # noqa: E401,E402
+_os.environ["ELCAMARGO_CONFIG_DIR"] = _tempfile.mkdtemp(prefix="elcamargo-maquina-")
+_os.environ.pop("ELCAMARGO_ORG_CONFIG", None)
+
 import os
 import subprocess
 import sys
@@ -115,6 +121,40 @@ def veredicto_da_arvore_chega_ao_portao() -> None:
     c, corpo = cena(mexer=False, conferir=True)
     ok("| arvore | ok |" in corpo, "arvore limpa grava `ok`")
     ok(c == 0, "e o `concluir` passa")
+
+    # 3.16.0: os guardas do step 9 num comando só. O `guarda --fim` tem que
+    # gravar o mesmo veredicto que o `conferir` direto, e não parar no
+    # primeiro guarda que falha.
+    tmp = Path(tempfile.mkdtemp()).resolve()
+    subprocess.run(["git", "init", "-q"], cwd=tmp, capture_output=True)
+    (tmp / ".agents" / "atividades").mkdir(parents=True)
+    (tmp / ".agents" / "config.toml").write_text(
+        '[projeto]\nnome = "t"\n\n[fluxo]\nsegundos_de_step_relampago = 0\n',
+        encoding="utf-8")
+    (tmp / "a.ts").write_text("const x = 1\n", encoding="utf-8")
+    subprocess.run(["git", "add", "."], cwd=tmp, capture_output=True)
+    subprocess.run(["git", "-c", "user.email=t@t", "-c", "user.name=t",
+                    "commit", "-qm", "b"], cwd=tmp, capture_output=True)
+
+    def fsr(*a):
+        return subprocess.run([sys.executable, str(fs), *a], cwd=tmp,
+                              capture_output=True, text=True,
+                              encoding="utf-8", errors="replace")
+    fsr("iniciar", "G", "--titulo", "Rev", "--trilha", "revisao")
+    r = fsr("guarda", "G")
+    ok(r.returncode != 0 and "--inicio" in r.stderr + r.stdout,
+       "`guarda` sem --inicio nem --fim recusa e diz quais existem", r.stderr)
+    r = fsr("guarda", "G", "--inicio")
+    ok(all(f"== {n}" in r.stdout for n in ("árvore", "processos", "memória")),
+       "`guarda --inicio` arma árvore, processos e memória", r.stdout[-400:])
+    (tmp / "a.ts").write_text("const x = 1  // mutante\n", encoding="utf-8")
+    r = fsr("guarda", "G", "--fim")
+    corpo = (tmp / ".agents" / "atividades" / "G.md").read_text(encoding="utf-8")
+    ok(r.returncode == 1 and "| arvore | falhou |" in corpo,
+       "`guarda --fim` grava a árvore mexida como `falhou`", r.stdout[-400:])
+    ok("== sobra" in r.stdout and "árvore" in r.stdout.splitlines()[-3],
+       "e roda até a sobra mesmo com a árvore reprovada, dizendo quem falhou",
+       r.stdout[-400:])
 
     c, corpo = cena(mexer=False, conferir=False)
     ok("| arvore | exigida |" in corpo,

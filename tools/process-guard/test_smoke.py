@@ -11,6 +11,12 @@ acuse. Guarda de dano que não acusa dano é pior que nenhum: parece controle.
 """
 from __future__ import annotations
 
+# Nenhum teste lê a camada da máquina de verdade: a pasta vem desta variável,
+# e os subprocessos a herdam (ver `tools/flow-state/config.py`).
+import os as _os, tempfile as _tempfile  # noqa: E401,E402
+_os.environ["ELCAMARGO_CONFIG_DIR"] = _tempfile.mkdtemp(prefix="elcamargo-maquina-")
+_os.environ.pop("ELCAMARGO_ORG_CONFIG", None)
+
 import json
 import os
 import socket
@@ -1140,6 +1146,60 @@ def testar_fila() -> None:
     checar(F.avaliar({"swap_usado": 3.7, "swap_total": 5.0, "saida_mb_s": 0.4,
                       "folga_pct": 43}) == (None, ""),
            "a máquina de hoje (3,7 GB, 0,4 MB/s, 43%) entra sem aviso")
+
+    print("\nfila: os limites na camada da máquina (3.4.0)")
+    # A pasta da máquina é a temporária que o topo deste arquivo pôs em
+    # ELCAMARGO_CONFIG_DIR, e os subprocessos da fila a herdam pelo `base`.
+    sys.path.insert(0, str(AQUI.parent / "flow-state"))
+    import config as CFG  # noqa: PLC0415
+    cfg_maquina = Path(os.environ["ELCAMARGO_CONFIG_DIR"]) / "config.toml"
+    projeto_cfg = pasta / "proj" / ".agents"
+    projeto_cfg.mkdir(parents=True, exist_ok=True)
+    (projeto_cfg / "config.toml").write_text(
+        "[recursos.memoria]\nfolga_min_pct = 5\n", encoding="utf-8")
+    _var = os.environ.pop("ELCAMARGO_FOLGA_MIN_PCT", None)
+    try:
+        memoria(swap_usado=1.0, saida_mb_s=0.0, folga_pct=18)
+        r = tentar()
+        checar(r.returncode == F.SAIDA_RECUSADA and "mínimo 20%" in r.stderr,
+               "sem a camada da máquina, 18% de folga recusa (mínimo 20)", r.stderr)
+        r = tentar(ELCAMARGO_AGENTS_DIR=str(projeto_cfg))
+        checar(r.returncode == F.SAIDA_RECUSADA and "mínimo 20%" in r.stderr,
+               "`[recursos.memoria]` no config do PROJETO não é lido: a fila é da máquina",
+               r.stderr)
+        cfg_maquina.write_text("[recursos.memoria]\nfolga_min_pct = 15\n", encoding="utf-8")
+        r = tentar()
+        checar(r.returncode == 0 and rodou.exists(),
+               "com `folga_min_pct = 15` na máquina, os mesmos 18% entram", r.stderr)
+        r = tentar(ELCAMARGO_FOLGA_MIN_PCT="25")
+        checar(r.returncode == F.SAIDA_RECUSADA and "mínimo 25%" in r.stderr,
+               "a variável de ambiente vence a camada da máquina", r.stderr)
+        CFG._cache.clear()
+        _vigia = os.environ.get("ELCAMARGO_VIGIA_S")
+        os.environ["ELCAMARGO_VIGIA_S"] = "0.3"
+        try:
+            checar(F._numero("ELCAMARGO_FOLGA_MIN_PCT", 20.0) == 15.0
+                   and F._numero("ELCAMARGO_VIGIA_S", 10.0) == 0.3,
+                   "no processo: a máquina vale onde não há variável, a variável onde há")
+        finally:
+            if _vigia is None:
+                os.environ.pop("ELCAMARGO_VIGIA_S", None)
+            else:
+                os.environ["ELCAMARGO_VIGIA_S"] = _vigia
+        cfg_maquina.write_text('[recursos.memoria]\nfolga_min_pct = "pouca"\n',
+                               encoding="utf-8")
+        CFG._cache.clear()
+        checar(F._numero("ELCAMARGO_FOLGA_MIN_PCT", 20.0) == 20.0,
+               "valor que não é número vale o padrão (e avisa no stderr)")
+        cfg_maquina.write_text("[recursos.memoria\n", encoding="utf-8")
+        CFG._cache.clear()
+        checar(F._numero("ELCAMARGO_FOLGA_MIN_PCT", 20.0) == 20.0,
+               "config da máquina quebrado não derruba a fila: vale o padrão")
+    finally:
+        cfg_maquina.unlink(missing_ok=True)
+        CFG._cache.clear()
+        if _var is not None:
+            os.environ["ELCAMARGO_FOLGA_MIN_PCT"] = _var
 
     print("\nfila: a vigia durante o comando")
     memoria()

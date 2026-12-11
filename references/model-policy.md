@@ -29,7 +29,7 @@ perdeu não aparece para ninguém.
 | Step 3 · Analista de Sistema | **Opus** | — decide arquitetura | `STEPS` → linha `disparo:` |
 | Step 4 (só na `revisao`) | **Opus** | — entrega achado | `STEPS` → linha `disparo:` |
 | Step 6 · Designer de Telas, `screen-drawer`, `figma-reader` | Sonnet | a pessoa, no portão 7 | `STEPS`, e `model:` no cabeçalho dos dois agentes |
-| Step 8 · Desenvolvedor | **Opus** | — escreve o código | `STEPS` → linha `disparo:` |
+| Step 8 · Desenvolvedor | **Opus** (Sonnet no perfil de cota `enxuto`) | — escreve o código; no `enxuto`, as frentes do 9 em Opus | `STEPS` → linha `disparo:` |
 | Step 9 · Revisor da Entrega | **Opus** | — consolida e decide severidade | `STEPS` → linha `disparo:` |
 | Os dois auditores e as seis frentes do step 9 | **Opus** | — entregam achado | `model: opus` no cabeçalho de cada agente |
 
@@ -77,6 +77,47 @@ aquela frente com aquele modelo; antes disso o `status` do step 9 a imprime como
 `IGNORADA`, com o motivo. É a regra desta página virada mecanismo: o segundo
 modelo entra primeiro como **cobertura** (a perna sombra, cujos achados não
 consolidam), e só ganha autoridade com o recall medido contra a perna principal.
+
+## Perfil de cota (3.7.0)
+
+A tabela acima mede qualidade, e é uma só. A cota é de quem paga, e muda de
+máquina para máquina: a mesma pessoa roda o fluxo num plano que aguenta a
+semana e noutro que acaba em dois dias. Por isso existe `[cota] perfil`, lido
+**só da camada da máquina ou da organização**, nunca do projeto. O mesmo
+repositório, aberto em dois computadores, gasta conforme o computador.
+`ELCAMARGO_PERFIL_COTA` vence, para a decisão de uma janela só.
+
+`padrao` é a tabela acima. `enxuto` faz duas coisas, e só duas:
+
+1. **O step 8 dispara em Sonnet.** É a aplicação direta da regra da página: o
+   erro de quem escreve o código tem quem o veja depois, nas frentes do 9, que
+   continuam em Opus. Fica também a mistura que a revisão quer, autor num
+   modelo e revisor noutro.
+2. **O step 9 escolhe as frentes pelo risco** que o step 1 gravou: todas no
+   `alto`; `code`, `quality`, `security` e (se a trilha especificou tela)
+   `runtime` no `padrao`; `code` e `quality` no `baixo`. A de negócio sai
+   quando a de SDD também roda. Quem sai vira `nao-coberta` com o motivo, e o
+   dossiê pode trazer de volta, nunca tirar outra. A tabela inteira está na
+   skill do step 9, §1.
+
+**O que fica onde está, e por quê.**
+
+- **Step 3, Opus**: decide arquitetura, e o erro dele vira código.
+- **Consolidador do 9 e frentes, Opus**: decidem severidade e entregam achado.
+  São eles que tornam o Sonnet do 8 seguro.
+- **Step 1, Sonnet, não Haiku.** O custo dele é pequeno, e ele opera git e
+  board. Descer para Haiku economizaria pouco e poria em risco o lugar onde a
+  atividade nasce.
+- **Janela mestra, Sonnet com esforço médio, não Haiku.** Mesma conta.
+
+**De onde veio.** Medido de 16/11 a 07/12/2026 numa máquina de plano pessoal:
+83% do custo em Opus, 65% em subagentes, 40% em escrita de cache. O que pesa é
+o contexto acumulado por step, e é isso que as duas alavancas cortam: um step 8
+mais barato por token, e menos frentes relendo a entrega quando o risco não
+pede.
+
+**Para voltar atrás**: `modelo_enxuto` em `STEPS` (o `test_package` trava em
+`{8: "sonnet"}`) e `frentes_do_perfil` no `flow_state.py`.
 
 ## O que se fixa e o que se sugere
 

@@ -7,6 +7,12 @@ settings errado leva junto os hooks de outra pessoa.
 """
 from __future__ import annotations
 
+# Nenhum teste lê a camada da máquina de verdade: a pasta vem desta variável,
+# e os subprocessos a herdam (ver `tools/flow-state/config.py`).
+import os as _os, tempfile as _tempfile  # noqa: E401,E402
+_os.environ["ELCAMARGO_CONFIG_DIR"] = _tempfile.mkdtemp(prefix="elcamargo-maquina-")
+_os.environ.pop("ELCAMARGO_ORG_CONFIG", None)
+
 import json
 import pathlib
 import subprocess
@@ -312,7 +318,7 @@ def main() -> int:
        "contexto de subagente nao conta; janela leve nao recebe aviso")
     transcrito.write_text(resposta(150_000) + "\n", encoding="utf-8")
     falar("a 1061", sessao="j3")
-    ok("[janela]" in falar("/elcamargo-ai-flow 1105", sessao="j3"),
+    ok("[janela]" in falar("/elcamargo 1105", sessao="j3"),
        "card novo pela porta, ainda sem arquivo, tambem conta como troca")
     falar("a 1073", sessao="j4")
     ok("[janela]" not in falar("compara a 1061 com a 1073", sessao="j4"),

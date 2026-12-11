@@ -5,9 +5,8 @@ Este é o contrato do fluxo, na parte que **todo** step precisa. O resto mora em
 diz onde está cada regra. Uma remissão *"Ver `FLOW.md`, \*Título\*"* se resolve
 por esse índice.
 
-Até a 2.67.0 este arquivo tinha ~29 mil tokens e toda skill o lia inteiro antes
-de começar. Medido de 02 a 15/11/2026, o `step-runner` respondia com 103 mil de
-contexto médio e era 46% do custo. O núcleo existe para que um step nasça leve.
+O núcleo existe para que um step nasça leve: o resto se lê pelo índice, só
+quando a situação pede.
 
 A definição legível por máquina está em `tools/flow-state/flow_state.py`
 (`STEPS` e `TRILHAS`). Se os dois divergirem, o script vence — e o texto precisa
@@ -46,7 +45,7 @@ worktree.
 | 9 | Revisor da Entrega | `elcamargo-development-reviewer` | Revisão em frentes + correções aplicadas |
 | 10 | **Portão humano · Entrega** | pessoa | Está aceito? |
 
-Desde a 2.69.0 a conferência da SDD (o antigo step 4) roda dentro do 3, num
+A conferência da SDD roda dentro do step 3, num
 subagente de contexto limpo, e o 3 entrega direto o portão 5. Nem toda trilha
 passa por todos; `python3 $F fluxo` lista as trilhas e o
 `status` diz o próximo. Trilhas e risco: `trilhas.md`.
@@ -135,7 +134,7 @@ Leia a parte quando o step precisar dela, não antes. Todos em
 | Arquivo | Seções |
 | --- | --- |
 | `steps.md` | **Os steps**; *Os três portões, e o que cada um compra*; *Decisão encontrada no meio do caminho não espera o portão*; *O portão humano chega como pergunta, nunca como leitura*; *O que o pacote garante, e o que depende de a skill ler isto*; *Chame cada step pelo cargo, e não pelo número*; *A passagem de step também é um clique*; *O portão 10 valida em homologação, e é decisão sua*; *O subagente de completude é o componente de maior valor*; *Steps 3 e 4 revisam coisas diferentes* |
-| `trilhas.md` | **As trilhas**; *A trilha `revisao` — conferir o trabalho de outra pessoa*; *A trilha `rapida` — o Fluxo Rápido*; *O par `especificacao-*` → `construcao` — quando quem analisa não é quem constrói*; *A trilha `ultra-rapida` — pedida pela gerência, e o pacote não a recomenda*; *As trilhas `backend` e `frontend` — um card, duas entregas*; *O risco — o segundo eixo* |
+| `trilhas.md` | **As trilhas**; *A trilha `revisao` — conferir o trabalho de outra pessoa*; *As trilhas `backend` e `frontend` — um card, duas entregas*; *Trilhas aposentadas*; *O risco — o segundo eixo* |
 | `subagentes.md` | **Os subagentes**; *O que custa é o contexto acumulado*; *Quem dispara subagente dispara bloqueando*; *As seis do step 9 rodam em levas, e não todas de uma vez*; *Duas delas escrevem, e por isso rodam em árvore própria*; *O que o step 6 entrega*; *Duas voltas entre quem faz e quem revisa. Em todo par.*; *O laço de correção do step 9* |
 | `devolucoes.md` | **As duas devoluções**; *O step 4 tem saída, não limite*; *O crescimento precisa ficar visível* |
 | `estado.md` | **Estado da atividade**; *Como uma skill acha o pacote*; *O lugar da atividade se preserva, e só muda por comando*; *O `iniciar` NÃO deriva o lugar do diretório*; *Texto livre vai entre aspas SIMPLES*; *Comandos*; *Vocabulário dos artefatos*; *As métricas se atualizam sozinhas* |

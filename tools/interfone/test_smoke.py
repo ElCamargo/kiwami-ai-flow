@@ -13,9 +13,16 @@ testou: o interfone não roda sem ele.
 """
 from __future__ import annotations
 
+# Nenhum teste lê a camada da máquina de verdade: a pasta vem desta variável,
+# e os subprocessos a herdam (ver `tools/flow-state/config.py`).
+import os as _os, tempfile as _tempfile  # noqa: E401,E402
+_os.environ["ELCAMARGO_CONFIG_DIR"] = _tempfile.mkdtemp(prefix="elcamargo-maquina-")
+_os.environ.pop("ELCAMARGO_ORG_CONFIG", None)
+
 import json
 import os
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -331,6 +338,113 @@ def main() -> int:
             out = "(não terminou)"
         ok(p.returncode == 0 and "saiu do registro" in out and "repo-b-c2" not in em_beta(),
            "janela fechada encerra o esperar, sem repô-la no registro", out + str(em_beta()))
+
+        print("plantão: um por janela, e só acorda pelo que pede ação (3.5.0)")
+        env_p = {**env_e, "INTERFONE_MAQUINA": "maq-teste"}
+        esperas = dados_dir / "_esperas"
+
+        def plantao(sessao: str = "repo-b-c2") -> subprocess.Popen:
+            return subprocess.Popen([i, "esperar", "--plantao", "--sessao", sessao, "--intervalo", "5"],
+                                    stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env_p)
+
+        def terminou(p: subprocess.Popen) -> str:
+            try:
+                return p.communicate(timeout=12)[0]
+            except subprocess.TimeoutExpired:
+                p.kill()
+                return "(não terminou)"
+
+        r = hook("SessionStart", "c2", source="resume")
+        ok("esperar --plantao --sessao repo-b-c2" in r.stdout and "repo-b-c2" in em_beta(),
+           "janela que entrou, sem plantão: o início traz a receita", r.stdout)
+        r1 = hook("UserPromptSubmit", "c2")
+        r = hook("UserPromptSubmit", "c2")
+        ok("--plantao" in r1.stdout and "--plantao" not in r.stdout and (esperas / "repo-b-c2.lembrado").is_file(),
+           "no prompt, o lembrete sai uma vez só por sessão", r1.stdout + "\n---\n" + r.stdout)
+
+        p = plantao()
+        time.sleep(1.5)
+        ok(p.poll() is None and (esperas / "repo-b-c2.json").is_file(), "o plantão fica de pé e marca o posto")
+        r = rodar(casa, i, "esperar", "--plantao", "--sessao", "repo-b-c2", "--intervalo", "5")
+        ok(r.returncode == 0 and "ja esta de plantao" in r.stdout, "um segundo plantão da mesma janela é recusado",
+           r.stdout + r.stderr)
+        r = hook("SessionStart", "c2", source="compact")
+        ok("--plantao" not in r.stdout, "com plantão vivo, o início não repete a receita", r.stdout)
+        enviar("informativo durante o plantao")
+        time.sleep(2)
+        ok(p.poll() is None, "mensagem informativa não acorda o plantão")
+        enviar("pergunta durante o plantao", "--requer-resposta")
+        out = terminou(p)
+        ok(p.returncode == 0 and "pergunta durante o plantao" in out and "PEDE RESPOSTA" in out
+           and "informativo durante" not in out and "esperar --plantao --sessao repo-b-c2" in out,
+           "a pergunta acorda, sem a informativa, e com a receita para rearmar", out)
+        ok(not (esperas / "repo-b-c2.json").exists(), "ao acordar, o plantão solta o posto")
+
+        p = plantao()
+        time.sleep(1.5)
+        enviar("urgencia durante o plantao", "--urgente")
+        out = terminou(p)
+        ok("urgencia durante o plantao" in out and "URGENTE" in out, "a urgência acorda", out)
+
+        p = subprocess.Popen([i, "esperar", "--plantao", "--sessao", "repo-b-c2", "--intervalo", "5"],
+                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                             env={**env_p, "INTERFONE_PLANTAO_ACORDA": "tudo"})
+        time.sleep(1.5)
+        enviar("informativo com plantao_acorda tudo")
+        out = terminou(p)
+        ok("informativo com plantao_acorda tudo" in out, "com plantao_acorda=tudo, a informativa acorda", out)
+
+        p = plantao()
+        time.sleep(1.5)
+        r = rodar(casa, i, "enviar", "beta", "alfa", "c2 pergunta a alfa no plantao", "--sessao", "repo-b-c2",
+                  "--requer-resposta", entrada="?\n")
+        ok("ja acorda com a resposta" in r.stdout and "--responde-a" not in r.stdout,
+           "quem pergunta de plantão não recebe receita de outro esperar", r.stdout)
+        pid_c2 = r.stdout.split("enviado: ")[1].split(" ")[0]
+        rodar(casa, i, "enviar", "alfa", "beta", "resposta informativa a c2", "--sessao", "repo-a-a1",
+              "--responde-a", pid_c2, entrada="!\n")
+        out = terminou(p)
+        ok("resposta informativa a c2" in out and "RESPONDE A VOCE" in out,
+           "a resposta a uma pergunta desta janela acorda, mesmo sem pedir resposta", out)
+        r = rodar(casa, i, "enviar", "alfa", "beta", "alfa pergunta e beta nao tem plantao", "--sessao", "repo-a-a1",
+                  "--requer-resposta", entrada="?\n")
+        ok("esperar --plantao --sessao repo-a-a1" in r.stdout, "sem plantão, quem pergunta recebe a receita dele",
+           r.stdout)
+
+        print("plantão: duas janelas do mesmo papel não acordam as duas")
+        rodar(casa, i, "caixa", "beta", "--sessao", "repo-b-b1")
+        p1 = plantao("repo-b-b1")
+        time.sleep(1.2)
+        p2 = plantao("repo-b-c2")
+        time.sleep(1.5)
+        enviar("pergunta ao papel com dois plantoes", "--requer-resposta")
+        out1 = terminou(p1)
+        time.sleep(3)
+        ok("pergunta ao papel com dois plantoes" in out1, "o plantão mais antigo acorda", out1)
+        ok(p2.poll() is None, "o mais novo continua de plantão")
+        p2.terminate()
+        out2 = terminou(p2)
+        ok(not (esperas / "repo-b-c2.json").exists(), "encerrado por sinal, o plantão solta o posto")
+        ok("encerrado por SIGTERM" in out2 and "esperar --plantao --sessao repo-b-c2" in out2,
+           "e diz que morreu por sinal, com a receita para rearmar (3.5.1)", out2)
+        p = esperar()
+        time.sleep(1.5)
+        p.send_signal(signal.SIGHUP)
+        out = terminou(p)
+        ok("encerrado por SIGHUP" in out and "rearme" in out, "o esperar comum também não morre calado", out)
+
+        print("plantão: posto de processo morto é tomado")
+        morto = subprocess.Popen(["true"])
+        morto.wait()
+        (esperas / "repo-b-c2.json").write_text(json.dumps({
+            "sessao": "repo-b-c2", "papel": "beta", "pid": morto.pid, "maquina": "maq-teste",
+            "desde": "2026-12-01T00:00:00.000Z", "visto_em": time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime())}))
+        p = plantao()
+        time.sleep(1.5)
+        ok(p.poll() is None and json.loads((esperas / "repo-b-c2.json").read_text())["pid"] == p.pid,
+           "pid morto na mesma máquina não segura o posto")
+        p.terminate()
+        p.wait(timeout=5)
 
         print("um escritor por arquivo: pasta em rede, varias maquinas (3.2.0)")
 

@@ -87,11 +87,13 @@ treze segundos disse o contrário.
 
 ## Diagnosticar: o relógio não separa travada de saudável
 
-    python3 $PACOTE/tools/dispatch-guard/dispatch_guard.py
+    python3 $PACOTE/tools/watch/watch.py --raiz .
 
-Ele lê os transcritos de subagente em
-`~/.claude/projects/<projeto>/<sessao>/subagents/agent-*.jsonl`, extrai só os
-blocos `tool_use` de `Agent` e diz o modo do **último** disparo de cada frente.
+O vigia usa o critério do `dispatch-guard`, o módulo que lê o disparo
+(`dispatch_guard.py --json` dá o detalhe por frente). Ele lê os transcritos de
+subagente em `~/.claude/projects/<projeto>/<sessao>/subagents/agent-*.jsonl`,
+extrai só os blocos `tool_use` de `Agent` e diz o modo do **último** disparo
+de cada frente.
 Extrair não custa contexto: não é preciso abrir o JSONL, que tem centenas de
 milhares de bytes.
 

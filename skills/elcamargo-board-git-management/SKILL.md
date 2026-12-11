@@ -45,7 +45,7 @@ obrigações de todo step.
 Resolva os caminhos assim, nunca por caminho relativo:
 
 ```bash
-# Onde a FERRAMENTA mora: CLAUDE_PLUGIN_ROOT, senão .agents/elcamargo-ai-flow, senão o cache do plugin instalado (versão mais alta).
+# Onde a ferramenta mora: plugin, senão cópia no projeto, senão cache do plugin (por quê: references/fluxo/estado.md).
 PACOTE="${CLAUDE_PLUGIN_ROOT:-}"
 [ -d "$PACOTE" ] || PACOTE="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/.agents/elcamargo-ai-flow"
 [ -d "$PACOTE" ] || PACOTE="$(ls -d "$HOME"/.claude/plugins/cache/*/elcamargo-ai-flow/*/ 2>/dev/null | sort -V | tail -1)"
@@ -129,7 +129,7 @@ demais no título e na nota.
 dúvida e registra mudança de decisão. Uma listagem de cards traz o corpo e
 **não traz os comentários** — se você só olhou a listagem, não leu o card.
 
-### 2. Verificar antes de abrir — portão
+### 2. Verificação prévia
 
 Siga `$PACOTE/references/check-first.md`, na ordem: rejeitado antes,
 implementado, e — só para bug — a alegação se confirma.
@@ -162,81 +162,54 @@ python3 $F status <id>
 Se a atividade já existe, **não reabra**. Diga em que step ela está e pergunte
 se o usuário quer retomar dali.
 
-### 4. Decidir a trilha — portão
+### 4. Decidir a trilha — a pergunta da pessoa
 
-Apresente as três e **pergunte**; não escolha sozinho.
+Três trilhas cobrem quase tudo. Mostre essas, com a recomendada marcada, e
+**pergunte**; não escolha sozinho.
 
-**Não decore esta tabela — imprima a de verdade:**
-
-```bash
-python3 $F fluxo
-```
-
-| Trilha | Quando | Portões humanos no caminho |
+| Trilha | Quando | Aprovações humanas |
 | --- | --- | --- |
-| `completa` | Feature nova, com análise de negócio a revisar | 5 (spec), 7 (telas), 10 (entrega) |
-| `sistema` | Card claro, sem análise de negócio a revisar | 5, 7, 10 |
-| `curta` | Bug, ajuste, correção pontual | 10 |
-| `rapida` | Fluxo Rápido: prazo aperta e a pressa é decisão tomada | 10 |
-| `revisao` | Revisar a entrega de outra pessoa, num card que não é seu | 10 |
-| `backend` | Metade de trás de um card, entregue antes da tela | 5 (spec), 10 |
-| `frontend` | A metade da frente, depois que a de trás fechou | 5, 7 (telas), 10 |
+| `curta` | Bug, ou ajuste pontual (texto, validação, uma regra) sem tela nova. Sem SDD: o 8 registra a causa e o 9 confere | 10 (entrega) |
+| `sistema` | Card claro que muda contrato, modelo de dados ou mais de um módulo | 5 (spec), 7 (telas), 10 |
+| `completa` | Feature nova, ou análise de negócio que alguém precisa revisar | 5, 7, 10 |
 
-Diga quantos portões humanos a trilha tem. A `curta` pula os portões 5 e 7.
+**Recomende pelo tamanho, não pelo hábito.** A trilha é a maior decisão de
+custo: cada step a mais é um contexto inteiro lido de novo. Na dúvida entre
+duas, recomende a menor e diga o que faria subir. Se o desfecho do passo 2 foi
+complemento, diga o delta ao recomendar.
 
-**A `rapida` é o caso oposto:** produz a especificação e a tela, mas decide não
-conferi-las. Se o usuário a escolher, **não discuta de novo** — diga uma vez,
-na escolha, e siga.
+O risco **sobe** a trilha, nunca a desce: superfície de risco tocada
+(autenticação, permissão, dado pessoal, pagamento, migração, privilégio de
+infraestrutura) num ajuste pequeno pede `sistema`, porque é a SDD que diz à
+frente de segurança o que conferir.
 
-**A `backend` e a `frontend` entregam UM card em DUAS atividades**, e abrir
-qualquer uma delas exige três coisas:
+**Outras…** é a quarta opção do card, sem detalhe. Abra só se a pessoa pedir,
+ou se a demanda já for claramente uma delas:
 
-1. **O id leva o sufixo da camada** — `1081-backend` e `1081-frontend`. Id
-   sem sufixo abre com aviso.
-2. **Branch e PR próprios de cada metade.**
-3. **A `frontend` só abre depois de a `backend` do mesmo card ter concluído** —
-   o `iniciar` confere e recusa, nomeando a atividade que falta. Se o backend
-   veio de fora do fluxo, `--forcar --nota '<de onde>'` abre e deixa escrito.
+| Trilha | O que muda |
+| --- | --- |
+| `revisao` | A entrega de outra pessoa: worktree a partir da branch dela, nada anexado ao card dela. Ver `$PACOTE/references/foreign-review.md` |
+| `backend` / `frontend` | Um card em duas atividades, `<id>-backend` e `<id>-frontend`, cada uma com branch e PR; a da frente só abre depois de a de trás concluir, e o card fica `Aguardando frontend` até lá. Ver `$PACOTE/references/half-delivery.md` |
 
-Diga ao usuário, na escolha, o que ele está aceitando: **o card fica entregue
-pela metade e bloqueado com `Aguardando frontend`** até a segunda atividade
-fechar. Ver `$PACOTE/references/half-delivery.md`.
-
-**A `revisao` não é trilha de construção, e abrir uma exige três coisas
-diferentes:** worktree a partir da branch que o dev entregou (nunca branch
-nova, nunca a árvore em que o usuário está trabalhando), descobrir em qual dos
-três casos você está, e gravar isso no histórico. Nada é anexado ao card dele.
-Ver `$PACOTE/references/foreign-review.md`.
-
-**A descoberta do caso é um comando, e ele roda aqui.** De dentro da worktree,
-depois de criá-la:
+**Na `revisao`, o caso é um comando**, rodado de dentro da worktree, mesmo
+quando alguém já tiver dito o caso, com a saída registrada no histórico:
 
 ```bash
 python3 $PACOTE/tools/prior-work/prior_work.py --base origin/<base-do-pr>
 ```
 
-Ele responde `usou-o-fluxo`, `especificou-fora` ou `nao-documentou`, diz o que
-isso muda nos steps seguintes, e nomeia o que achou. **Registre a saída no
-histórico.**
-
-> [!erro] Não deduza o caso, e não aceite deduzido
-> Rode o comando mesmo quando alguém já tiver dito o caso. Ele custa segundos e
-> é a diferença entre a doutrina e uma coincidência.
-
-Recomende uma, com o motivo, em uma linha. Espere a resposta.
-
-**Se o desfecho do passo 2 foi complemento**, diga isso ao recomendar e diga o
-delta — o usuário precisa saber que cada step vai produzir muito menos.
-
-**Na mesma pergunta, o risco** (`alto`, `padrao`, `baixo`): proponha pelo
-checklist do `fluxo`, nomeando a superfície tocada, e **a pessoa confirma**.
-Ver `FLOW.md`, *O risco*.
+**O risco é calculado, não perguntado.** Passe o checklist do `fluxo` pelo
+card. Sem superfície tocada, abra com `--risco padrao`, sem pergunta. Com
+superfície, abra com `--superficies '<lista>'`: o risco sai `alto`, e é a
+única vez que a pessoa responde sobre ele — na mesma pergunta da trilha,
+nomeando a superfície. Se ela disser que não é alto, `--risco padrao` com o
+motivo na nota. `baixo` só quando a pessoa pedir.
 
 ### 5. Abrir a atividade
 
 ```bash
 python3 $F iniciar <id> --titulo '<título>' --trilha <trilha> \
-  --risco <nivel> --superficies '<lista>' \
+  [--risco padrao | --superficies '<lista>'] \
   --nota '<entendimento + resultado da verificação>'
 ```
 
@@ -262,8 +235,8 @@ Depois entregue o próximo step e pare:
 ```
 Atividade 1042 aberta na trilha completa. Card lido, 3 anexos.
 
-Próximo:
-    /elcamargo-business-analysis-reviewer 1042
+Próximo: 2 · Revisor de Negócio
+    /elcamargo 1042
 ```
 **Rode-o você não.** Você roda dentro de um step-runner, e quem emenda o
 próximo é a janela que te disparou, num runner novo: o handoff é por arquivo,
@@ -285,7 +258,7 @@ Os demais steps chamam esta skill no fim do trabalho deles. Nesse caso:
 - Mover card, mudar coluna, estado ou responsável.
 - Completar, aprovar ou fazer merge de PR.
 - Commit, push ou PR sem a autorização daquela etapa.
-- Escolher a trilha ou o risco sem perguntar.
+- Escolher a trilha sem perguntar, ou abrir `alto` sem a pessoa confirmar.
 - Abrir atividade de bug sem ter tentado reproduzir.
 - Recusar um pedido por conta própria porque ele já foi rejeitado antes — mostre
   a decisão e pergunte.

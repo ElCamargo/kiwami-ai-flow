@@ -25,6 +25,7 @@ import json
 import os
 import re
 import shutil
+import shlex
 import signal
 import subprocess
 import sys
@@ -62,6 +63,10 @@ except ImportError:  # POSIX
 #                  dispara. Desde a 2.71.0 todo step de skill o declara, para
 #                  que a janela mestra possa rodar em Sonnet sem arrastar o
 #                  step 3 ou o 8 junto. A regra em references/model-policy.md.
+#   `modelo_enxuto` o modelo do disparo quando a MÁQUINA declara `[cota]
+#                  perfil = "enxuto"`. Desde a 3.7.0, só no step 8: o erro de
+#                  quem escreve o código tem quem o veja depois, nas frentes
+#                  do step 9, que continuam em Opus. Ver `perfil_de_cota`.
 #   `dentro_de`    o step que roda esta conferência por dentro, num subagente,
 #                  quando a trilha não tem este step separado. Trilha que tem o
 #                  produtor tem a conferência, e não há o que avisar.
@@ -91,7 +96,7 @@ STEPS: dict[int, dict] = {
     7: {"nome": "Revisão humana das telas", "tipo": "humano",
         "cargo": "Portão humano · Telas", "confere": 6},
     8: {"nome": "elcamargo-developer", "tipo": "skill",
-        "cargo": "Desenvolvedor", "modelo": "opus"},
+        "cargo": "Desenvolvedor", "modelo": "opus", "modelo_enxuto": "sonnet"},
     9: {"nome": "elcamargo-development-reviewer", "tipo": "skill",
         "cargo": "Revisor da Entrega", "confere": 8, "verificacao": True,
         "modelo": "opus"},
@@ -107,16 +112,6 @@ TRILHAS: dict[str, list[int]] = {
     # Correção pontual não passa por especificação nem por tela, então também
     # não passa pelos portões que existem para validá-las.
     "curta": [1, 8, 9, 10],
-    # O Fluxo Rápido. Mantém quem PRODUZ — especificação de sistema,
-    # tela e código — e o revisor da entrega, e corta os portões 5 e 7. Até a
-    # 2.68.0 cortava também o step 4; desde que a conferência da SDD roda dentro
-    # do step 3, ela vem junto com quem produz.
-    #
-    # A diferença para a `curta` não é de tamanho, é de natureza: a `curta` não
-    # passa pelos portões 5 e 7 porque não produz nada que eles validem; a
-    # `rapida` **produz** a especificação e a tela, e decide não conferi-las.
-    # Por isso ela avisa no `iniciar`, e a `curta` não — ver `avisos_da_trilha`.
-    "rapida": [1, 3, 6, 8, 9, 10],
     # Revisar o trabalho de OUTRA pessoa, num card que não é seu. Não produz
     # nada: confere o que já foi entregue contra o que o card pediu.
     #
@@ -128,54 +123,6 @@ TRILHAS: dict[str, list[int]] = {
     # A forma da trilha é o que a torna segura: sem o step 8, o step 9 não tem
     # a quem devolver correção — ele relata, e quem conserta é o dono do card.
     # Ver `references/foreign-review.md`.
-    # Pedida pela gerência do projeto em 18/09/2026, com o custo de qualidade
-    # ASSUMIDO por quem a pediu. Ela mantém só quem PRODUZ — especificação de
-    # sistema, tela e código — e vai direto ao portão humano.
-    #
-    # É a `rapida` sem o step 9, e essa subtração é de outra ordem: a `rapida`
-    # corta conferências de DOCUMENTO e mantém a última conferência do CÓDIGO.
-    # Esta corta também a do código. O `FLOW.md` já dizia, antes de ela existir,
-    # que tirar o step 9 "não deixaria o fluxo rápido — deixaria o fluxo sem
-    # função", e a frase continua lá de propósito: a trilha existe porque foi
-    # pedida, não porque o pacote a recomenda.
-    #
-    # Consequência que nenhum aviso genérico alcança: sem entrar no step 9,
-    # NENHUMA conferência é registrada como `exigida` — então o `concluir` não
-    # segura nada. Árvore, memória e guardas não são conferidos e não aparecem
-    # como lacuna, porque nunca foram pedidos.
-    "ultra-rapida": [1, 3, 6, 8, 10],
-    # O par ANALISTA -> DEV, pedido em 21/09/2026. A ferramenta nasceu do modo
-    # de trabalho de quem faz a análise E implementa; nem todo dev especifica, e
-    # nem todo analista constrói. Estas duas partem o fluxo no portão 5, que é
-    # onde a especificação deixa de ser proposta e vira contrato.
-    #
-    # **Somadas, dão exatamente a `completa`**, e a interseção é só o step 1 —
-    # que cada uma precisa para abrir a própria atividade. Nada do fluxo se
-    # perde no corte e nada roda duas vezes; há teste prendendo isso, porque a
-    # propriedade é o que torna o par seguro e ela não se vê olhando as duas
-    # listas separadas.
-    #
-    # A TELA É DO ANALISTA, pedido do time em 21/09/2026. A `especificacao` vai
-    # até o portão 7 e entrega negócio, sistema E tela decididos; a `construcao`
-    # implementa contra os três.
-    #
-    # Isso dá à `construcao` a MESMA FORMA da `curta` — `1 → 8 → 9 → 10` — e a
-    # diferença inteira está no que ela herda. Uma `construcao` que abrisse sem
-    # a especificação SERIA uma `curta`, com o step 9 rodando três das seis
-    # frentes. É por isso que o guarda dela recusa em vez de avisar: aqui a
-    # degradação é invisível na lista de steps.
-    "especificacao-completa": [1, 2, 3, 5, 6, 7],
-    # A mesma porta para quem está na `sistema`: card claro, sem análise de
-    # negócio a revisar. Sem ela, quem não tem step 2 a rodar ou abria a
-    # `especificacao` e era obrigado ao 2, ou abria a `construcao` sozinha — e
-    # batia no guarda que recusa, com razão. O guarda estava certo; faltava a
-    # porta. Achado pela sessão `acme-portal` em 21/09/2026, onde
-    # as três atividades vivas eram todas `sistema`.
-    #
-    # `especificacao-sistema` ∪ `construcao` == `sistema`, do mesmo jeito que
-    # `especificacao` ∪ `construcao` == `completa`.
-    "especificacao-sistema": [1, 3, 5, 6, 7],
-    "construcao": [1, 8, 9, 10],
     "revisao": [1, 2, 4, 9, 10],
     # As duas metades de um mesmo card, entregues em tempos diferentes. Pedido
     # da gerência em 15/09/2026: adiantar o backend do app, que serve o
@@ -196,6 +143,45 @@ TRILHAS: dict[str, list[int]] = {
     "frontend": [1, 2, 3, 5, 6, 7, 8, 9, 10],
 }
 
+# Trilhas APOSENTADAS na 3.17.0, pela medição de 435 atividades em três
+# projetos: `especificacao-completa` e `especificacao-sistema` nunca foram
+# usadas, as quatro `construcao` abriram com `--forcar` porque não havia
+# especificação antes delas, e a `ultra-rapida` (código sem step 9) teve dois
+# usos em setembro. A `rapida` (a `sistema` sem os portões 5 e 7) saiu na
+# 3.19.0: seis usos, o último em 08/10, nenhum em dois meses; na pressa, o
+# portão se pula na `sistema` com `--forcar` e nota. Ninguém abre uma nova; a
+# atividade antiga continua legível e contada nas métricas, porque apagar a
+# trilha tornaria o histórico ilegível.
+TRILHAS_APOSENTADAS: dict[str, tuple[list[int], str]] = {
+    "especificacao-completa": ([1, 2, 3, 5, 6, 7], "use a `completa`"),
+    "especificacao-sistema": ([1, 3, 5, 6, 7], "use a `sistema`"),
+    "construcao": ([1, 8, 9, 10],
+                   "use a `curta` e registre a especificação herdada"),
+    "ultra-rapida": ([1, 3, 6, 8, 10], "use a `sistema`, que tem o step 9"),
+    "rapida": ([1, 3, 6, 8, 9, 10],
+               "use a `sistema`; na pressa, pule o portão com "
+               "`avancar --step <n> --forcar --nota`"),
+}
+
+
+def steps_da_trilha(nome: str) -> list[int]:
+    """Os steps de uma trilha viva ou aposentada; vazio se não existe."""
+    if nome in TRILHAS:
+        return TRILHAS[nome]
+    return TRILHAS_APOSENTADAS.get(nome, ([], ""))[0]
+
+
+def exigir_trilha_viva(nome: str) -> None:
+    """Recusa abrir ou trocar para trilha desconhecida ou aposentada."""
+    if nome in TRILHAS:
+        return
+    if nome in TRILHAS_APOSENTADAS:
+        raise FlowStateError(
+            f"A trilha `{nome}` foi aposentada: "
+            f"{TRILHAS_APOSENTADAS[nome][1]}.")
+    raise FlowStateError(
+        f"Trilha inválida: {nome}. Use uma de: {', '.join(TRILHAS)}.")
+
 # A camada que a trilha implementa. Ausente significa "tudo", que é o
 # comportamento de toda atividade anterior a 2.39.0 — e é por isso que o campo
 # é derivado da trilha em vez de ser uma bandeira: bandeira se esquece, e uma
@@ -203,38 +189,16 @@ TRILHAS: dict[str, list[int]] = {
 ESCOPO_DA_TRILHA: dict[str, str] = {"backend": "backend", "frontend": "frontend"}
 
 # A metade oposta, que a trilha ESPECIFICA e não implementa.
-OUTRA_CAMADA = {"backend": "frontend", "frontend": "backend",
-                "especificacao-completa": "construcao",
-                # O valor aqui é usado só para achar o SUFIXO do par, e as duas
-                # especificações compartilham `-especificacao`. Qualquer uma das
-                # duas serve como chave; nomear a `-completa` é arbitrário e
-                # está dito para ninguém ler como "a construcao exige a
-                # completa".
-                "construcao": "especificacao-completa",
-                "especificacao-sistema": "construcao"}
+OUTRA_CAMADA = {"backend": "frontend", "frontend": "backend"}
 
 # Qual trilha roda DEPOIS de qual, no mesmo card. Era um `if trilha !=
 # "frontend"` dentro do guarda; virou dado quando o segundo par apareceu, e a
 # generalização é o que impede o terceiro de virar um terceiro `if`.
-PRECISA_DA_ANTERIOR = {"frontend": "backend",
-                       "construcao": "especificacao-completa"}
-
-# Quando mais de uma trilha serve de anterior, a mensagem tem de dizer as duas —
-# senão ela nomeia uma e quem está na outra conclui que abriu errado.
-ANTERIORES_ACEITAS = {"construcao": ("especificacao-completa",
-                                     "especificacao-sistema")}
+PRECISA_DA_ANTERIOR = {"frontend": "backend"}
 
 # A `frontend` roda depois da `backend`, sempre. Para achar a outra metade sem
 # adivinhação, o id das duas sai do mesmo card com o sufixo da camada.
-SUFIXO_DE_ESCOPO = {"backend": "-backend", "frontend": "-frontend",
-                    "especificacao-completa": "-especificacao",
-                    # Sufixo COMPARTILHADO com a `especificacao`, de propósito:
-                    # do lado do dev não importa qual das duas produziu a
-                    # spec, importa que `<card>-especificacao` existe. Sufixo
-                    # próprio obrigaria o guarda a procurar em dois lugares e
-                    # daria dois ids possíveis para a mesma coisa.
-                    "especificacao-sistema": "-especificacao",
-                    "construcao": "-construcao"}
+SUFIXO_DE_ESCOPO = {"backend": "-backend", "frontend": "-frontend"}
 
 # A conferência que cada metade tem de fechar, registrada como `exigida` ao
 # ENTRAR no step 9 — quem descobre a obrigação é quem a registra, e obrigação
@@ -245,18 +209,9 @@ SUFIXO_DE_ESCOPO = {"backend": "-backend", "frontend": "-frontend",
 # velho, que é a forma exata do defeito que este pacote já consertou duas
 # vezes: a decisão mudou e o carimbo ficou.
 # De que artefato cada frente do step 9 precisa para ter contra o que conferir.
-# A skill decidia isso por NOME DE TRILHA, e o proxy quebrou na `construcao`: a
-# mesma trilha tem `sdd-negocio` se herdou da `especificacao-completa` e não tem
-# se herdou da `especificacao-sistema`, que pula o step 2.
-#
-# Pior: a tabela da skill lista trilhas por nome e a `construcao` não estava em
-# nenhuma linha — lida ao pé da letra, ela PULA as duas frentes que a trilha
-# existe para habilitar. E frente sem baseline não fica quieta: ela infere, e
-# produz achado contra um negócio que ninguém escreveu.
-#
-# Achado pela sessão `acme-portal` em 21/09/2026, antes de a
-# primeira `construcao` rodar — e as três atividades vivas lá são `sistema`,
-# então a primeira de todas seria a que expõe o defeito.
+# A skill decidia isso por NOME DE TRILHA, e o proxy quebrava quando a mesma
+# trilha podia ou não ter `sdd-negocio`. E frente sem baseline não fica quieta:
+# ela infere, e produz achado contra um negócio que ninguém escreveu.
 BASELINE_DA_FRENTE = {
     "implemented-sdd": "sdd-sistema",
     "implemented-business": "sdd-negocio",
@@ -317,7 +272,6 @@ def frentes_com_baseline(atividade: "Atividade") -> tuple[list[str], list[str]]:
     com = [f for f, art in BASELINE_DA_FRENTE.items() if art in tem]
     sem = [f for f, art in BASELINE_DA_FRENTE.items() if art not in tem]
     return sorted(com), sorted(sem)
-
 
 
 # O contexto que roda o step 9 não pode ser o que fez o step 8. A regra estava
@@ -441,6 +395,102 @@ def modelo_das_frentes(agents: Path) -> tuple[dict[str, str], list[str]]:
     return vale, ignoradas
 
 
+# O PERFIL DE COTA (3.7.0). A política de modelo do pacote é uma só, e mede
+# qualidade; a cota é de quem paga, e muda de máquina para máquina — a mesma
+# pessoa roda o fluxo num plano que aguenta a semana e noutro que acaba em
+# dois dias. Por isso o perfil é lido SÓ da máquina (ou da organização), nunca
+# do projeto: o mesmo repositório, aberto em casa e no trabalho, gasta conforme
+# o computador em que está. A variável vence, para a decisão de uma janela só.
+#
+# `padrao` é o de sempre. `enxuto` faz duas coisas, e só duas:
+#   1. o step 8 dispara em Sonnet (`modelo_enxuto` em `STEPS`);
+#   2. o step 9 roda as frentes pelo risco da atividade (`frentes_do_perfil`).
+# Não mexe no step 3 (decide arquitetura), no consolidador do 9 (decide
+# severidade), nem no modelo das frentes (entregam achado). Ver
+# references/model-policy.md, seção "Perfil de cota".
+PERFIS_DE_COTA = ("padrao", "enxuto")
+PERFIL_ENV = "ELCAMARGO_PERFIL_COTA"
+
+
+def perfil_de_cota() -> str:
+    """O perfil desta máquina. Nunca levanta: perfil ilegível vale `padrao`.
+
+    Errar para o lado do `padrao` é gastar mais; errar para o outro lado seria
+    cortar revisão que ninguém pediu para cortar.
+    """
+    bruto = os.environ.get(PERFIL_ENV, "").strip()
+    if not bruto:
+        try:
+            import config as C  # tardio: config.py importa deste módulo
+            bruto = str(C.obter_da_maquina("cota.perfil", "padrao") or "padrao")
+        except Exception:  # noqa: BLE001
+            bruto = "padrao"
+    bruto = bruto.strip().lower()
+    if bruto not in PERFIS_DE_COTA:
+        print(f"[elcamargo] aviso: perfil de cota `{bruto}` desconhecido "
+              f"(use {' ou '.join(PERFIS_DE_COTA)}); vale `padrao`.",
+              file=sys.stderr)
+        return "padrao"
+    return bruto
+
+
+# Por que cada frente sai no perfil enxuto. A lista é o CORTE MÁXIMO, não a
+# decisão: o consolidador pode trazer de volta a frente que o dossiê mostrar
+# necessária (diff em autorização chama a segurança; mudança que alguém vê
+# chama a execução), e nunca tira outra. E a que sai não some: vira
+# `nao-coberta` no relatório, com este motivo.
+MOTIVO_DO_ENXUTO = {
+    "runtime": "perfil enxuto: a trilha não especificou tela (sem `decisoes-ux` "
+               "nem `prototipo`). Se o dossiê mostrar mudança que alguém vê, "
+               "rode-a",
+    "security": "perfil enxuto, risco baixo: o step 1 declarou que a mudança "
+                "não toca superfície de risco. Se o dossiê mostrar autorização, "
+                "dado pessoal ou entrada externa, rode-a",
+    "implemented-business": "perfil enxuto: a SDD de sistema já foi conferida "
+                            "contra a de negócio no step 3, e a frente de SDD "
+                            "responde pelas duas",
+}
+
+
+def frentes_do_perfil(atividade: "Atividade",
+                      com_baseline: list[str]) -> tuple[list[str], dict[str, str]]:
+    """No perfil enxuto: quais frentes rodam, e quais saem com o motivo.
+
+    No `padrao`, nenhuma sai — o critério continua sendo só a baseline. No
+    risco alto também nenhuma: é onde a revisão inteira se paga.
+    """
+    frentes = ["code", "quality", "security", "runtime"] + sorted(com_baseline)
+    if perfil_de_cota() != "enxuto" or atividade.meta.get("risco") == "alto":
+        return frentes, {}
+    tem = {tipo for tipo, *_ in atividade.artefatos}
+    saem: dict[str, str] = {}
+    if not tem & {"decisoes-ux", "prototipo"}:
+        saem["runtime"] = MOTIVO_DO_ENXUTO["runtime"]
+    if atividade.meta.get("risco") == "baixo":
+        saem["security"] = MOTIVO_DO_ENXUTO["security"]
+    if {"implemented-sdd", "implemented-business"} <= set(com_baseline):
+        saem["implemented-business"] = MOTIVO_DO_ENXUTO["implemented-business"]
+    return [f for f in frentes if f not in saem], saem
+
+
+def linhas_do_perfil(atividade: "Atividade", com_baseline: list[str]) -> str:
+    """O que o `avancar` para o 9 e o `status` no 9 dizem do perfil enxuto."""
+    if perfil_de_cota() != "enxuto":
+        return ""
+    rodam, saem = frentes_do_perfil(atividade, com_baseline)
+    risco = atividade.meta.get("risco") or "padrao"
+    recuo = "\n            "
+    texto = (f"PERFIL DE COTA `enxuto` (desta máquina), risco {risco}: "
+             f"rodam {', '.join(rodam)}.")
+    if not saem:
+        return texto + (recuo + "Risco alto: nenhuma frente sai."
+                        if risco == "alto" else "")
+    for frente, motivo in saem.items():
+        texto += f"{recuo}SAI `{frente}`: {motivo}."
+    return (texto + recuo + "Quem sai vira `nao-coberta` no relatório, com o "
+            "motivo. Trazer de volta pode; tirar outra, não.")
+
+
 EXIGENCIA_DO_STEP_9 = {
     "backend": ("contrato",
                 "cada rota que o `sdd-frontend` promete existe e responde o "
@@ -448,19 +498,6 @@ EXIGENCIA_DO_STEP_9 = {
     "frontend": ("entrega-ponta-a-ponta",
                  "a entrega INTEIRA funciona: backend já mesclado mais a tela "
                  "nova, no fluxo que o usuário percorre"),
-    # A `construcao` implementa contra uma especificação que OUTRA PESSOA
-    # escreveu, dias antes. Divergência entre o que a spec diz e o que o código
-    # precisou fazer não pode sair como detalhe de implementação: ela volta ao
-    # analista, e é ele quem decide se a spec muda ou se o código está errado.
-    # Os mesmos avisos da `especificacao`, mais o que é próprio dela. Montado
-    # por referência e não por cópia: dois textos iguais divergem na primeira
-    # correção que alguém faz num só.
-    "especificacao-sistema": (),
-    "construcao": ("especificacao-conferida",
-                   "o que foi construído confere com a `sdd-sistema` e as "
-                   "decisões de tela herdadas — "
-                   "e toda divergência está NOMEADA no relatório, com o que a "
-                   "spec dizia e o que ficou"),
 }
 
 # Que artefato cada conferência existe para validar. Um step que ficou fora da
@@ -477,15 +514,19 @@ CONFERE_O_QUE_O_STEP_PRODUZ: dict[int, int] = {
 
 STEPS_DE_VERIFICACAO = {n for n, d in STEPS.items() if d.get("verificacao")}
 STEPS_DE_PORTAO = {n for n, d in STEPS.items() if d["tipo"] == "humano"}
+# As três que o step 1 mostra. As outras continuam valendo e medidas por trilha
+# no `metrics`, atrás de "outras…": a escolha entre muitas era a confusão.
+TRILHAS_PRINCIPAIS = ("curta", "sistema", "completa")
 
 # O SEGUNDO EIXO da escolha, pedido pela avaliação externa de 15/10/2026. A
 # trilha diz QUE TIPO de trabalho é; o risco diz quanto custa errar nele. Até
-# aqui só a trilha existia, e nada impedia um conserto de login de ir pela
-# `ultra-rapida`, que não tem step 9.
+# aqui só a trilha existia, e nada dizia quanto um conserto de login custava
+# se saísse errado.
 #
-# O risco é proposto pelo step 1 a partir deste checklist e confirmado pela
-# pessoa. Não é derivado da lista: a lista diz onde OLHAR, e quem sabe se a
-# mudança mexe de verdade no pagamento é quem leu o card.
+# O risco é CALCULADO pelo step 1 a partir deste checklist: superfície marcada
+# dá `alto`, nenhuma dá `padrao`. A pessoa só é perguntada no `alto`, que é
+# onde a resposta muda o que roda; se a mudança não mexe de verdade no
+# pagamento, ela rebaixa com `--risco padrao` e o motivo na nota.
 RISCOS = ("alto", "padrao", "baixo")
 SUPERFICIES_DE_RISCO: dict[str, str] = {
     "autenticacao": "login, sessão, senha, permissão, papel de usuário",
@@ -493,6 +534,9 @@ SUPERFICIES_DE_RISCO: dict[str, str] = {
     "dados-pessoais": "CPF, e-mail, telefone, endereço — o que a LGPD alcança",
     "migracao": "schema, dado que já existe em produção, script que roda uma vez",
     "contrato-publico": "API, evento ou arquivo que outro time ou app consome",
+    "infraestrutura": "privilégio no host ou na nuvem — socket do Docker, "
+                      "container privilegiado, IAM, pipeline de CI/CD, rede "
+                      "exposta, segredo de ambiente",
 }
 # O que o risco alto torna obrigatório na conferência do step 9.
 CONFERENCIA_DO_RISCO_ALTO = (
@@ -501,12 +545,6 @@ CONFERENCIA_DO_RISCO_ALTO = (
     "`nao-coberta` não encerra a atividade")
 # O portão que o risco alto não deixa sair por `nao-coberta`.
 GATE_DO_RISCO_ALTO = "sast"
-
-
-def implementa_sem_revisar(trilha: str) -> bool:
-    """A trilha escreve código (step 8) e não o revisa (step 9)."""
-    steps = TRILHAS.get(trilha, [])
-    return 8 in steps and 9 not in steps
 
 
 def ler_superficies(texto: str) -> list[str]:
@@ -529,12 +567,6 @@ def conferir_risco(risco: str, superficies: list[str], trilha: str) -> list[str]
     """
     if risco not in RISCOS:
         raise FlowStateError(f"Risco inválido: {risco}. Use um de: {', '.join(RISCOS)}.")
-    if risco == "alto" and implementa_sem_revisar(trilha):
-        raise FlowStateError(
-            f"Risco alto na trilha `{trilha}`, que implementa e não tem step 9: "
-            "o código iria da escrita direto à pessoa.\n  Escolha uma trilha "
-            "com step 9 (`rapida`, `curta`, `sistema`...), ou, se o risco "
-            "não é alto,\n  diga isso com `--risco padrao` e o motivo na nota.")
     if risco == "baixo" and superficies:
         raise FlowStateError(
             f"Risco baixo com superfície marcada ({', '.join(superficies)}) se "
@@ -747,50 +779,6 @@ AVISOS_PROPRIOS_DA_TRILHA: dict[str, tuple[str, ...]] = {
         "Dispensar a frente de execução aqui não é perder uma dimensão, é ficar "
         "sem nenhuma.",
     ),
-    "especificacao-completa": (
-        "ESTA TRILHA NÃO CONSTRÓI NADA. Ela vai do card ao PORTÃO 7 e para: "
-        "especifica negócio, sistema e tela, e o card fica `Aguardando "
-        "desenvolvimento`. Quem constrói abre `<card>-construcao` na trilha "
-        "`construcao`, que HERDA estes artefatos.",
-        "POR ISSO O QUE VOCÊ REGISTRA COMO ARTEFATO É O PRODUTO. O dev não vai "
-        "ter a sua conversa — o handoff é por arquivo. SDD de negócio, SDD de "
-        "sistema e matrizes não registradas não chegam do outro lado, e a "
-        "trilha de lá degrada para uma `curta` sem perceber.",
-        "A TELA É SUA: os steps 6 e 7 estão nesta trilha, e as decisões de tela "
-        "são o terceiro artefato que o dev vai herdar. O que você não registrar "
-        "ele vai inventar no step 8.",
-    ),
-    "construcao": (
-        "ESTA TRILHA TEM A MESMA FORMA DA `curta` — 1, 8, 9, 10 — e a diferença "
-        "inteira é o que ela HERDA: negócio, sistema e tela, de "
-        "`<card>-especificacao`. Se a herança não veio, PARE: sem SDD o step 9 "
-        "roda três das seis frentes, e nenhuma responde \"é isto que foi "
-        "pedido?\". A degradação não aparece na lista de steps.",
-        "A ESPECIFICAÇÃO ENVELHECE. Entre o portão 5 e você passam dias, e o "
-        "código andou. Confira contra o que EXISTE, não contra o que a spec "
-        "supunha — a mesma regra que a `frontend` carrega sobre o backend.",
-        "DIVERGÊNCIA VOLTA AO ANALISTA, não vira decisão sua. Achou que a spec "
-        "está errada: RELATE e DEVOLVA. Você não tem step 3 para consertá-la, "
-        "e corrigir a spec de quem não aprovou a correção transforma o "
-        "contrato em rascunho. A conferência `especificacao-conferida` segura "
-        "o `concluir` até isso estar resolvido.",
-    ),
-    "ultra-rapida": (
-        "NÃO HÁ REVISÃO DA ENTREGA. Esta trilha não tem step 9: o código vai do "
-        "desenvolvedor direto ao portão humano, sem nenhuma das seis frentes. "
-        "Nada confere código, segurança, qualidade, nem se a tela funciona.",
-        "E O `concluir` NÃO SEGURA NADA. As conferências — árvore, memória, "
-        "guardas — são registradas como `exigida` ao ENTRAR no step 9. Sem ele, "
-        "nenhuma é pedida, então nenhuma aparece como lacuna. Ausência de "
-        "pendência aqui não é sinal de que está tudo certo; é sinal de que "
-        "ninguém perguntou.",
-        "O PORTÃO 10 É A ÚNICA CONFERÊNCIA QUE SOBROU, e ele é humano. Quem "
-        "estiver nele está recebendo código que nenhuma máquina e nenhum "
-        "revisor olhou — e precisa saber disso ANTES de aceitar.",
-        "O CUSTO DE QUALIDADE É ASSUMIDO POR QUEM PEDIU A TRILHA. Ela foi "
-        "pedida pela gerência do projeto em 18/09/2026, com essa troca "
-        "explícita. Este pacote NÃO a recomenda, e o `FLOW.md` diz por quê.",
-    ),
     "revisao": (
         "TRILHA DE REVISÃO: esta trilha NÃO CONSERTA NADA. Ela não tem step 8, "
         "então o step 9 não tem a quem devolver correção — os achados saem em "
@@ -840,7 +828,7 @@ def avisos_da_trilha(trilha: str) -> list[str]:
     entrega. É a mesma regra do `avisar_desligados`, aplicada à trilha em vez
     de ao projeto.
     """
-    steps = set(TRILHAS[trilha])
+    steps = set(steps_da_trilha(trilha))
     avisos = []
     for conferidor, produtor in sorted(CONFERE_O_QUE_O_STEP_PRODUZ.items()):
         if conferidor in steps or produtor not in steps:
@@ -862,17 +850,6 @@ def avisos_da_trilha(trilha: str) -> list[str]:
             "no meio."
         )
     avisos.extend(AVISOS_PROPRIOS_DA_TRILHA.get(trilha, ()))
-    if trilha == "especificacao-sistema":
-        # Ela é a `especificacao` sem o step 2, então carrega os avisos dela e
-        # acrescenta o que muda. Herdar em vez de copiar: texto duplicado
-        # diverge na primeira correção feita num lado só.
-        avisos.extend(AVISOS_PROPRIOS_DA_TRILHA["especificacao-completa"])
-        avisos.append(
-            "SEM O STEP 2: esta é a `especificacao` para card já claro, onde "
-            "não há análise de negócio a revisar. Se houver — se o card estiver "
-            "ambíguo, se faltar regra, se o fluxo não fechar — a trilha certa é "
-            "`especificacao-completa`, e trocar depois custa `--forcar --nota`."
-        )
     return avisos
 
 
@@ -1202,25 +1179,13 @@ def guarda_da_metade_anterior(agents: Path, ident: str,
             "for ler\n  o card depois. O par é "
             f"`<card>{sufixo_anterior}` e `<card>{sufixo}`."
         )
-    # O porquê de cada par é diferente, e a mensagem tem de dizer o certo: a
-    # `frontend` recusa porque valida a entrega inteira; a `construcao` recusa
-    # porque sem a especificação ela vira uma `curta` — três frentes no step 9
-    # em vez de seis, e nenhuma respondendo "é isto que foi pedido?".
-    PORQUE = {
-        "frontend": ("Esta é a metade que valida a entrega inteira: aberta "
-                     "antes do backend existir,\n  ela confere meio produto e "
-                     "não sobra ninguém para conferir o resto."),
-        "construcao": ("Sem a especificação, esta trilha degrada em silêncio "
-                       "para uma `curta`: o step 9\n  roda três das seis "
-                       "frentes, e as duas que faltam são as únicas que "
-                       "respondem\n  \"é isto que foi pedido?\"."),
-    }[trilha]
+    PORQUE = ("Esta é a metade que valida a entrega inteira: aberta "
+              "antes do backend existir,\n  ela confere meio produto e "
+              "não sobra ninguém para conferir o resto.")
     caminho = activity_path(agents, irma)
     if not caminho.exists():
-        aceitas = ANTERIORES_ACEITAS.get(trilha, (anterior_esperada,))
-        nomes = " ou ".join(f"`{a}`" for a in aceitas)
         return (
-            f"A trilha `{trilha}` roda DEPOIS de {nomes}, e não "
+            f"A trilha `{trilha}` roda DEPOIS de `{anterior_esperada}`, e não "
             f"achei {irma}.\n  {PORQUE}\n\n"
             "  Se a especificação deste card foi feita fora do "
             "fluxo, `--forcar --nota '<onde>'`\n"
@@ -1231,11 +1196,7 @@ def guarda_da_metade_anterior(agents: Path, ident: str,
     except FlowStateError:
         return "", f"{irma} existe e não deu para ler. Confira antes de seguir."
     if anterior.meta.get("status") != STATUS_CONCLUIDO:
-        ainda = ("a metade de trás ainda está mudando"
-                 if trilha == "frontend"
-                 else "a especificação ainda não passou pelo portão 5, e "
-                      "construir contra spec\n  não aprovada é construir contra "
-                      "proposta")
+        ainda = "a metade de trás ainda está mudando"
         return (
             f"{irma} existe e NÃO está concluída — está em "
             f"{anterior.meta.get('step_nome') or anterior.meta.get('step', '?')}.\n"
@@ -1475,7 +1436,7 @@ class Atividade:
         for chave in ("id", "step", "trilha", "status"):
             if not self.meta.get(chave):
                 raise FlowStateError(f"{path.name}: falta `{chave}` no front matter.")
-        if self.meta["trilha"] not in TRILHAS:
+        if not steps_da_trilha(self.meta["trilha"]):
             raise FlowStateError(
                 f"{path.name}: trilha desconhecida {self.meta['trilha']!r}."
             )
@@ -1653,7 +1614,7 @@ class Atividade:
         política: o que muda é o caminho efetivo, e o que ficou de fora está
         registrado em `steps_desligados` no front matter.
         """
-        declarada = TRILHAS[self.meta["trilha"]]
+        declarada = steps_da_trilha(self.meta["trilha"])
         desligados = {int(n) for n in
                       (self.meta.get("steps_desligados") or "").replace(",", " ").split()
                       if n.isdigit()}
@@ -1692,16 +1653,22 @@ def cmd_fluxo(args: argparse.Namespace) -> int:
         estado = "" if numero in assets else "   [DESLIGADO NO PROJETO]"
         endereco = "" if dados["tipo"] == "humano" else f"  ({dados['nome']})"
         print(f"  {numero:>2}  [{marca}]  {dados['cargo']}{endereco}{estado}")
+    def caminho(nome: str) -> str:
+        return " → ".join(str(s) for s in TRILHAS[nome] if s in assets)
     print("\nTrilhas:\n")
-    for nome, steps in TRILHAS.items():
-        efetiva = [s for s in steps if s in assets]
-        print(f"  {nome:<9} {' → '.join(str(s) for s in efetiva)}")
-    print("\nRisco (`--risco alto|padrao|baixo`), e onde olhar para propor:\n")
+    for nome in TRILHAS_PRINCIPAIS:
+        print(f"  {nome:<9} {caminho(nome)}")
+    print("\n  outras…")
+    for nome in TRILHAS:
+        if nome not in TRILHAS_PRINCIPAIS:
+            print(f"    {nome:<23} {caminho(nome)}")
+    print("\nRisco: superfície tocada dá `alto`, e só ele se pergunta; nenhuma "
+          "dá `padrao`.\nOnde olhar (`--superficies`):\n")
     for nome, onde in SUPERFICIES_DE_RISCO.items():
         print(f"  {nome:<16} {onde}")
-    print("\n  alto: recusa trilha que implementa sem step 9; a frente de "
-          "segurança fica\n        exigida no 9; `sast`, se declarado, não sai "
-          "por `nao-coberta`.\n  baixo: não corta nada.")
+    print("\n  alto: a frente de segurança fica exigida no 9; `sast`, se "
+          "declarado, não sai\n        por `nao-coberta`.\n  baixo: não corta "
+          "nada.")
     for aviso in avisar_desligados():
         print(f"\n  {aviso}")
     return 0
@@ -1710,17 +1677,18 @@ def cmd_fluxo(args: argparse.Namespace) -> int:
 def cmd_iniciar(args: argparse.Namespace) -> int:
     agents = resolve_agents_dir()
     ident = validar_id(args.id)
-    if args.trilha not in TRILHAS:
-        raise FlowStateError(
-            f"Trilha inválida: {args.trilha}. Use uma de: {', '.join(TRILHAS)}."
-        )
+    exigir_trilha_viva(args.trilha)
     risco = getattr(args, "risco", "") or ""
     superficies = ler_superficies(getattr(args, "superficies", "") or "")
-    if superficies and not risco:
-        raise FlowStateError(
-            "--superficies sem --risco: a lista diz onde olhar, e o risco é a "
-            "conclusão que a pessoa confirmou. Passe os dois.")
+    risco_calculado = bool(superficies and not risco)
+    if risco_calculado:
+        risco = "alto"
     avisos_risco = conferir_risco(risco, superficies, args.trilha) if risco else []
+    if risco_calculado:
+        avisos_risco.append(
+            f"RISCO ALTO, calculado das superfícies ({', '.join(superficies)}): "
+            "é a pergunta que a pessoa confirma.\n            Se a mudança não "
+            f"mexe de verdade nelas: flow_state.py risco {ident} --nivel padrao --nota '<por quê>'")
 
     # O bug que escapou, ligado à entrega de onde escapou. Sem o vínculo, o
     # custo de um erro de análise aparece semanas depois num card que ninguém
@@ -1852,8 +1820,7 @@ def cmd_iniciar(args: argparse.Namespace) -> int:
         history = list(anterior.history) if anterior else []
         artefatos = list(anterior.artefatos) if anterior else []
 
-        # HERANÇA DOS ARTEFATOS, e é o que separa a `construcao` de uma
-        # `curta`. O dev abre uma atividade NOVA, dias depois, noutra sessão:
+        # HERANÇA DOS ARTEFATOS da metade anterior. O dev abre uma atividade NOVA, dias depois, noutra sessão:
         # o handoff é por arquivo, e sem trazer os artefatos da especificação
         # para cá o step 8 implementaria sem spec e o step 9 rodaria três das
         # seis frentes — as duas ausentes sendo justamente as que respondem
@@ -1943,8 +1910,8 @@ def cmd_iniciar(args: argparse.Namespace) -> int:
         if not meta.get("risco"):
             avisos.append(
                 "RISCO NÃO DECLARADO: a atividade abre sem `--risco`, e conta "
-                "como `padrao`.\n            O step 1 propõe a partir do "
-                "checklist do `fluxo` e a pessoa confirma.")
+                "como `padrao`.\n            O step 1 calcula pelo checklist "
+                "do `fluxo`: sem superfície, `--risco padrao`; com, `--superficies`.")
         if erro_metade:
             avisos.append(
                 "ABERTA POR EXCEÇÃO, com --forcar: " + erro_metade.splitlines()[0]
@@ -1997,6 +1964,22 @@ def cmd_status(args: argparse.Namespace) -> int:
         print(f"  AGUARDANDO VOCÊ: {pergunta or meta['aguardando']}")
         print(f"            responda e registre: flow_state.py escalar "
               f"{meta['id']} --resposta '<decisão>'")
+    # O formato de passagem: o 3 escreve, o 8 e o 9 leem por fatia. Mostrado
+    # só onde muda o que o step faz.
+    passagem = (formato_de_passagem(agents) if atividade.step in (3, 8, 9)
+                else "prosa")
+    if passagem == "estruturado":
+        if atividade.step == 3:
+            print("  passagem: estruturado — além da SDD em prosa, escreva "
+                  f"`{meta['id']}-passagem.toml` (elcamargo-handoff/1)\n"
+                  "            e registre com `--tipo passagem`; o `avancar` "
+                  "roda o lint e cruza os casos com a prosa.\n"
+                  "            Ver references/handoff-format.md")
+        else:
+            toml = [c for t, c in atividade.artefatos if t == "passagem"]
+            if toml:
+                print(f"  passagem: estruturado — leia `handoff.py ler {toml[0]} "
+                      "--para <papel>`, não o arquivo inteiro")
     if atividade.step == 9:
         if mesmo := mesmo_contexto_do_8(atividade, agents, na_saida=False):
             print("\n  " + mesmo + "\n")
@@ -2010,6 +1993,8 @@ def cmd_status(args: argparse.Namespace) -> int:
         if vale or ignoradas:
             print("            as frentes sem linha aqui seguem "
                   "references/model-policy.md")
+        if perfil := linhas_do_perfil(atividade, frentes_com_baseline(atividade)[0]):
+            print("  " + perfil)
     proximo = atividade.proximo_step()
     print(f"  próximo:  {rotulo_com_endereco(proximo) if proximo else '— fim da trilha —'}")
     if proximo and STEPS[proximo]["tipo"] != "humano" and not meta.get("aguardando"):
@@ -2095,15 +2080,12 @@ def cmd_avancar(args: argparse.Namespace) -> int:
         trilha_antes = atividade.meta["trilha"]
         trilha_nova = args.trilha if args.trilha and args.trilha != trilha_antes else ""
         if trilha_nova:
-            if trilha_nova not in TRILHAS:
-                raise FlowStateError(f"Trilha inválida: {trilha_nova}.")
+            exigir_trilha_viva(trilha_nova)
             if not args.forcar:
                 raise FlowStateError(
                     f"--trilha muda {args.id} de `{trilha_antes}` para "
                     f"`{trilha_nova}` no meio do fluxo: use --forcar e diga em "
                     "--nota por quê.")
-            if atividade.meta.get("risco") == "alto":
-                conferir_risco("alto", [], trilha_nova)
 
         if not args.forcar:
             if destino not in atividade.trilha:
@@ -2139,6 +2121,18 @@ def cmd_avancar(args: argparse.Namespace) -> int:
         # ANTES de gravar o step. Recusa que chega depois da escrita é relato,
         # não guarda — foi exatamente assim que o aviso de lugar falhou.
         if not args.forcar:
+            # O formato de passagem (3.8.0) é para modelo ler sem conferir.
+            # Por isso o esquema é portão, não sugestão: o step 8 não pergunta
+            # o que o `porque` vazio queria dizer. Antes do relâmpago: o erro
+            # de conteúdo é o que diz o que fazer.
+            if atividade.step == 3 and destino > 3:
+                erros = erros_de_passagem(agents, atividade)
+                if erros:
+                    raise FlowStateError(
+                        f"A passagem estruturada de {args.id} não fecha:\n    - "
+                        + "\n    - ".join(erros[:12])
+                        + ("\n    - …" if len(erros) > 12 else "")
+                        + "\n  Corrija e confira com `handoff.py lint <arquivo>`.")
             relampago = guarda_step_relampago(
                 atividade, destino, segundos_de_step_relampago(agents))
             if relampago:
@@ -2247,6 +2241,11 @@ def cmd_avancar(args: argparse.Namespace) -> int:
             marca = ("Baseline do step 9: com "
                      + (", ".join(com) or "nenhuma") + "; sem "
                      + (", ".join(sem) or "nenhuma") + ".")
+            if perfil := linhas_do_perfil(atividade, com):
+                aviso_frentes += "\n\n            " + perfil
+                _, saem = frentes_do_perfil(atividade, com)
+                marca += (" Perfil enxuto: saem "
+                          + (", ".join(saem) or "nenhuma") + ".")
             quando, onde, nota_atual = atividade.history[-1]
             atividade.history[-1] = (
                 quando, onde, (nota_atual + " " if nota_atual else "") + marca)
@@ -2444,19 +2443,26 @@ DISPARO_DE_STEP = ("contexto novo, UM step por disparo: janela nova, ou subagent
 # regra, e por que as frentes de achado continuam em Opus, em
 # references/model-policy.md.
 MODELO_DO_DISPARO = {n: d["modelo"] for n, d in STEPS.items() if d.get("modelo")}
+# O que muda no perfil de cota `enxuto` (3.7.0). Ver `perfil_de_cota`.
+MODELO_NO_ENXUTO = {n: d["modelo_enxuto"] for n, d in STEPS.items()
+                    if d.get("modelo_enxuto")}
+
+
+def modelo_do_disparo(step: int) -> str | None:
+    if perfil_de_cota() == "enxuto" and step in MODELO_NO_ENXUTO:
+        return MODELO_NO_ENXUTO[step]
+    return MODELO_DO_DISPARO.get(step)
 
 
 def disparo(step: int) -> str:
-    modelo = MODELO_DO_DISPARO.get(step)
+    modelo = modelo_do_disparo(step)
     if not modelo:
         return DISPARO_DE_STEP
-    return f"{DISPARO_DE_STEP} Este step dispara com `model: \"{modelo}\"`."
-
-# O par analista -> dev tem a etiqueta dele. Quem lê o board é quem NÃO está no
-# fluxo — o dev que vai pegar o card, o gerente que pergunta por que parou — e
-# para essa pessoa "especificado e aguardando" é informação que não existe em
-# lugar nenhum além daqui.
-TAG_AGUARDANDO_DEV_PADRAO = "Aguardando desenvolvimento"
+    texto = f"{DISPARO_DE_STEP} Este step dispara com `model: \"{modelo}\"`"
+    if modelo != MODELO_DO_DISPARO.get(step):
+        texto += (" (perfil de cota `enxuto` desta máquina; no `padrao` seria "
+                  f"`{MODELO_DO_DISPARO.get(step)}`)")
+    return texto + "."
 
 
 def marcar_no_board(agents: Path, atividade: "Atividade") -> None:
@@ -2474,10 +2480,6 @@ def marcar_no_board(agents: Path, atividade: "Atividade") -> None:
 
     Mesma garantia do `publicar_metricas`: falha fala, e não levanta.
     """
-    # A etiqueta sai do PAR, não do escopo. `escopo` diz que camada o step 8
-    # implementa, e a `especificacao` não implementa nenhuma — keyar por ele
-    # deixaria o par novo sem etiqueta, que é justamente o estado que o board
-    # existe para mostrar a quem não está no fluxo.
     escopo = atividade.meta.get("escopo", "") or atividade.meta.get("trilha", "")
     if escopo not in SUFIXO_DE_ESCOPO:
         return
@@ -2489,44 +2491,26 @@ def marcar_no_board(agents: Path, atividade: "Atividade") -> None:
               "é a metade.")
         print("          O par é `<card>-backend` e `<card>-frontend`.")
         return
-    # Cada par tem a sua etiqueta e a sua chave de config. O padrão vale quando
-    # o `config.py` não carrega — perder a etiqueta é ruim, derrubar o
-    # `concluir` por causa dela seria pior.
-    chave, padrao = (("board.tag_aguardando_dev", TAG_AGUARDANDO_DEV_PADRAO)
-                     if escopo.startswith("especificacao") or escopo == "construcao"
-                     else ("board.tag_meia_entrega", TAG_MEIA_ENTREGA_PADRAO))
+    # O padrão vale quando o `config.py` não carrega — perder a etiqueta é
+    # ruim, derrubar o `concluir` por causa dela seria pior.
+    chave, padrao = "board.tag_meia_entrega", TAG_MEIA_ENTREGA_PADRAO
     try:
         import config as C  # tardio: config.py importa deste módulo
         tag = C.obter(chave, padrao, agents)
     except Exception:
         tag = padrao
     tag = uma_linha(str(tag or padrao))
-    remover = escopo in ("frontend", "construcao")
+    remover = escopo == "frontend"
     outra = atividade.meta.get("outra_metade", "") or "a outra metade"
-    if escopo.startswith("especificacao"):
-        porque = (
-            f"[fluxo] `{tag}`: a especificação deste card está PRONTA e "
-            f"aprovada no portão 5, pela atividade `{ident}`. Nada foi "
-            "implementado ainda. Quem for construir abre a atividade "
-            f"`{outra}` na trilha `construcao` — ela herda esta "
-            "especificação e não recomeça do zero."
-        )
-    elif escopo == "construcao":
-        porque = (
-            f"[fluxo] A etiqueta `{tag}` SAI: a construção ({ident}) fechou "
-            "sobre a especificação que estava aguardando, e o card está "
-            "entregue."
-        )
-    else:
-        porque = (
-            f"[fluxo] A etiqueta `{tag}` SAI: a metade de frente ({ident}) "
-            f"fechou, e o card está entregue inteiro."
-            if remover else
-            f"[fluxo] `{tag}`: somente o BACKEND foi implementado, pela "
-            f"atividade `{ident}`. A camada de tela está especificada e não "
-            f"implementada — ela é a atividade `{outra}`, que ainda não rodou. "
-            "O contrato de API deste card já está de pé e pode ser consumido."
-        )
+    porque = (
+        f"[fluxo] A etiqueta `{tag}` SAI: a metade de frente ({ident}) "
+        f"fechou, e o card está entregue inteiro."
+        if remover else
+        f"[fluxo] `{tag}`: somente o BACKEND foi implementado, pela "
+        f"atividade `{ident}`. A camada de tela está especificada e não "
+        f"implementada — ela é a atividade `{outra}`, que ainda não rodou. "
+        "O contrato de API deste card já está de pé e pode ser consumido."
+    )
     ferramenta = Path(__file__).resolve().parents[1] / "board" / "board.py"
     if not ferramenta.exists():
         return
@@ -2966,6 +2950,10 @@ TIPOS_DE_ARTEFATO = {
     # A comparação da perna sombra do step 9. Vai ao portão 10 junto do
     # relatório, e não ao step 8. Ver `references/shadow-leg.md`.
     "perna-sombra",
+    # O formato de passagem (3.8.0): a SDD de sistema em TOML de esquema
+    # fechado, para o 8 e o 9 lerem por fatia. A prosa continua sendo o
+    # documento do portão. Ver `references/handoff-format.md`.
+    "passagem",
 }
 
 
@@ -3009,6 +2997,81 @@ def artefato_ausente(agents: Path, atividade: "Atividade", caminho: str) -> bool
     if alvo.is_absolute():
         return not alvo.exists()
     return not any((raiz / caminho).exists() for raiz in candidatas)
+
+
+def _handoff():
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "handoff"))
+    import handoff
+    return handoff
+
+
+def _onde_esta(agents: Path, atividade: "Atividade", caminho: str) -> Path | None:
+    alvo = Path(caminho)
+    if alvo.is_absolute():
+        return alvo if alvo.is_file() else None
+    candidatas = [raiz_do_projeto(agents)]
+    onde = uma_linha(atividade.meta.get("worktree") or "")
+    if onde and onde != LUGAR_PENDENTE:
+        candidatas.insert(0, Path(onde))
+    for raiz in candidatas:
+        if (raiz / caminho).is_file():
+            return raiz / caminho
+    return None
+
+
+def lint_da_passagem(agents: Path, atividade: "Atividade", caminho: str) -> list[str] | None:
+    """Os erros do formato de passagem; `None` se o artefato não é um."""
+    if not caminho.lower().endswith(".toml"):
+        return None
+    arquivo = _onde_esta(agents, atividade, caminho)
+    if arquivo is None:
+        return None
+    H = _handoff()
+    if not H.eh_handoff(arquivo):
+        return None
+    try:
+        erros, _ = H.lint(H.carregar(arquivo))
+    except H.HandoffError as exc:
+        return [str(exc)]
+    return [f"{caminho}: {e}" for e in erros]
+
+
+def erros_de_passagem(agents: Path, atividade: "Atividade") -> list[str]:
+    """O lint de cada passagem registrada e, havendo SDD de sistema em prosa,
+    o cruzamento dos casos das duas. Duas fontes só valem se dizem o mesmo."""
+    erros: list[str] = []
+    passagens = []
+    for _, caminho in atividade.artefatos:
+        achados = lint_da_passagem(agents, atividade, caminho)
+        if achados is not None:
+            erros += achados
+            passagens.append(caminho)
+    prosas = [c for t, c in atividade.artefatos
+              if t in ("sdd-sistema", "sdd-backend", "sdd-frontend")
+              and not c.lower().endswith(".toml")]
+    if passagens and prosas and not erros:
+        H = _handoff()
+        for caminho in passagens:
+            doc = H.carregar(_onde_esta(agents, atividade, caminho))
+            for prosa in prosas:
+                arquivo = _onde_esta(agents, atividade, prosa)
+                if arquivo is None:
+                    continue
+                try:
+                    erros += [f"{caminho}: {e}" for e in H.cruzar(doc, arquivo)]
+                except Exception as exc:  # prosa ilegível: o lint não decide
+                    erros.append(f"{prosa}: não consegui ler para cruzar ({exc})")
+    return erros
+
+
+def formato_de_passagem(agents: Path | None) -> str:
+    """`prosa` (o de sempre) ou `estruturado`. Decisão do PROJETO."""
+    try:
+        import config
+        valor = str(config.obter("handoff.formato", "prosa", agents) or "prosa")
+    except Exception:
+        return "prosa"
+    return valor if valor in ("prosa", "estruturado") else "prosa"
 
 
 def documentos_no_artefato(agents: Path, atividade: "Atividade", caminho: str) -> list[str]:
@@ -3160,6 +3223,17 @@ def cmd_artefato(args: argparse.Namespace) -> int:
                 f"                doc_mask.py < {caminho} > {caminho}.novo\n"
                 "            Ver `references/documents-in-context.md`."
             )
+
+        erros_passagem = [] if retirar else (
+            lint_da_passagem(agents, atividade, caminho) or [])
+        if erros_passagem:
+            avisos.append(
+                f"PASSAGEM ESTRUTURADA COM ERRO em `{caminho}`:\n"
+                + "".join(f"                {e}\n" for e in erros_passagem[:8])
+                + "            O artefato FOI registrado; a saída do step 3 "
+                "é que não passa enquanto isto\n"
+                "            não fechar. Confira com `handoff.py lint "
+                f"{caminho}`.")
 
         atividade.meta["atualizado_em"] = agora_str
         atividade.escrever(path)
@@ -3340,8 +3414,12 @@ def cmd_conferencia(args: argparse.Namespace) -> int:
 # A ordem em que rodam, quando declarados. Barato primeiro: um lint vermelho
 # em dez segundos poupa os quatro minutos da suíte. Chave declarada fora desta
 # lista roda depois, na ordem do arquivo.
-ORDEM_DOS_GATES = ("lint", "build", "test", "visual", "qualidade_de_tela",
-                   "sast", "deps_audit")
+ORDEM_DOS_GATES = ("lint", "invariantes", "build", "test", "visual",
+                   "qualidade_de_tela", "sast", "deps_audit", "mutacao")
+# O portão que não se declara em [gates]: nasce da passagem da atividade
+# quando ela tem `[[invariante]]` (3.11.0). Barato — é grep —, roda logo
+# depois do lint.
+GATE_DAS_INVARIANTES = "invariantes"
 SEGUNDOS_POR_GATE_PADRAO = 1800
 BYTES_DE_LOG = 200_000
 
@@ -3365,6 +3443,51 @@ def gates_declarados(agents: Path) -> list[tuple[str, str]]:
     ordem = [n for n in ORDEM_DOS_GATES if n in validos]
     ordem += [n for n in validos if n not in ordem]
     return [(n, validos[n]) for n in ordem]
+
+
+def passagem_com_invariantes(agents: Path, atividade: "Atividade") -> Path | None:
+    """A última passagem registrada que declara ao menos uma invariante viva."""
+    achada = None
+    for tipo, caminho in atividade.artefatos:
+        if tipo != "passagem":
+            continue
+        arquivo = _onde_esta(agents, atividade, caminho)
+        if arquivo is None:
+            continue
+        H = _handoff()
+        try:
+            if not H.eh_handoff(arquivo):
+                continue
+            doc = H.carregar(arquivo)
+        except H.HandoffError:
+            continue
+        if any(isinstance(i, dict) and i.get("status") != "removido"
+               for i in H.itens(doc, "invariante")):
+            achada = arquivo
+    return achada
+
+
+def gates_da_atividade(agents: Path, atividade: "Atividade") -> list[tuple[str, str]]:
+    """Os portões do projeto e, se a passagem tem invariantes, o delas.
+
+    O projeto não declara `invariantes` em [gates]: quem declara a regra é a
+    especificação, atividade por atividade. Se o projeto declarar uma chave com
+    esse nome, a dele vale e a da passagem não entra.
+    """
+    declarados = gates_declarados(agents)
+    if GATE_DAS_INVARIANTES in dict(declarados):
+        return declarados
+    passagem = passagem_com_invariantes(agents, atividade)
+    if passagem is None:
+        return declarados
+    script = Path(__file__).resolve().parent.parent / "handoff" / "handoff.py"
+    comando = (f"{shlex.quote(sys.executable)} {shlex.quote(str(script))} "
+               f"invariantes {shlex.quote(str(passagem))} --raiz .")
+    todos = dict(declarados)
+    todos[GATE_DAS_INVARIANTES] = comando
+    ordem = [n for n in ORDEM_DOS_GATES if n in todos]
+    ordem += [n for n, _ in declarados if n not in ordem]
+    return [(n, todos[n]) for n in ordem]
 
 
 def entrada_no_step(atividade: "Atividade", step: int) -> str:
@@ -3406,7 +3529,7 @@ def falta_para_sair_do_8(atividade: "Atividade", agents: Path) -> list[str]:
             ultimo[linha[1]] = (linha[0], linha[2],
                                 linha[3] if len(linha) > 3 else "")
     faltas = []
-    for nome, _ in gates_declarados(agents):
+    for nome, _ in gates_da_atividade(agents, atividade):
         registro = ultimo.get(f"gate:{nome}")
         if registro is None:
             faltas.append(f"`{nome}` não rodou desde a entrada no step 8")
@@ -3417,6 +3540,14 @@ def falta_para_sair_do_8(atividade: "Atividade", agents: Path) -> list[str]:
             faltas.append(
                 f"`{nome}` nao-coberta, e a atividade é de risco alto: a análise "
                 "estática que o projeto declarou precisa rodar")
+        elif registro[1] == "nao-coberta" and nome == GATE_DAS_INVARIANTES:
+            # A regra é da especificação, não do projeto: quem a acha errada
+            # corrige a passagem (delta) ou escala `contradicao`. Dispensá-la
+            # no 8 é o dev decidindo sozinho que a SDD não vale.
+            faltas.append(
+                f"`{nome}` nao-coberta: a invariante vem da especificação e não "
+                "se dispensa no step 8. Regra errada é delta na passagem ou "
+                "escalada `contradicao`")
     # O contrato não tem prazo: ele nasce no começo do step e vale até alguém
     # provar cada caso. Por isso olha a tabela inteira, não só a fatia.
     casos = None
@@ -3805,6 +3936,55 @@ def _texto(arquivo: Path) -> list[str] | None:
         return None
 
 
+GUARDA_INICIO = (
+    ("árvore", "tree-guard/tree_guard.py", ["marcar"]),
+    ("processos", "process-guard/process_guard.py", ["marcar"]),
+    ("memória", "process-guard/process_guard.py", ["medir", "--iniciar"]),
+)
+GUARDA_FIM = (
+    ("árvore", "tree-guard/tree_guard.py", ["conferir"]),
+    ("processos", "process-guard/process_guard.py", ["conferir"]),
+    ("memória", "process-guard/process_guard.py", ["medir", "--parar"]),
+    ("sobra", "process-guard/process_guard.py", ["sobra"]),
+)
+
+
+def cmd_guarda(args: argparse.Namespace) -> int:
+    """Os guardas do step 9 num comando só: marca antes, confere depois.
+
+    Eram cinco comandos que a skill mandava rodar à mão, e cada um esquecido
+    era uma dimensão que ninguém conferia. Os guardas continuam onde estão,
+    com os testes deles; este comando só os chama na ordem e diz quem falhou.
+    Todos rodam mesmo quando um falha: parar no primeiro deixaria a árvore
+    marcada e a memória sem amostrador.
+    """
+    if args.inicio == args.fim:
+        raise FlowStateError("diga `--inicio` (antes de disparar as frentes) "
+                             "ou `--fim` (ao consolidar).")
+    ferramentas = Path(__file__).resolve().parent.parent
+    passos = GUARDA_INICIO if args.inicio else GUARDA_FIM
+    falhas = []
+    for nome, script, acao in passos:
+        print(f"\n== {nome}")
+        sys.stdout.flush()
+        codigo = subprocess.run(
+            [sys.executable, str(ferramentas / script), *acao, "--id", args.id]
+        ).returncode
+        if codigo != 0:
+            falhas.append(nome)
+    print()
+    if not falhas:
+        print(f"{args.id}: guardas {'armados' if args.inicio else 'conferidos'}, "
+              "nada a declarar.")
+        return 0
+    print(f"{args.id}: {len(falhas)} guarda(s) pedem atenção: {', '.join(falhas)}.")
+    if args.fim:
+        print("  Declare no relatório o que caiu. O que for seu e ficou de pé "
+              "sai com\n  `process_guard.py sobra --id "
+              f"{args.id} --derrubar`, depois de ler a lista acima.")
+    return 1
+
+
 def cmd_desde_aprovacao(args: argparse.Namespace) -> int:
     """O que mudou nos artefatos e na árvore desde a saída do último portão.
 
@@ -3924,7 +4104,7 @@ def conferir_resumo(agents: Path, atividade: "Atividade", raiz: Path) -> int:
         return 1
     agora_arvore = arvore_de(raiz)
     velhos, faltando = [], []
-    for nome, _ in gates_declarados(agents):
+    for nome, _ in gates_da_atividade(agents, atividade):
         item = resumo.get(nome)
         if item is None:
             faltando.append(nome)
@@ -3990,6 +4170,96 @@ def listar_gates(agents: Path, declarados: list[tuple[str, str]], raiz: Path,
     return 0
 
 
+GRAVES_DE_HONESTIDADE = ("only", "auto_mock", "trivial")
+
+
+def _honestidade(agents: Path, ident: str, raiz: Path, pasta: Path,
+                 log_do_test: Path | None, arvore: str) -> None:
+    """A varredura de honestidade roda junto com os portões (3.16.0).
+
+    Era um comando que o step 8 e a frente de qualidade tinham de lembrar de
+    rodar. Agora o `gates` varre os testes do repositório e, se o portão
+    `test` rodou nesta chamada, conta no log dele quantos casos NÃO rodaram.
+
+    Tudo aqui é procedência `estrutural`: vai para `honestidade.json`, ao lado
+    do resumo, e não para a tabela. Nada disso reprova sozinho; quem promove
+    é a frente de qualidade, indo ler ou indo rodar.
+    """
+    pasta_h = str(Path(__file__).resolve().parent.parent / "honesty")
+    if pasta_h not in sys.path:
+        sys.path.insert(0, pasta_h)
+    try:
+        import honesty as H
+    except Exception as exc:  # noqa: BLE001
+        print(f"  [honestidade] não carregou: {exc}")
+        return
+    destino = pasta / "honestidade.json"
+    try:
+        anterior = json.loads(destino.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        anterior = {}
+    dado = {"procedencia": "estrutural", "quando": agora(), "arvore": arvore,
+            "saida": anterior.get("saida")}
+
+    try:
+        alvos = H.arquivos_de_teste(raiz.resolve(), [])
+        total: dict[str, list[str]] = {}
+        for caminho in alvos:
+            for chave, itens in H.varrer(caminho, raiz.resolve()).items():
+                total.setdefault(chave, []).extend(itens)
+        dado["testes"] = {"arquivos": len(alvos),
+                          **{k: len(v) for k, v in total.items()},
+                          "exemplos": {k: v[:5] for k, v in total.items()
+                                       if v and k != "pulo_condicional"}}
+    except H.LenteError as exc:
+        dado["testes"] = {"erro": str(exc)}
+
+    if log_do_test is not None and log_do_test.is_file():
+        texto = log_do_test.read_text(encoding="utf-8", errors="replace")
+        try:
+            import config as C
+            preferido = C.obter("catraca.formatos.test", "", agents)
+        except Exception:  # noqa: BLE001
+            preferido = ""
+        ordem = [f for f in (preferido, "vitest", "jest")
+                 if f in ("vitest", "jest")]
+        dado["saida"] = {"rodape": "não achado no log do `test`"}
+        for formato in dict.fromkeys(ordem):
+            partes = H.ler_rodape(texto, formato)
+            if partes is not None:
+                dado["saida"] = {
+                    "formato": formato, "total": partes.get("total", 0),
+                    "passaram": partes.get("passed", 0),
+                    "falharam": partes.get("failed", 0),
+                    "nao_rodaram": sum(partes.get(k, 0) for k in
+                                       ("skipped", "todo", "pending"))}
+                break
+
+    destino.write_text(json.dumps(dado, ensure_ascii=False, indent=2) + "\n",
+                       encoding="utf-8")
+    t = dado["testes"]
+    if "erro" in t:
+        print(f"\n  [honestidade] varredura não rodou: {t['erro']}")
+    else:
+        graves = {k: t.get(k, 0) for k in GRAVES_DE_HONESTIDADE if t.get(k)}
+        medios = {k: t.get(k, 0) for k in ("pulo_estatico", "sem_assercao",
+                                           "so_chamada") if t.get(k)}
+        print(f"\n  [honestidade] {t['arquivos']} arquivo(s) de teste: "
+              + (", ".join(f"{k} {n}" for k, n in {**graves, **medios}.items())
+                 or "nada a apontar"))
+        if graves:
+            print("      `.only`, dublê do próprio módulo ou asserção trivial: "
+                  "veja os exemplos no json e corrija antes de entregar.")
+    sd = dado.get("saida") or {}
+    if sd.get("nao_rodaram"):
+        print(f"  [honestidade] {sd['nao_rodaram']} de {sd['total']} caso(s) "
+              "NÃO rodaram no `test`. Leve o número ao portão humano.")
+    elif "rodape" in sd:
+        print(f"  [honestidade] {sd['rodape']}: não dá para saber quantos rodaram.")
+    print(f"  [honestidade] procedência `estrutural`, em {destino.name}. "
+          "Não reprova sozinho.")
+
+
 def cmd_gates(args: argparse.Namespace) -> int:
     agents = resolve_agents_dir()
     path = activity_path(agents, args.id)
@@ -3997,7 +4267,7 @@ def cmd_gates(args: argparse.Namespace) -> int:
     if args.conferir:
         return conferir_resumo(agents, atividade,
                                _raiz_dos_gates(atividade, args.raiz))
-    declarados = gates_declarados(agents)
+    declarados = gates_da_atividade(agents, atividade)
     if args.so:
         pedidos = [n.strip() for n in args.so.split(",") if n.strip()]
         desconhecidos = [n for n in pedidos if n not in dict(declarados)]
@@ -4135,6 +4405,9 @@ def cmd_gates(args: argparse.Namespace) -> int:
     (pasta / "resumo.json").write_text(
         json.dumps(resumo, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8")
+    rodou_test = any(f == "gate:test" for f, _, _ in resultados)
+    _honestidade(agents, args.id, raiz, pasta,
+                 pasta / "test.log" if rodou_test else None, arvore)
     with trava(agents):
         atividade = Atividade.ler(path)
         for ferramenta, veredicto, detalhe in resultados:
@@ -4413,7 +4686,7 @@ def linhas_do_painel(atividades: list["Atividade"], agora: datetime,
         linhas.append(f"  ({len(sem_historico)} arquivo(s) em atividades/ sem Histórico: "
                       "relatório, não atividade; fora da conta.)")
         linhas.append("")
-    linhas.append("Card novo: em janela filha, `/elcamargo-ai-flow <id>` numa "
+    linhas.append("Card novo: em janela filha, `/elcamargo <id>` numa "
                   "janela nova. Esta janela acompanha.")
     return linhas
 
@@ -4894,7 +5167,8 @@ def build_parser() -> argparse.ArgumentParser:
     s = sub.add_parser("iniciar", help="abre uma atividade")
     s.add_argument("id", help="número do card, ou um identificador sem card")
     s.add_argument("--titulo", required=True)
-    s.add_argument("--trilha", default="completa", choices=sorted(TRILHAS))
+    s.add_argument("--trilha", default="completa",
+                   help=f"uma de: {', '.join(TRILHAS)}")
     s.add_argument("--risco", default="", choices=["", *RISCOS],
                    help="proposto pelo step 1 a partir do checklist do `fluxo`, "
                         "confirmado pela pessoa")
@@ -4935,7 +5209,7 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--step", type=int, default=None,
                    help="destino; sem isso vai para o próximo da trilha")
     s.add_argument("--nota", default="")
-    s.add_argument("--trilha", default="", choices=["", *sorted(TRILHAS)],
+    s.add_argument("--trilha", default="",
                    help="muda a trilha; exige --forcar")
     s.add_argument("--forcar", action="store_true",
                    help="permite retroceder, pular step ou sair da trilha; "
@@ -5017,6 +5291,14 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--raiz", default="",
                    help="onde rodar; sem isso, a worktree da atividade")
     s.set_defaults(func=cmd_gates)
+
+    s = sub.add_parser("guarda",
+                       help="step 9: arma os guardas de árvore, processos e "
+                            "memória (--inicio) ou confere os três e a sobra (--fim)")
+    s.add_argument("id")
+    s.add_argument("--inicio", action="store_true", help="antes de disparar as frentes")
+    s.add_argument("--fim", action="store_true", help="ao consolidar")
+    s.set_defaults(func=cmd_guarda)
 
     s = sub.add_parser("desde-aprovacao",
                        help="o que mudou nos artefatos e no código desde a saída do último portão")

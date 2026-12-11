@@ -46,8 +46,7 @@ O porquê destas regras, com os casos medidos:
 **Leia `$PACOTE/FLOW.md` antes de começar.**
 
 ```bash
-# Onde a FERRAMENTA mora: três lugares em ordem de confiança, cada um só
-# tentado se o anterior não existir (por quê: references/rationale/).
+# Onde a ferramenta mora: plugin, senão cópia no projeto, senão cache do plugin (por quê: references/fluxo/estado.md).
 PACOTE="${CLAUDE_PLUGIN_ROOT:-}"
 [ -d "$PACOTE" ] || PACOTE="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/.agents/elcamargo-ai-flow"
 [ -d "$PACOTE" ] || PACOTE="$(ls -d "$HOME"/.claude/plugins/cache/*/elcamargo-ai-flow/*/ 2>/dev/null | sort -V | tail -1)"
@@ -80,7 +79,7 @@ que ela produziu. Leia por inteiro.
 Se a atividade veio pela trilha `sistema` e não passou pelo step 2, a fonte é o
 card. Nesse caso extraia você a matriz de requisitos antes de seguir.
 
-**Se a atividade voltou do portão 5, ou de um step 4 de antes da 2.69.0**, existe
+**Se a atividade voltou do portão 5, ou de um step 4 antigo**, existe
 um artefato `veredicto-sistema` registrado. Leia-o **primeiro**: ele lista
 exatamente o que ficou ausente ou parcial, e é o que você precisa fechar.
 
@@ -207,11 +206,8 @@ certa com leitura errada continua sendo trabalho seu.
 
 ## 6. A conferência da especificação — obrigatória
 
-Até a 2.68.0 isto era o step 4, um step inteiro para refazer a pergunta que o
-seu subagente de completude já fazia. Agora é uma conferência só, dentro de
-você, em contexto limpo. **Ela continua independente:** quem confere não
-escreveu a SDD e reconstrói a matriz do zero. O que se cortou foi o step a mais,
-não a conferência.
+A conferência roda dentro de você, em contexto limpo, e **é independente:**
+quem confere não escreveu a SDD e reconstrói a matriz do zero.
 
 **Congele o artefato antes de disparar.** Termine de escrever, salve, rode o
 `citations.py` da 5b, e só então chame o subagente
@@ -258,7 +254,7 @@ conferido por
 
 Quando os achados caem em seções independentes, abra **um subagente por seção**,
 cada um vendo só a sua, com a instrução de não tocar em mais nada. Você
-consolida e roda os portões mecânicos depois. Fique com o achado mais sensível
+consolida e roda as verificações automáticas depois. Fique com o achado mais sensível
 (modelo de dados, autorização, contrato) em vez de delegá-lo.
 
 **Se o conferente não retornar, o step não para, e também não passa calado.**
@@ -270,6 +266,29 @@ Procure o retorno onde ele possa ter ficado. Se não houver, diga no portão que
 ```bash
 python3 $F artefato <id> --tipo sdd-sistema --caminho <caminho>
 ```
+
+**Com `handoff.formato = "estruturado"` no projeto** (o `status` diz
+`passagem: estruturado`), escreva também `<id>-passagem.toml` ao lado da SDD —
+os requisitos, as decisões com o `porque`, as mudanças por arquivo e os casos
+com **os mesmos números** da prosa — e registre com `--tipo passagem`. Esquema
+e papéis em `$PACOTE/references/handoff-format.md`. Confira antes do `avancar`,
+que roda os dois e recusa se não fecharem:
+
+```bash
+python3 $PACOTE/tools/handoff/handoff.py lint <passagem>
+python3 $PACOTE/tools/handoff/handoff.py cruzar <passagem> --prosa <sdd-sistema>
+```
+
+A passagem é **referência, não cópia**: cite `arquivo:linha`, o id da regra de
+negócio, a ADR. Campo longo ou com código colado é recusado.
+
+**A regra que é forma do código vira `[[invariante]]`.** Quando a SDD afirma
+"só X faz Y", "o módulo A não importa B" ou "toda rota passa pelo validador",
+escreva a regra como padrão e globs — ela vira o portão `invariantes` do step 8,
+e deixa de depender de alguém lembrar de procurar no 9. Rode
+`handoff.py invariantes <passagem> --raiz .` contra o código de hoje: o
+`proibido` que já quebra é achado da análise, não do dev, e o `onde` que não
+casa arquivo nenhum é glob errado.
 
 Gere o resumo com `tools/elcamargo-report`, declarando
 `gerado_por: elcamargo-system-analyst`.
@@ -294,9 +313,6 @@ Chame `elcamargo-board-git-management` para commitar. Depois avance:
 python3 $F avancar <id> --nota '<N SDDs, M itens conferidos, K perguntas ao portão>'
 ```
 
-Na trilha que não tem portão 5 (`rapida`, `ultra-rapida`), o próximo é o step 6:
-imprima o comando dele, **sem executá-lo**, e pare.
-
 ### Entregue o portão como perguntas, não como leitura
 
 **Não peça para a pessoa ler o documento e opinar.** As perguntas saem do
@@ -307,7 +323,7 @@ opções reais e a consequência de cada uma. Ver `references/fluxo/steps.md`,
 *O portão humano chega como pergunta, nunca como leitura*.
 
 Antes das perguntas, três linhas de contexto: o que este step fez, o que a
-conferência e os portões mecânicos disseram, e onde ler se a pessoa quiser.
+conferência e as verificações automáticas disseram, e onde ler se a pessoa quiser.
 
 **Na segunda passagem, comece pelo que mudou:** `python3 $F desde-aprovacao
 <id>`. Os cards saem do `[mudou]` e do `[novo]`; o `[igual]` já foi decidido.
@@ -321,7 +337,7 @@ Próximo: PORTÃO HUMANO · Especificação (step 5).
 
 Quando aprovar, rode você mesmo:
     python3 $F avancar 1042 --nota 'especificação aprovada'
-    /elcamargo-ux-reviewer 1042
+    /elcamargo 1042
 ```
 
 O step 5 é humano. **Você para aqui.** Quem atravessa é a pessoa: rodando o

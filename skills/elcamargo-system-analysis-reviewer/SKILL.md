@@ -1,6 +1,6 @@
 ---
 name: elcamargo-system-analysis-reviewer
-description: "Step 4 do fluxo de desenvolvimento com IA, que desde a 2.69.0 só existe como step separado na trilha `revisao`: confere a especificação que OUTRA pessoa escreveu contra o card, item por item. Nas demais trilhas a mesma conferência roda dentro do step 3. Use quando uma atividade estiver no step 4, ou quando o usuário pedir para validar uma SDD de sistema avulsa contra a análise de negócio que a originou."
+description: "Step 4 do fluxo de desenvolvimento com IA, que só existe como step separado na trilha `revisao`: confere a especificação que OUTRA pessoa escreveu contra o card, item por item. Nas demais trilhas a mesma conferência roda dentro do step 3. Use quando uma atividade estiver no step 4, ou quando o usuário pedir para validar uma SDD de sistema avulsa contra a análise de negócio que a originou."
 ---
 
 # Step 4 · System Analysis Reviewer
@@ -21,12 +21,12 @@ Quem corrige é o step 3.
 
 ## Onde este step ainda existe
 
-Desde a 2.69.0 a conferência da SDD roda **dentro do step 3**, pelo subagente
+A conferência da SDD roda **dentro do step 3**, pelo subagente
 conferente que o próprio step 3 chama, e as trilhas que têm step 3 vão direto
 dele ao portão 5. Como step separado, você só roda em dois casos:
 
 - na trilha **`revisao`**, onde não há step 3 e a SDD é a de outra pessoa;
-- numa atividade aberta antes da 2.69.0 que já estava parada aqui.
+- numa atividade antiga que já estava parada aqui, de quando o step 4 era separado.
 
 Se a atividade está numa trilha com step 3 e não está no step 4, pare: a
 conferência é do step 3.
@@ -49,9 +49,7 @@ fala dos steps no chat, o limite de voltas entre quem faz e quem revisa, e o que
 todo step deve ao próximo.
 
 ```bash
-# Onde a FERRAMENTA mora: CLAUDE_PLUGIN_ROOT, senão .agents/elcamargo-ai-flow,
-# senão o cache de plugin mais novo — cada linha só roda se a anterior não
-# achou pasta.
+# Onde a ferramenta mora: plugin, senão cópia no projeto, senão cache do plugin (por quê: references/fluxo/estado.md).
 PACOTE="${CLAUDE_PLUGIN_ROOT:-}"
 [ -d "$PACOTE" ] || PACOTE="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/.agents/elcamargo-ai-flow"
 [ -d "$PACOTE" ] || PACOTE="$(ls -d "$HOME"/.claude/plugins/cache/*/elcamargo-ai-flow/*/ 2>/dev/null | sort -V | tail -1)"
@@ -179,8 +177,8 @@ Se houver ausência ou cobertura parcial:
    ```
    Step 4: 3 itens ausentes, 1 parcial. Veredicto em docs/specs/...
 
-   Próximo:
-       /elcamargo-system-analyst 1042
+   Próximo: 3 · Analista de Sistema
+       /elcamargo 1042
    ```
 3. Pare. Não corrija a especificação você mesmo — quem revisa não corrige, senão
    passa a validar o próprio conserto.
@@ -200,30 +198,16 @@ Leia docs/specs/... e as 2 pendências.
 
 Quando aprovar, rode você mesmo:
     python3 $F avancar 1042 --nota 'especificação aprovada'
-    /elcamargo-ux-reviewer 1042
+    /elcamargo 1042
 ```
 
 ### Entregue o portão como perguntas, não como leitura
 
-**Não peça para a pessoa ler o documento e opinar.** Levante as decisões que
-o step 3 tomou sozinho, as pendências com dono, e o que ficou declarado como
-achado aberto e traga cada uma como **card de pergunta clicável**, no máximo quatro
-por vez, com opções reais e a consequência de cada uma. A pessoa lê, entende e
-responde.
-
-A regra inteira — o que vira card, o que não vira, e como escrever — está em
-`FLOW.md`, *O portão humano chega como pergunta, nunca como leitura*.
-
-Três linhas de contexto antes das perguntas: o que este step fez, o que os
-portões mecânicos disseram, e onde ler se a pessoa quiser. O documento continua
-sendo a evidência; ele só deixa de ser o pedido.
-
-**Na segunda passagem, comece pelo que mudou:** `python3 $F desde-aprovacao
-<id>`. O `[mudou]` e o `[novo]` são a parte nova, e é dela que saem os cards; o
-`[igual]` já foi decidido e não volta como pergunta.
-
-**A aprovação é a última pergunta, não a única.** Portão que só pergunta
-"aprovado?" é carimbo, não portão.
+Não peça leitura. Traga como **card de pergunta clicável**, no máximo quatro por
+vez, com opções reais e a consequência de cada uma, as decisões que o step 3 tomou sozinho, as pendências com dono e os achados abertos. Antes, três
+linhas: o que o step fez, o que as verificações automáticas disseram, e onde
+ler. Na segunda passagem, os cards saem do `[mudou]` e do `[novo]` de `python3 $F desde-aprovacao <id>`; o `[igual]` não volta. A regra inteira está em `FLOW.md`, *O portão humano chega como
+pergunta, nunca como leitura*.
 
 O step 5 é humano. **Você para aqui.** Quem roda o `avancar` é a pessoa — se uma
 skill o rodasse, o portão não seria portão. Imprima os dois comandos: sem eles a

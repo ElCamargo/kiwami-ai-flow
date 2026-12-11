@@ -28,7 +28,8 @@ código, em três peças:
    fila não reconhece). Um comando de cada, no máximo.
 2. **O portão de swap.** Com a vez na mão, antes de rodar, lê o swap em uso.
    Acima de `ELCAMARGO_SWAP_TETO_GB` (padrão 4) recusa, para o pico ficar
-   perto dos 5 GB que o mantenedor pediu como teto.
+   perto dos 5 GB que o mantenedor pediu como teto. Cada limite também pode
+   morar em `[recursos.memoria]` da camada da máquina; a variável vence.
 3. **O gancho.** Recusa o comando pesado que chega ao Bash fora da fila, e o
    jest, vitest, playwright ou stryker chamados direto sem limite de workers.
    O `flow_state gates` não passa pelo Bash, e por isso chama a fila por
@@ -525,10 +526,40 @@ def medir(amostra_s: float = 3.0) -> dict:
 
 
 def _numero(nome: str, padrao: float) -> float:
+    """Um limite da fila: a variável, senão `[recursos.memoria]`, senão o padrão.
+
+    A chave do config é o nome da variável sem o prefixo, em minúsculas
+    (`ELCAMARGO_SWAP_TETO_GB` → `recursos.memoria.swap_teto_gb`). O lugar dela é
+    a camada da máquina, porque a memória é do computador e não do projeto;
+    a variável continua vencendo, para a decisão de uma janela só.
+    """
+    bruto = os.environ.get(nome)
+    if bruto is not None and bruto.strip():
+        try:
+            return float(bruto)
+        except ValueError:
+            return padrao
+    valor = _do_config("recursos.memoria." + nome.removeprefix("ELCAMARGO_").lower())
+    if isinstance(valor, (int, float)) and not isinstance(valor, bool):
+        return float(valor)
+    if valor is not None:
+        print(f"[elcamargo] aviso: `{valor!r}` não é número; {nome} fica em {padrao}.",
+              file=sys.stderr)
+    return padrao
+
+
+def _do_config(chave: str):
+    # Import tardio: o gancho classifica comando sem ler config, e não deve
+    # pagar o import do `flow_state` a cada Bash. Sem o pacote ao lado (cópia
+    # solta desta ferramenta), vale o padrão.
     try:
-        return float(os.environ.get(nome, padrao))
-    except ValueError:
-        return padrao
+        pasta = str(Path(__file__).resolve().parents[1] / "flow-state")
+        if pasta not in sys.path:
+            sys.path.insert(0, pasta)
+        import config  # noqa: PLC0415
+    except Exception:  # noqa: BLE001
+        return None
+    return config.obter_da_maquina(chave, None)
 
 
 def teto_gb() -> float:

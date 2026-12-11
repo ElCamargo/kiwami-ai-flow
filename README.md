@@ -9,7 +9,8 @@ skills, subagentes e ferramentas de comando — nunca estado de atividade.
 
 - **[FLOW.md](FLOW.md)** — o contrato: os steps, as trilhas, as obrigações de
   cada skill. Comece por aí.
-- **[config.example.toml](config.example.toml)** — o que cada projeto declara.
+- **[config.curto.toml](config.curto.toml)** — o config com que o projeto nasce;
+  **[config.example.toml](config.example.toml)** é a referência de todas as chaves.
 - **[CHANGELOG.md](CHANGELOG.md)** — o que mudou em cada versão.
 - **[references/](references/)** — o manual do ofício, e em
   [`references/rationale/`](references/rationale/) o porquê de cada skill.
@@ -29,60 +30,45 @@ protege é esta linha estar escrita.
 
 ```
 elcamargo-ai-flow/
-├── FLOW.md                      o contrato do fluxo
-├── config.example.toml          template do config de projeto
-├── install.sh                   symlinks + validação
-├── references/                  o manual do ofício — o que os componentes sabem
-│   ├── fluxo/                  o contrato do fluxo, partido por assunto
-│   ├── specialties/            o que cada subagente sabe da SUA frente
-│   └── rationale/              o porquê de cada skill
-├── skills/                      9 — as que têm porta de entrada
-│   ├── elcamargo-ai-flow                       a porta do fluxo
-│   ├── elcamargo-config                        configura o projeto
+├── FLOW.md               o contrato do fluxo
+├── config.curto.toml     o config com que o projeto nasce
+├── config.example.toml   todas as chaves, com a explicação: o esquema
+├── install.sh            symlinks + validação
+├── skills/               as que têm porta de entrada
+│   ├── elcamargo                               a porta: resolve onde a atividade está
+│   ├── elcamargo-config                        configura o projeto por conversa
 │   ├── elcamargo-board-git-management          step 1
 │   ├── elcamargo-business-analysis-reviewer    step 2
 │   ├── elcamargo-system-analyst                step 3
-│   ├── elcamargo-system-analysis-reviewer      step 4, só na trilha `revisao`
+│   ├── elcamargo-system-analysis-reviewer      step 4 (só na trilha revisao)
 │   ├── elcamargo-ux-reviewer                   step 6
 │   ├── elcamargo-developer                     step 8
 │   └── elcamargo-development-reviewer          step 9
-├── agents/                      11 — só rodam como subagente
-│   ├── elcamargo-step-runner                   a janela que dispara um step
-│   ├── elcamargo-business-analysis-auditor     step 2
-│   ├── elcamargo-system-analysis-auditor       step 3, a conferência da SDD
-│   ├── elcamargo-figma-reader                  ┐ step 6
-│   ├── elcamargo-screen-drawer                 ┘
-│   ├── elcamargo-code-reviewer                 ┐
-│   ├── elcamargo-implemented-sdd-reviewer      │
-│   ├── elcamargo-implemented-business-reviewer │ step 9, em paralelo
-│   ├── elcamargo-security-reviewer             │
-│   ├── elcamargo-quality-reviewer              │
-│   └── elcamargo-runtime-reviewer              ┘
-└── tools/                       29 ferramentas de conferência mecânica, entre elas
-    ├── flow-state/              estado da atividade + leitura do config
-    ├── board/                   lê o board — Azure Boards, GitHub, ou nenhum
-    ├── config-wizard/           escreve o config.toml sem destruir o que ele explica
-    ├── metrics/                 projeto → atividade → step → agente, e o painel
-    ├── doctor/                  o config declara o que existe de verdade?
-    ├── ratchet/                 falha nova bloqueia, conhecida não
-    ├── outcome/                 o que aconteceu com cada achado
-    ├── profiles/                o diff toca autorização? a passada prova?
-    ├── honesty/                 `.only`, pulo estático, asserção trivial
-    ├── doc-mask/                tira CPF e CNPJ do caminho antes do contexto
-    ├── public-origin/           o servidor atrás de host público vaza o de dentro?
-    ├── orchestrator-guard/      a janela que distribui steps não faz o trabalho deles
-    ├── tree-guard/              a árvore está como antes de disparar as frentes?
-    ├── shadow-leg/              uma frente, dois modelos, a mesma chamada
-    ├── anchor/                  o hook que lembra onde a atividade está
-    ├── interfone/               o canal entre sessões de IA — outra ferramenta, por máquina
-    └── elcamargo-report/        Markdown → PDF para a fronteira humana
+├── agents/               só rodam como subagente de um step
+├── references/           o manual do ofício — o que os componentes sabem
+│   ├── fluxo/            o contrato do fluxo, partido por assunto
+│   ├── specialties/      o que cada subagente sabe da SUA frente
+│   └── rationale/        o porquê de cada skill
+└── tools/                conferência mecânica, em Python sem dependência
 ```
 
-O step 4 só é um step à parte na trilha `revisao` (conferir o trabalho de
-outra pessoa); nas demais, a conferência roda dentro do step 3.
+`python3 tools/flow-state/flow_state.py fluxo` lista os steps e as trilhas
+valendo; `ls agents tools` mostra o resto. Os números não ficam escritos aqui
+porque mudam a cada versão.
 
-Os steps 5, 7 e 10 não têm componente: são portões humanos, e quem os atravessa
-é a pessoa, rodando `avancar`.
+Os steps 5, 7 e 10 não têm componente: são portões humanos, e quem os
+atravessa é a pessoa, rodando `avancar`.
+
+**As ferramentas, por papel:**
+
+| Papel | Ferramentas |
+|---|---|
+| Estado e configuração | `flow-state`, `config-wizard`, `doctor`, `anchor`, `handoff`, `board`, `attach` |
+| Antes de especificar | `already-exists`, `briefing`, `prior-work`, `citations`, `matrix`, `figma` |
+| Travas da execução | `orchestrator-guard`, `gate-guard`, `process-guard`, `tree-guard`, `watch`, `dispatch-guard`, `shadow-leg` |
+| Conferência da entrega | `ratchet`, `honesty`, `profiles`, `outcome`, `doc-mask`, `public-origin` |
+| Medida e relatório | `metrics`, `elcamargo-report`, `audit-package` |
+| Da máquina, instalação à parte | `interfone` |
 
 `references/` é o que separa este pacote de um checklist. Cada SKILL.md diz o
 que **fazer**; as referências dizem o que **saber** — as perguntas a fazer, a
@@ -91,11 +77,10 @@ nenhuma, a escala de severidade comum a todos os revisores. É delas que vem a
 diferença entre um componente que passa nos portões e um que faz um bom
 trabalho.
 
-Onze componentes são **agent definitions**, não skills, porque nunca são
-invocados diretamente — só como subagente do step que os contém, ou da janela
-que dispara um step (`elcamargo-step-runner`). Agent não entra no contexto
-principal; skill entra. Com 20 skills você pagaria o custo de descoberta das 20
-em toda sessão.
+Os agentes são **agent definitions**, não skills, porque só rodam como subagente
+do step que os contém, ou da janela que dispara um step
+(`elcamargo-step-runner`). Agent não entra no contexto principal; skill entra, e
+cada skill a mais custa descoberta em toda sessão.
 
 ## Instalação
 
@@ -108,7 +93,7 @@ claude plugin install elcamargo-ai-flow@elcamargo
 
 Depois, no projeto, rode `/elcamargo-config`: ele detecta o board pelo host do
 `git remote`, escreve o `.agents/config.toml` e confere com o doutor. Num
-repositório sem config, a própria porta (`/elcamargo-ai-flow`) passa pela
+repositório sem config, a própria porta (`/elcamargo`) passa pela
 configuração antes: pergunta só o que o repositório não responde e termina
 propondo o grafo, a janela de contexto e os workers do projeto.
 
@@ -203,6 +188,7 @@ repositório vale `ELCAMARGO_AGENTS_DIR`.
 ```bash
 python3 tools/flow-state/test_smoke.py                  # estado
 python3 tools/flow-state/test_package.py                # coerência do pacote
+python3 tools/handoff/test_smoke.py                       # formato de passagem
 ~/.cache/elcamargo-ai-flow/venv/bin/python tools/elcamargo-report/test_smoke.py
 ```
 

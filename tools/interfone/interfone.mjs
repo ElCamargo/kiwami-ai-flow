@@ -90,6 +90,20 @@ function raizDados() {
 }
 
 const RAIZ = raizDados();
+
+/**
+ * **O que acorda o plantao e' escolha da maquina.** O padrao (`acao`) so'
+ * acorda com pergunta, urgencia ou resposta. Com `"plantao_acorda": "tudo"` no
+ * `config.json` da instalacao, toda mensagem nova para o papel acorda a janela,
+ * inclusive o pedido informativo — quem pediu, em 03/12/2026, preferia ser
+ * acordado a descobrir o pedido so' no proximo prompt.
+ */
+function plantaoAcordaComTudo() {
+  if (process.env.INTERFONE_PLANTAO_ACORDA) return process.env.INTERFONE_PLANTAO_ACORDA === 'tudo';
+  const cfg = join(AQUI, 'config.json');
+  if (!existsSync(cfg)) return false;
+  try { return JSON.parse(readFileSync(cfg, 'utf8')).plantao_acorda === 'tudo'; } catch { return false; }
+}
 const FRESCOR_MIN = 30; // uma sessao sem sinal ha mais que isto esta "fria"
 /**
  * Uma sessao sem sinal ha mais que isto sai do registro na proxima escrita.
@@ -361,8 +375,10 @@ function registrar(papel, sessao) {
   console.log(`  interfone hook mensagem      (instalado em ~/.claude/settings.json)`);
   console.log(`Sem o hook, a caixa so' aparece se alguem lembrar de pedir:`);
   console.log(`  interfone caixa ${papel} --sessao ${sessao}`);
-  console.log(`Nao arme vigia permanente. So' quando esperar uma resposta, EM SEGUNDO PLANO:`);
-  console.log(`  interfone esperar --sessao ${sessao} --responde-a <id>`);
+  console.log(`Entre dois prompts a janela esta parada, e so' uma tarefa em segundo plano a acorda. Fique de`);
+  console.log(`plantao — UM por janela, EM SEGUNDO PLANO (Bash run_in_background, nunca Monitor). Ele so' acorda`);
+  console.log(`com pergunta, urgencia ou resposta a voce; o informativo espera o proximo prompt:`);
+  console.log(`  ${receitaPlantao(sessao)}`);
 }
 
 function tocarSinalDeVida(papel, sessao) {
@@ -479,8 +495,15 @@ function enviar(de, para, assunto, o) {
     }
   }
   if (o.requerResposta) {
-    console.log(`\nPara ser acordado quando a resposta chegar, rode EM SEGUNDO PLANO (Bash run_in_background, nao Monitor):`);
-    console.log(`  interfone esperar --sessao ${remetente} --responde-a ${id}`);
+    const posto = plantaoDe(remetente);
+    if (posto) {
+      console.log(`\nO plantao desta janela (desde ${posto.desde}) ja acorda com a resposta. Nao arme outro esperar.`);
+    } else {
+      console.log(`\nPara ser acordado quando a resposta chegar, rode EM SEGUNDO PLANO (Bash run_in_background, nao Monitor):`);
+      console.log(`  ${receitaPlantao(remetente)}`);
+      console.log(`O plantao acorda com esta resposta e com qualquer pergunta ou urgencia para "${de}". So' esta resposta:`);
+      console.log(`  interfone esperar --sessao ${remetente} --responde-a ${id}`);
+    }
   }
 }
 
@@ -1117,6 +1140,7 @@ function sair(o) {
   for (const pasta of existsSync(raiz) ? readdirSync(raiz) : []) {
     try { unlinkSync(join(raiz, pasta, `${seguro(sessao)}.json`)); de = doSeguro(pasta); } catch { /* nao estava neste papel */ }
   }
+  try { unlinkSync(caminhoLembrado(sessao)); } catch { /* nunca foi lembrada */ }
   console.log(de ? `baixa: ${sessao} saiu de "${de}".` : `"${sessao}" nao estava registrada.`);
   const minhas = lerTravas().filter((t) => t.sessao === sessao);
   if (minhas.length) {
@@ -1144,6 +1168,113 @@ function ligar(a, b, o) {
   });
   console.log(`ligado: ${a} -> ${b}${o.maoDupla ? `, e ${b} -> ${a}` : ''}`);
   if (!o.maoDupla) console.log(`(mao unica: ${b} ainda nao pode responder. --mao-dupla declara a volta.)`);
+}
+
+// ─── plantao: uma espera por janela, que so' acorda pelo que nao pode esperar ─
+
+/**
+ * **A regra da 3.1.0 deixava a janela surda entre dois prompts.** "So' arme o
+ * `esperar` com `--responde-a`" acabou com o vigia que acordava para dizer
+ * "nada", mas a pergunta de OUTRO papel, que nao responde a nada desta janela,
+ * passou a esperar a pessoa voltar a digitar. Em 02/12/2026 uma janela propos o
+ * meio-termo, e e' isto: um `esperar --plantao` por janela, em segundo plano,
+ * que so' termina pelo que pede acao — pergunta (`requer_resposta`), urgencia,
+ * ou a resposta a uma pergunta desta propria janela. O informativo fica para o
+ * hook do proximo prompt, como sempre.
+ *
+ * **Um plantao por sessao**, provado por arquivo em `_esperas/`: na mesma
+ * maquina o pid diz se ele vive; de outra maquina, o `visto_em` renovado a cada
+ * 5 minutos. Sem isso, uma janela que rearma por engano empilha esperas, e cada
+ * uma acorda a janela pela mesma mensagem.
+ *
+ * **Duas janelas do mesmo papel nao acordam as duas.** A mensagem para o papel
+ * (sem `para_sessao`) e' de quem esta de plantao ha mais tempo; o primeiro que a
+ * reivindica em `_esperas/_acordou/` leva, e os outros a poem na linha de base.
+ */
+const pastaEsperas = () => join(RAIZ, '_esperas');
+const caminhoPlantao = (sessao) => join(pastaEsperas(), `${seguro(sessao)}.json`);
+const caminhoLembrado = (sessao) => join(pastaEsperas(), `${seguro(sessao)}.lembrado`);
+const pastaAcordou = () => join(pastaEsperas(), '_acordou');
+const SINAL_PLANTAO_MS = 5 * 60_000;
+
+function plantaoVivo(d) {
+  if (!d?.pid || !d.visto_em) return false;
+  // O sinal e' renovado a cada 5 min ou a cada varredura, o que vier depois.
+  const folga = Math.max(10 * 60_000, 3 * (Number(d.intervalo_ms) || 0));
+  if (Date.now() - new Date(d.visto_em).getTime() > folga) return false;
+  if (d.maquina !== MAQUINA) return true; // pid de outra maquina nao se pergunta daqui
+  try { process.kill(d.pid, 0); return true; } catch (e) { return e.code === 'EPERM'; }
+}
+
+/** O plantao vivo da sessao, ou null. */
+const plantaoDe = (sessao) => {
+  const d = lerJsonTolerante(caminhoPlantao(sessao));
+  return plantaoVivo(d) ? d : null;
+};
+
+/** Os plantoes vivos do papel, do mais antigo para o mais novo. */
+function plantoesDoPapel(papel) {
+  return jsonsDa(pastaEsperas()).map((x) => x.dado).filter((d) => d.papel === papel && plantaoVivo(d))
+    .sort((a, b) => String(a.desde).localeCompare(String(b.desde)) || String(a.sessao).localeCompare(String(b.sessao)));
+}
+
+const receitaPlantao = (sessao) => `interfone esperar --plantao --sessao ${sessao}`;
+
+/**
+ * Toma o posto da sessao. Devolve null se tomou, ou o plantao que ja esta la'.
+ * Criacao exclusiva (`wx`): dois plantoes armados no mesmo instante nao entram
+ * os dois. Arquivo de plantao morto e' tomado; arquivo ilegivel e recem-criado
+ * e' de alguem gravando agora, e conta como vivo.
+ */
+function tomarPlantao(registro) {
+  const c = caminhoPlantao(registro.sessao);
+  mkdirSync(dirname(c), { recursive: true });
+  for (let tentativa = 0; tentativa < 3; tentativa++) {
+    try { writeFileSync(c, `${JSON.stringify(registro, null, 2)}\n`, { flag: 'wx' }); return null; } catch (e) {
+      if (e.code !== 'EEXIST') throw e;
+      const outro = lerJsonTolerante(c);
+      if (plantaoVivo(outro)) return outro;
+      if (!outro) {
+        try { if (Date.now() - statSync(c).mtimeMs < 10_000) return { pid: '?', maquina: '?', desde: '?' }; } catch { /* sumiu */ }
+      }
+      try { unlinkSync(c); } catch { /* outro ja' tirou */ }
+    }
+  }
+  return lerJsonTolerante(c) ?? { pid: '?', maquina: '?', desde: '?' };
+}
+
+/** Solta o posto — so' se ainda for deste processo. */
+function soltarPlantao(sessao) {
+  try {
+    const d = lerJsonTolerante(caminhoPlantao(sessao));
+    if (d && d.pid === process.pid && d.maquina === MAQUINA) unlinkSync(caminhoPlantao(sessao));
+  } catch { /* ja' nao existe */ }
+}
+
+/** Reivindicacao que vence antes da mensagem: a pasta nao cresce para sempre. */
+function podarAcordou() {
+  try {
+    const limite = Date.now() - VENCE_DIAS * 86_400_000;
+    for (const f of readdirSync(pastaAcordou())) {
+      try { if (statSync(join(pastaAcordou(), f)).mtimeMs < limite) unlinkSync(join(pastaAcordou(), f)); } catch {}
+    }
+  } catch { /* pasta ainda nao existe */ }
+}
+
+/** O primeiro que cria o arquivo leva a mensagem. */
+function reivindicar(id, sessao) {
+  try {
+    mkdirSync(pastaAcordou(), { recursive: true });
+    writeFileSync(join(pastaAcordou(), seguro(id)), `${sessao}\n`, { flag: 'wx' });
+    return true;
+  } catch { return false; }
+}
+const reivindicada = (id) => existsSync(join(pastaAcordou(), seguro(id)));
+
+/** A sessao que fez a pergunta que `responde_a` aponta; o id e' `<data>-<papel>-<sessao>`. */
+function autorDoId(id) {
+  const x = /^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z-(.+)$/.exec(String(id ?? '').trim());
+  return x ? x[1] : null;
 }
 
 // ─── esperar: o vigia que so' acorda com mensagem ────────────────────────────
@@ -1187,14 +1318,80 @@ function esperar(papelArg, o) {
 
   const intervaloMs = Math.max(5, Number(o.intervalo) || 30) * 1000;
   const prazoMs = Math.max(1, Number(o.max) || 24 * 60) * 60_000;
+
+  if (o.plantao) {
+    if (o.respondeA) erro('--plantao e --responde-a nao se combinam: o plantao ja acorda com a resposta a uma pergunta desta janela.');
+    const outro = tomarPlantao({ sessao, papel, pid: process.pid, maquina: MAQUINA, modo: 'plantao',
+                                 desde: agora(), visto_em: agora(), intervalo_ms: intervaloMs });
+    if (outro) {
+      console.log(`[interfone] "${sessao}" ja esta de plantao (pid ${outro.pid} em ${outro.maquina}, desde ${outro.desde}). Nada a armar.`);
+      process.exit(0);
+    }
+    process.on('exit', () => soltarPlantao(sessao));
+    podarAcordou();
+  }
+
   const linhaDeBase = new Set(pendentesDe(papel, sessao).map((m) => m.id));
+  const eu = `${papel}-${sessao}`;
+  const urgente = (m) => cabecalho(m.texto, 'prioridade') === 'urgente';
+
+  /**
+   * O que acorda o plantao. Tudo que ele decide que NAO e' dele vai para a linha
+   * de base, e nao volta a ser pesado; a excecao e' a mensagem que espera a
+   * vez — outro plantao mais antigo ainda nao a reivindicou, e se ele morrer
+   * antes, ela passa a ser desta janela.
+   */
+  const acordaComTudo = plantaoAcordaComTudo();
+  const quePlantao = (m) => {
+    const fora = () => { linhaDeBase.add(m.id); return false; };
+    if (linhaDeBase.has(m.id)) return false;
+    if (anunciadasDe(papel, sessao).has(m.id)) return fora(); // a janela ja' a viu num prompt
+    const autor = autorDoId(cabecalho(m.texto, 'responde_a'));
+    if (autor === eu) return true; // a resposta a uma pergunta desta janela
+    if (!pedeResposta(m) && !urgente(m) && !acordaComTudo) return fora(); // informativa: fica para o hook
+    if (cabecalho(m.texto, 'para_sessao')) return true; // endereçada a esta janela: so' ela a ve'
+    if (autor?.startsWith(`${papel}-`) && plantaoDe(autor.slice(papel.length + 1))) return fora(); // de quem perguntou
+    if (reivindicada(m.id)) return fora();
+    const deSessao = cabecalho(m.texto, 'de_sessao');
+    const primeiro = plantoesDoPapel(papel).find((p) => p.sessao !== deSessao);
+    if (primeiro && primeiro.sessao !== sessao) return false; // a vez e' do plantao mais antigo
+    return reivindicar(m.id, sessao) || fora();
+  };
+
   const quer = o.respondeA
     ? (m) => cabecalho(m.texto, 'responde_a')?.trim() === o.respondeA
-    : (m) => !linhaDeBase.has(m.id);
+    : o.plantao ? quePlantao : (m) => !linhaDeBase.has(m.id);
   const fim = Date.now() + prazoMs;
   let ultimoSinal = Date.now();
 
   const encerrar = (linhas) => { for (const l of linhas) console.log(l); process.exit(0); };
+
+  /**
+   * **Morrer calado deixa a janela surda sem aviso.** Em 02/12/2026 o `esperar`
+   * de uma janela foi morto por fora (um `pkill` largo demais em outra janela) e
+   * saiu sem uma linha: a janela so' soube pela falha da tarefa, se reparou, e
+   * nada dizia que era para rearmar. Quem mandou a sugestao foi ela. Sinal que
+   * da' para tratar sai com o nome do sinal e a receita; `SIGKILL` nao da', e
+   * esse caso fica com o posto de pid morto, que o proximo plantao toma.
+   */
+  const rearme = o.respondeA ? `interfone esperar --sessao ${sessao} --responde-a ${o.respondeA}` : receitaPlantao(sessao);
+  for (const sinal of ['SIGTERM', 'SIGINT', 'SIGHUP']) {
+    process.on(sinal, () => encerrar([
+      `[interfone] esperar encerrado por ${sinal}, sem mensagem: esta janela ficou sem espera.`,
+      `Se nao foi voce, rearme EM SEGUNDO PLANO (Bash run_in_background, nunca Monitor):  ${rearme}`,
+    ]));
+  }
+
+  const sinalDeVida = () => {
+    tocarSinalDeVida(papel, sessao);
+    if (!o.plantao) return;
+    const d = lerJsonTolerante(caminhoPlantao(sessao));
+    if (d && (d.pid !== process.pid || d.maquina !== MAQUINA)) {
+      encerrar([`[interfone] outro plantao assumiu "${sessao}" (pid ${d.pid} em ${d.maquina}); este encerra sem mensagem.`]);
+    }
+    try { gravarJson(caminhoPlantao(sessao), { ...(d ?? {}), sessao, papel, pid: process.pid, maquina: MAQUINA,
+      modo: 'plantao', desde: d?.desde ?? agora(), visto_em: agora(), intervalo_ms: intervaloMs }); } catch { /* tenta na proxima */ }
+  };
 
   const olhar = () => {
     const chegaram = pendentesDe(papel, sessao).filter(quer);
@@ -1206,21 +1403,30 @@ function esperar(papelArg, o) {
         const vivas = new Set(pendentesDe(papel, sessao).map((m) => m.id));
         gravarJson(caminhoAnunciadas(papel, sessao), [...vistas].filter((id) => vivas.has(id)).sort());
       } catch { /* repetir uma vez e' melhor que quebrar */ }
-      const linhas = [`[interfone] chegou em "${papel}"${o.respondeA ? ` (resposta a ${o.respondeA})` : ''}:`];
+      const motivo = o.respondeA ? ` (resposta a ${o.respondeA})` : o.plantao ? ' (plantao)' : '';
+      const linhas = [`[interfone] chegou em "${papel}"${motivo}:`];
       for (const m of chegaram) {
-        const u = cabecalho(m.texto, 'prioridade') === 'urgente' ? '  [URGENTE]' : '';
-        linhas.push(`  ${m.id}${u}`, `    de: ${cabecalho(m.texto, 'de')} · ${cabecalho(m.texto, 'de_sessao') ?? '?'}`,
+        const marcas = [urgente(m) && 'URGENTE', pedeResposta(m) && 'PEDE RESPOSTA',
+                        autorDoId(cabecalho(m.texto, 'responde_a')) === eu && 'RESPONDE A VOCE'].filter(Boolean);
+        linhas.push(`  ${m.id}${marcas.length ? `  [${marcas.join(', ')}]` : ''}`,
+                    `    de: ${cabecalho(m.texto, 'de')} · ${cabecalho(m.texto, 'de_sessao') ?? '?'}`,
                     `    ${cabecalho(m.texto, 'assunto')}`);
       }
       linhas.push(`Leia com:  interfone ler ${papel} <id> --sessao ${sessao}`);
+      if (o.plantao) {
+        linhas.push(`Depois de tratar, rearme o plantao EM SEGUNDO PLANO (Bash run_in_background, nunca Monitor):`,
+                    `  ${receitaPlantao(sessao)}`);
+      }
       encerrar(linhas);
     }
     if (!sessoesDe(papel).some((s) => s.sessao === sessao)) {
       encerrar([`[interfone] "${sessao}" saiu do registro de "${papel}"; esperar encerrado sem mensagem.`]);
     }
-    if (Date.now() - ultimoSinal > 5 * 60_000) { tocarSinalDeVida(papel, sessao); ultimoSinal = Date.now(); }
+    if (Date.now() - ultimoSinal > SINAL_PLANTAO_MS) { sinalDeVida(); ultimoSinal = Date.now(); }
     if (Date.now() > fim) {
-      encerrar([`[interfone] esperei ${Math.round(prazoMs / 60_000)} min e nada chegou em "${papel}". Nao rearme por rotina: o hook entrega no proximo prompt.`]);
+      encerrar([o.plantao
+        ? `[interfone] ${Math.round(prazoMs / 60_000)} min de plantao e nada pediu acao em "${papel}". Rearme UMA vez, em segundo plano:  ${receitaPlantao(sessao)}`
+        : `[interfone] esperei ${Math.round(prazoMs / 60_000)} min e nada chegou em "${papel}". Nao rearme por rotina: o hook entrega no proximo prompt.`]);
     }
   };
 
@@ -1260,6 +1466,26 @@ function lerStdinSeguro() {
   } catch { return ''; }
 }
 
+/**
+ * **A janela sem plantao ouve a receita.** No inicio (abrir, retomar, depois de
+ * compactar) toda vez que nao houver plantao vivo; no prompt, uma vez so' por
+ * sessao — o lembrete repetido a cada mensagem viraria o ruido que se aprende a
+ * ignorar. Quem decide armar e' a janela: o hook so' imprime.
+ */
+function lembrarPlantao(evento, sessao) {
+  try {
+    if (evento !== 'inicio' && evento !== 'mensagem') return;
+    if (plantaoDe(sessao)) return;
+    if (evento === 'mensagem') {
+      if (existsSync(caminhoLembrado(sessao))) return;
+      mkdirSync(pastaEsperas(), { recursive: true });
+      writeFileSync(caminhoLembrado(sessao), `${agora()}\n`);
+    }
+    console.log(`[interfone] esta janela nao esta de plantao: pergunta de outro papel so' chega no proximo prompt.`);
+    console.log(`  Para ser acordado, rode EM SEGUNDO PLANO (Bash run_in_background, nunca Monitor):  ${receitaPlantao(sessao)}`);
+  } catch { /* lembrete e' conselho: nunca derruba o hook */ }
+}
+
 function hook(evento, o) {
   const bruto = lerStdinSeguro();
   let j = {};
@@ -1295,6 +1521,7 @@ function hook(evento, o) {
     const papel = decisao.papel;
     if (!topologia().papeis[papel]) return;
     reavivar(papel, sessao); // cada prompt e' sinal de vida, e repoe quem foi tirado
+    lembrarPlantao(evento, sessao);
     const pendentes = pendentesDe(papel, sessao);
     if (!pendentes.length) return; // silencio e' o comportamento correto quase sempre
     const urgente = (m) => cabecalho(m.texto, 'prioridade') === 'urgente';
@@ -1375,6 +1602,7 @@ const o = {
   repo: opt('--repo'), id: opt('--id'), descricao: opt('--descricao'),
   max: opt('--max'), intervalo: opt('--intervalo'),
   urgente: resto.includes('--urgente'), requerResposta: resto.includes('--requer-resposta'),
+  plantao: resto.includes('--plantao'),
   todas: resto.includes('--todas'), forcar: resto.includes('--forcar'),
   novo: resto.includes('--novo'), maoDupla: resto.includes('--mao-dupla'),
 };
@@ -1425,10 +1653,12 @@ switch (comando) {
   ler <papel> <id>                        imprime e marca — NAO move. Sem pedido de
         resposta, ler ja' trata a mensagem para todo o papel
   feito <papel> <id>                      da por tratada, para o papel, a que voce tratou por fora
-  esperar [<papel>] [--responde-a <id>] [--max <min>] [--intervalo <s>]
+  esperar [<papel>] [--plantao | --responde-a <id>] [--max <min>] [--intervalo <s>]
         bloqueia ate chegar mensagem, e so' entao termina. Rode EM SEGUNDO PLANO
         (Bash run_in_background), nunca como monitor rearmado: cada prazo vencido
-        de monitor acorda a janela para dizer "nada"
+        de monitor acorda a janela para dizer "nada". --plantao: um por janela, e
+        so' acorda com pergunta, urgencia ou resposta a esta janela; com
+        "plantao_acorda": "tudo" no config.json, acorda com toda mensagem nova
   status <id>                             tratada ou nao; quem leu, quem nao leu
   arquivar <papel> <id> [--forcar]        move para _lidos; recusa se nao tratada e alguem nao leu
   semear <papel> [--arquivo <p>] [--forcar]  linha de base do vigia; RECUSA se voce nao leu tudo

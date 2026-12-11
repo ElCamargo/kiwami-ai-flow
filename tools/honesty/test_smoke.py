@@ -8,6 +8,12 @@ quebrada — por isso metade deste arquivo são casos que ela AINDA precisa pega
 """
 from __future__ import annotations
 
+# Nenhum teste lê a camada da máquina de verdade: a pasta vem desta variável,
+# e os subprocessos a herdam (ver `tools/flow-state/config.py`).
+import os as _os, tempfile as _tempfile  # noqa: E401,E402
+_os.environ["ELCAMARGO_CONFIG_DIR"] = _tempfile.mkdtemp(prefix="elcamargo-maquina-")
+_os.environ.pop("ELCAMARGO_ORG_CONFIG", None)
+
 import contextlib
 import io
 import sys
@@ -176,6 +182,44 @@ it('chama o gateway com o documento normalizado', () => {
         H.cmd_saida(Args(saida_da_rodada=str(alvo), formato="vitest"))
     ok("achei o rodap" in buf.getvalue(),
        "e saida sem rodape e declarada, nao vira zero silencioso", buf.getvalue())
+
+    print("\nO `gates` roda a lente sozinho (3.16.0)")
+    # Era um comando que o step 8 e a frente de qualidade tinham de lembrar.
+    import json
+    import subprocess
+    fs = Path(__file__).resolve().parent.parent / "flow-state" / "flow_state.py"
+    rep = Path(tempfile.mkdtemp(prefix="honestidade-gates-")).resolve()
+    (rep / ".agents" / "atividades").mkdir(parents=True)
+    (rep / ".agents" / "config.toml").write_text(
+        '[projeto]\nnome = "t"\n\n[fluxo]\nsegundos_de_step_relampago = 0\n\n'
+        '[gates]\ntest = "python3 -c \\"print(\'Tests  3 passed | 2 skipped (5)\')\\""\n',
+        encoding="utf-8")
+    (rep / "a.test.ts").write_text(
+        "it.only('a', () => { expect(x).toBe(1) })\n", encoding="utf-8")
+    for cmd in (["git", "init", "-q"], ["git", "add", "-A"],
+                ["git", "-c", "user.email=t@t", "-c", "user.name=t",
+                 "commit", "-qm", "b"]):
+        subprocess.run(cmd, cwd=rep, capture_output=True)
+
+    def fsr(*a):
+        return subprocess.run([sys.executable, str(fs), *a], cwd=rep,
+                              capture_output=True, text=True,
+                              encoding="utf-8", errors="replace")
+    fsr("iniciar", "H", "--titulo", "T", "--trilha", "curta")
+    r = fsr("gates", "H")
+    arq = rep / ".agents" / "atividades" / "H-gates" / "honestidade.json"
+    dado = json.loads(arq.read_text(encoding="utf-8")) if arq.is_file() else {}
+    ok(dado.get("testes", {}).get("only") == 1,
+       "o `gates` varre os testes e acha o `.only`", r.stdout[-500:])
+    ok((dado.get("saida") or {}).get("nao_rodaram") == 2,
+       "e conta no log do `test` os casos que não rodaram", r.stdout[-500:])
+    ok(dado.get("procedencia") == "estrutural" and r.returncode == 0,
+       "como procedência `estrutural`: não reprova o portão sozinho",
+       r.stdout[-500:])
+    c = fsr("gates", "H", "--conferir")
+    ok(c.returncode == 0 and "] honestidade:" not in c.stdout,
+       "e o `--conferir` não confunde o arquivo da lente com um portão",
+       c.stdout[-400:])
 
     print()
     if falhas:

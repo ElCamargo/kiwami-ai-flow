@@ -38,7 +38,28 @@ import urllib.request
 from pathlib import Path
 
 API = "https://api.figma.com"
-CAMINHO_TOKEN = Path.home() / ".config" / "elcamargo-ai-flow" / "figma-token"
+
+
+def _pasta_da_maquina() -> Path:
+    """A pasta da camada da máquina, pela MESMA regra do `config.py`.
+
+    Importada, e não copiada: o token mora ao lado do `config.toml` da
+    máquina, e se a regra mudasse num lugar só, esta ferramenta procuraria o
+    token onde ele não está. Sem o pacote ao lado (cópia solta), vale o
+    lugar de sempre.
+    """
+    try:
+        pasta = str(Path(__file__).resolve().parents[1] / "flow-state")
+        if pasta not in sys.path:
+            sys.path.insert(0, pasta)
+        import config  # noqa: PLC0415
+        return config.pasta_da_maquina()
+    except Exception:  # noqa: BLE001
+        bruto = os.environ.get("ELCAMARGO_CONFIG_DIR", "").strip()
+        return Path(bruto).expanduser() if bruto else Path.home() / ".config" / "elcamargo-ai-flow"
+
+
+CAMINHO_TOKEN = _pasta_da_maquina() / "figma-token"
 LIMITE_RESUMO = 400
 
 

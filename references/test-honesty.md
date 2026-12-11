@@ -24,6 +24,9 @@ eram verdadeiras. A decisão foi tomada em cima da primeira.
 | O arquivo que simula o próprio módulo que testa | O que passa é o dublê. Trocar a implementação por `return null` não quebraria este teste |
 | Quantos **não rodaram** na rodada | "Passaram, 0 falharam" é verdade e não é a história inteira |
 
+O `flow_state.py gates` roda as duas e grava `<id>-gates/honestidade.json`. À
+mão, só quando ele não rodou:
+
 ```bash
 python3 $PACOTE/tools/honesty/honesty.py testes --raiz .
 python3 $PACOTE/tools/honesty/honesty.py saida --formato vitest -
@@ -81,3 +84,12 @@ contexto para o portão humano.
 
 O número de casos que não rodaram vai ao **portão 10** junto da distribuição de
 destinos e do tamanho da catraca. Quem decide tem direito aos três.
+
+## Quando o projeto declara a ferramenta
+
+Com `[gates] mutacao` declarado (Stryker com `thresholds.break`, por exemplo),
+a mutação deixa de depender de a frente de qualidade lembrar de fazê-la: o
+step 8 roda o portão, e o `gate:mutacao` vermelho segura a passagem ao 9 como
+qualquer outro. A ferramenta gera mutantes de operador; a mutação de
+comportamento, aquela que quebra a regra do requisito, continua sendo da
+frente, à mão. Ver `references/specialties/test-and-quality.md`.

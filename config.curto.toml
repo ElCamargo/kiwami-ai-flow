@@ -1,0 +1,58 @@
+# Config do projeto para o Elcamargo AI Flow: só o que trava o fluxo se faltar.
+#
+# Tudo que não está aqui vale o padrão do pacote, e o padrão roda. A lista
+# completa, com a explicação de cada chave, mora em `config.example.toml`, na
+# raiz do pacote. Para ligar uma delas, não copie de lá à mão:
+#
+#   python3 <pacote>/tools/config-wizard/configure.py definir <chave> <valor>
+#
+# ele traz a chave com a explicação junto. Ou rode `/elcamargo-config`, que
+# pergunta só o que o repositório não responde sozinho.
+#
+# Valor vazio ("" ou []) não declara: é a forma de dizer "ainda não sei".
+# `python3 <pacote>/tools/flow-state/config.py ver` mostra o valor efetivo de
+# cada chave e de onde ele veio.
+
+[projeto]
+# O `install.sh` preenche `nome` com o nome do repositório.
+nome = ""
+descricao = ""
+
+[board]
+# De onde o step 1 lê o card: "azure", "github" ou "nenhum" (texto colado).
+# Vazio = "nenhum".
+tipo = ""
+org = ""
+# Azure: o projeto dentro da organização. GitHub: não usado.
+projeto = ""
+# GitHub: o repositório. Azure: não usado.
+repo = ""
+
+[git]
+# Skill de Git própria do projeto, se houver. Vazio = comportamento do pacote.
+skill = ""
+
+[docs]
+# Onde as SDDs vivem. Preencha quando a pasta existir.
+specs = ""
+# Documentos que toda skill lê antes de decidir. Só o que EXISTE.
+convencoes = []
+adrs = ""
+
+[stack]
+# Sem isto os steps 8 e 9 revisam sem saber a linguagem.
+linguagens = []
+runtime = ""
+frameworks = []
+
+[gates]
+# O que o step 8 roda antes de entregar. Um de cada vez, conforme o script
+# existir: portão declarado que não roda reprova por motivo fora do diff.
+lint = ""
+test = ""
+build = ""
+
+[frontend]
+# Onde ficam os componentes reusáveis. O step 6 desenha a partir deles.
+componentes = ""
+tokens = ""

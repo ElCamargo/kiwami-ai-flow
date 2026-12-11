@@ -32,11 +32,12 @@ sys.path.insert(0, str(Path(__file__).parent.resolve()))
 from flow_state import (FlowStateError, raiz_de_trabalho, raiz_do_projeto,  # noqa: E402
                         raiz_do_projeto, resolve_agents_dir)
 
-# O token de leitura do Figma. Mesmo caminho que `tools/figma/figma.py` usa —
-# declarado aqui de novo de propósito: este módulo não importa aquele, e uma
-# constante duplicada é mais barata que um import que amarra a detecção à
-# ferramenta detectada.
-CAMINHO_TOKEN_FIGMA = Path.home() / ".config" / "elcamargo-ai-flow" / "figma-token"
+# O token de leitura do Figma, na pasta da camada da máquina — a mesma que
+# `tools/figma/figma.py` usa, pela mesma função do `config.py`. Este módulo
+# não importa aquele: um import amarraria a detecção à ferramenta detectada.
+from config import pasta_da_maquina  # noqa: E402
+
+CAMINHO_TOKEN_FIGMA = pasta_da_maquina() / "figma-token"
 
 # Figma MCP read-tool budgets, by seat. From the official rate-limit table.
 # Valem para o MCP, que é o caminho da ESCRITA. A leitura por REST não passa

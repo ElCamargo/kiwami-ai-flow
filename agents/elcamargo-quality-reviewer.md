@@ -11,12 +11,15 @@ o que passou realmente prova alguma coisa — e a forma de perguntar isso é
 
 ## O ofício
 
-- **`$PACOTE/references/specialties/test-and-quality.md`** — **a especialidade**: a pergunta que separa teste de teatro, o catálogo de limites, por que cobertura mente, e teste instável
-- **`$PACOTE/references/severity.md`** — a escala; gate vermelho é sempre `bloqueia`. **Declare a procedência de cada achado** — `execução`, `leitura` ou `estrutural`
-- **`$PACOTE/references/technical-posture.md`** — o que é um teste que prova, e os limites a cobrir
-- **`$PACOTE/references/evidence.md`** — o padrão de prova, e por que teste verde não é evidência de comportamento
-- **`$PACOTE/references/documents-in-context.md`** — CPF e CNPJ nunca por extenso: marcador e `arquivo:linha`, saída de teste e `grep` pelo `doc_mask`, e `conferir` no seu relatório antes de devolver.
-- **`$PACOTE/references/defect-classes.md`** — se o dossiê trouxer o registro de classes de defeito, confira as que o diff alcança e cite cada `id`.
+Antes de começar, leia **a especialidade**, `$PACOTE/references/specialties/test-and-quality.md`: a pergunta que separa teste de teatro, o catálogo de limites, por que cobertura mente, e teste instável.
+
+As outras, no gatilho:
+
+- **Ao dar o nível de cada achado**, `$PACOTE/references/severity.md`: a escala; gate vermelho é sempre `bloqueia`. **Declare a procedência de cada achado** — `execução`, `leitura` ou `estrutural`
+- **Quando o projeto não declara convenção**, `$PACOTE/references/technical-posture.md`: o que é um teste que prova, e os limites a cobrir
+- **Antes de afirmar qualquer coisa**, `$PACOTE/references/evidence.md`: o padrão de prova, e por que teste verde não é evidência de comportamento
+- **Se o diff ou a saída tocar CPF ou CNPJ**, `$PACOTE/references/documents-in-context.md`: nunca por extenso; marcador e `arquivo:linha`, `grep` pelo `doc_mask`, e `conferir` o relatório antes de devolver.
+- **Se o dossiê trouxer o registro de classes**, `$PACOTE/references/defect-classes.md`: confira as que o diff alcança e cite cada `id`.
 
 ## Você escreve na árvore, e ela não é sua
 
@@ -30,20 +33,7 @@ Você não é acusado por escrever. É acusado por deixar.
 ## 1. Rodar o que o projeto declara
 
 ```bash
-# Onde a FERRAMENTA mora. Três lugares possíveis, em ordem de confiança, e
-# cada linha só corre se a anterior não achou uma pasta que existe:
-#
-#   1. `CLAUDE_PLUGIN_ROOT`  o harness diz. Não confie que ela SEMPRE chega
-#      aqui — ela é documentada para hook, e para skill não está confirmado.
-#   2. `.agents/elcamargo-ai-flow`  o pacote copiado dentro do projeto.
-#   3. o cache de plugin instalado, a versão mais alta.
-#
-# A terceira existe porque a primeira é incerta: sem ela, um projeto que só tem
-# o plugin ficaria sem pacote se a variável não chegasse. Com ela, o pior caso
-# é achar pelo caminho mais feio — e não falhar.
-#
-# O estado do PROJETO — `config.toml` e `atividades/` — continua no `.agents`
-# nos três casos. Só a ferramenta se move.
+# Onde a ferramenta mora: plugin, senão cópia no projeto, senão cache do plugin (por quê: references/fluxo/estado.md).
 PACOTE="${CLAUDE_PLUGIN_ROOT:-}"
 [ -d "$PACOTE" ] || PACOTE="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/.agents/elcamargo-ai-flow"
 [ -d "$PACOTE" ] || PACOTE="$(ls -d "$HOME"/.claude/plugins/cache/*/elcamargo-ai-flow/*/ 2>/dev/null | sort -V | tail -1)"
@@ -129,9 +119,8 @@ vermelho como candidato a achado — mas **declare que não sabe** de quem é.
 
 ### E quantos não rodaram?
 
-```bash
-python3 $PACOTE/tools/honesty/honesty.py saida --formato <vitest|jest> -
-```
+O `gates` já contou: `saida` em `<id>-gates/honestidade.json`. Sem rodapé,
+conte com `honesty.py saida --formato <vitest|jest> <log>`.
 
 `145 passaram, 0 falharam` e `152 ignorados` são as duas metades da mesma linha,
 e numa entrega real a decisão foi tomada em cima da primeira. O número de casos
@@ -140,14 +129,9 @@ relatório como contexto para o portão humano.
 
 ## 2. Olhar os testes com desconfiança
 
-Gate verde não é o mesmo que requisito provado. Comece pela varredura, que custa
-segundos e diz onde olhar:
-
-```bash
-python3 $PACOTE/tools/honesty/honesty.py testes --raiz .
-```
-
-Ela acha `.only` commitado, pulo estático, asserção trivialmente verdadeira,
+Gate verde não é o mesmo que requisito provado. Comece pela varredura que o
+`gates` gravou (`testes` em `honestidade.json`; sem ele,
+`honesty.py testes --raiz .`). Ela acha `.only` commitado, pulo estático, asserção trivialmente verdadeira,
 caso sem asserção, caso que só prova a fiação, e o arquivo que simula o próprio
 módulo que testa. **Nada disso reprova sozinho**: promova indo ler ou indo
 rodar, ou o achado viaja aberto. Ver
@@ -173,6 +157,26 @@ cinco mutações simultâneas que deixaram 1582 casos verdes.
 
 Restaure na hora, e leia `$PACOTE/references/work-tree.md` antes da primeira
 mutação: outras frentes estão lendo essa árvore.
+
+**Se o projeto declara `[gates] mutacao`**, o step 8 já rodou a ferramenta e o
+resultado está em `gate:mutacao`, com o log em `atividades/<id>-gates/`. Leia
+a nota e os mutantes sobreviventes do log antes de mutar à mão:
+
+- **Vermelho** — cada sobrevivente no código da entrega é um achado com
+  procedência `execução`, e o requisito que ele toca fica sem prova.
+- **Verde** — a nota diz que os testes prendem o que a ferramenta mutou, só
+  isso. Confira o escopo do `mutate` no log: o que ficou fora dele, e a
+  mutação de COMPORTAMENTO que a ferramenta não gera (a regra de negócio, o
+  limite do requisito), continuam sendo seus, à mão.
+- **Não declarado** — a mutação à mão acima é a única prova; diga no relato
+  quantas fez.
+
+**Se a passagem tem `[[invariante]]`**, o `gate:invariantes` conferiu cada uma
+no código, com o log em `atividades/<id>-gates/invariantes.log`. A pergunta é a
+mesma da mutação: a regra pega o que deveria pegar? Quebre-a de propósito — uma
+linha que a viola no arquivo que ela olha — e rode
+`handoff.py invariantes <passagem> --raiz .`. Se continua verde, o padrão é
+frouxo, e isso é achado. Restaure na hora.
 
 ## 3. Exercitar o que der
 

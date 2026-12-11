@@ -32,6 +32,7 @@ Hoje o harness pergunta sozinho. Tres hooks globais, em `~/.claude/settings.json
 | Evento | O que acontece |
 | --- | --- |
 | `SessionStart` | descobre o papel do repositorio e **manda o assistente perguntar** se voce quer entrar |
+| `SessionStart` (ja dentro) | sem plantao vivo, imprime a receita do `esperar --plantao` (3.5.0) |
 | `UserPromptSubmit` | entrega as mensagens novas, e renova o sinal de vida |
 | `SessionEnd` | da baixa da sessao |
 
@@ -57,7 +58,17 @@ decisao gravada, entrar ou recusar. Assim o esquecimento custa uma mensagem, e
 nao a sessao inteira.
 
 A **entrega da caixa**, essa sim, e' mecanismo: chega a cada mensagem sua, sem
-ninguem lembrar de rodar nada.
+ninguem lembrar de rodar nada. **So' a cada mensagem sua:** a janela parada nao
+acorda quando chega coisa nova. Quem precisa acordar sozinha deixa um
+`interfone esperar` em segundo plano (ver "Esperar resposta").
+
+**Subagente nao e' a janela (3.4.1).** Um subagente chega aos hooks com o mesmo
+`session_id` da janela que o abriu, e o harness dispara `SessionStart` dentro
+dele quando o contexto dele compacta. Em 01/12/2026 isso entregou ao subagente
+do step 8 uma mensagem que era da janela, e a marcou como anunciada: no prompt
+seguinte a janela so' viu "ja listadas nesta sessao". Hoje o hook se cala
+quando a entrada traz `agent_id` (ou o transcript esta' em `subagents/`): nao
+entrega, nao marca, nao da baixa.
 
 **A janela parada nao acorda quando chega coisa nova.** A entrega acontece no
 proximo prompt, e sem prompt nao ha entrega. Quem precisa acordar sozinha deixa
@@ -193,7 +204,7 @@ lista para ler, alterar e regravar.
 
 ## Esperar resposta — e nunca vigia permanente (3.1.0)
 
-    interfone esperar [<papel>] --sessao <s> [--responde-a <id>] [--max <min>] [--intervalo <s>]
+    interfone esperar [<papel>] --sessao <s> [--plantao | --responde-a <id>] [--max <min>] [--intervalo <s>]
 
 **O vigia permanente custava mais que a mensagem.** O assistente so' volta a agir
 com um prompt seu ou quando uma tarefa de fundo **termina**. Um `Monitor` tem
@@ -220,10 +231,65 @@ A cada 5 minutos renova o sinal de vida da sessao.
 **Rode em segundo plano, como tarefa de fundo — nunca como `Monitor`.** Tarefa de
 fundo acorda a janela uma vez, quando termina; e termina so' com mensagem.
 
-**A regra pratica:** quem envia com `--requer-resposta` recebe a receita pronta do
-`esperar --responde-a`. Fora disso **nao se arma espera nenhuma** — o hook ja'
-entrega a caixa a cada prompt, e mensagem que chega com a janela parada espera
-o proximo prompt sem se perder.
+**A regra pratica da 3.1.0** era: quem envia com `--requer-resposta` recebe a
+receita do `esperar --responde-a`, e fora disso nao se arma espera nenhuma. Ela
+deixava a janela surda entre dois prompts para a pergunta de OUTRO papel — que
+nao responde a nada desta janela. A 3.5.0 a troca pelo plantao.
+
+## Plantao: uma espera por janela, que so' acorda pelo que pede acao (3.5.0)
+
+    interfone esperar --plantao --sessao <s>
+
+Rodado **em segundo plano** (Bash `run_in_background`, nunca `Monitor`), o
+plantao e' o `esperar` com outro criterio. Ele termina so' com:
+
+- **pergunta** — mensagem com `requer_resposta: sim`;
+- **urgencia** — `--urgente`;
+- **resposta a esta janela** — `responde_a` apontando uma mensagem que ela mandou,
+  mesmo que a resposta seja informativa.
+
+**O informativo nao acorda:** fica para o hook do proximo prompt, como sempre. O
+que a janela ja' viu num prompt (`anunciadas`) tambem nao.
+
+**Para o informativo acordar tambem (3.6.0),** ponha `"plantao_acorda": "tudo"`
+no `~/.interfone/config.json` (ou `INTERFONE_PLANTAO_ACORDA=tudo` no ambiente).
+Vale para todas as janelas da maquina: toda mensagem nova para o papel acorda o
+plantao, com a mesma regra de quem leva a vez entre duas janelas do papel. O que
+a janela ja' viu num prompt continua sem acordar. Sem a chave, o criterio acima.
+
+**Um plantao por janela.** O posto fica em `_esperas/<sessao>.json`, criado de
+forma exclusiva. Na mesma maquina, o pid diz se o plantao vive; de outra, o
+`visto_em`, renovado a cada 5 minutos. Um segundo `esperar --plantao` da mesma
+janela sai na hora dizendo que ja ha plantao. Posto de processo morto e' tomado.
+Ao acordar, ao vencer o `--max` e ao receber `SIGTERM`/`SIGINT`/`SIGHUP`, o
+plantao solta o posto.
+
+**Nenhum `esperar` morre calado (3.5.1).** Encerrado por `SIGTERM`, `SIGINT` ou
+`SIGHUP` — plantao, `--responde-a` ou comum —, ele imprime o nome do sinal e a
+receita para rearmar, e a janela acordada pelo fim da tarefa sabe o que fazer.
+Antes saia sem uma linha, e a janela ficava surda sem saber. `SIGKILL` nao da'
+para tratar: o posto fica com pid morto, e o proximo plantao o toma.
+
+**Duas janelas do mesmo papel nao acordam as duas.** Mensagem para o papel (sem
+`para_sessao`) e' do plantao vivo mais antigo, sem contar o de quem a enviou.
+Quem acorda a reivindica em `_esperas/_acordou/`; os outros a poem na linha de
+base. Se o mais antigo morrer antes de reivindicar, a vez passa ao seguinte.
+Resposta a pergunta de outra janela do papel que esta de plantao e' dela.
+
+**Quem diz para armar:**
+
+- o `entrar`/`registrar` imprime a receita;
+- o hook de **inicio** (abrir, retomar, compactar) a repete sempre que a janela
+  que entrou nao tiver plantao vivo;
+- o hook de **mensagem** a lembra **uma vez** por sessao (`_esperas/<sessao>.lembrado`,
+  apagado no `sair`) — a cada prompt viraria ruido;
+- o `enviar --requer-resposta` diz que o plantao ja cobre a resposta, quando ha
+  um; sem plantao, da' a receita dele e a do `--responde-a`.
+
+Ao acordar, o plantao imprime a receita para **rearmar depois de tratar**. Ao
+vencer o `--max`, pede para rearmar **uma vez** — diferente do `esperar` comum,
+que pede para nao rearmar. O `esperar --responde-a` continua existindo para
+quem quer so' uma resposta, e nao se combina com `--plantao`.
 
 ### `semear` e o vigia antigo
 
