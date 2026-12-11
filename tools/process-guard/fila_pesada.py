@@ -20,14 +20,14 @@ A regra de limitar workers e rodar uma suíte por vez já estava escrita em
 suíte de 19/10 rodou sem limite do mesmo jeito. Esta ferramenta é a parte de
 código, em três peças:
 
-1. **A fila.** Uma trava de arquivo da máquina inteira (`~/.elcamargo`),
+1. **A fila.** Uma trava de arquivo da máquina inteira (`~/.kiwami`),
    pedida por `flock`. Vale entre frentes e entre sessões, porque o arquivo é
    um só. O kernel solta a trava quando o processo morre, então não sobra fila
    presa de janela fechada no meio. Desde 2.82.0 são duas raias, uma trava
    cada: a curta (build, `tsc`) e a longa (teste, e2e, runner de QA, e o que a
    fila não reconhece). Um comando de cada, no máximo.
 2. **O portão de swap.** Com a vez na mão, antes de rodar, lê o swap em uso.
-   Acima de `ELCAMARGO_SWAP_TETO_GB` (padrão 4) recusa, para o pico ficar
+   Acima de `KIWAMI_SWAP_TETO_GB` (padrão 4) recusa, para o pico ficar
    perto dos 5 GB que o mantenedor pediu como teto. Cada limite também pode
    morar em `[recursos.memoria]` da camada da máquina; a variável vence.
 3. **O gancho.** Recusa o comando pesado que chega ao Bash fora da fila, e o
@@ -59,7 +59,7 @@ afundar. Um build pesado de verdade (`next build` de monorepo) pode passar de
 **Que swap baixo é máquina folgada.** O macOS não devolve o swap sozinho
 quando a pressão passa: depois de um pico, o número pode ficar alto por horas
 com a máquina ociosa. O portão vai recusar nesse caso também, e a decisão de
-seguir é da pessoa (`ELCAMARGO_SWAP_FORCAR=1`).
+seguir é da pessoa (`KIWAMI_SWAP_FORCAR=1`).
 
 Stdlib only.
 """
@@ -93,7 +93,7 @@ ESPERA_PADRAO_S = 300
 SAIDA_RECUSADA = 75
 # Quem já está com a vez não pede de novo. Sem isto, um comando da fila que
 # chama a fila por dentro esperaria por ele mesmo até a espera estourar.
-DONO = "ELCAMARGO_FILA_DONO"
+DONO = "KIWAMI_FILA_DONO"
 
 # ------------------------------------------------------------- o que é pesado
 
@@ -502,7 +502,7 @@ def medir(amostra_s: float = 3.0) -> dict:
 
     `None` em cada campo que não deu para medir. Uma lacuna não vira zero.
     """
-    falsa = os.environ.get("ELCAMARGO_FILA_MEDIDA_TESTE")
+    falsa = os.environ.get("KIWAMI_FILA_MEDIDA_TESTE")
     if falsa:
         # Só a fumaça usa. Sem isto, testar a recusa exigiria travar a
         # máquina de verdade.
@@ -529,7 +529,7 @@ def _numero(nome: str, padrao: float) -> float:
     """Um limite da fila: a variável, senão `[recursos.memoria]`, senão o padrão.
 
     A chave do config é o nome da variável sem o prefixo, em minúsculas
-    (`ELCAMARGO_SWAP_TETO_GB` → `recursos.memoria.swap_teto_gb`). O lugar dela é
+    (`KIWAMI_SWAP_TETO_GB` → `recursos.memoria.swap_teto_gb`). O lugar dela é
     a camada da máquina, porque a memória é do computador e não do projeto;
     a variável continua vencendo, para a decisão de uma janela só.
     """
@@ -539,11 +539,11 @@ def _numero(nome: str, padrao: float) -> float:
             return float(bruto)
         except ValueError:
             return padrao
-    valor = _do_config("recursos.memoria." + nome.removeprefix("ELCAMARGO_").lower())
+    valor = _do_config("recursos.memoria." + nome.removeprefix("KIWAMI_").lower())
     if isinstance(valor, (int, float)) and not isinstance(valor, bool):
         return float(valor)
     if valor is not None:
-        print(f"[elcamargo] aviso: `{valor!r}` não é número; {nome} fica em {padrao}.",
+        print(f"[kiwami] aviso: `{valor!r}` não é número; {nome} fica em {padrao}.",
               file=sys.stderr)
     return padrao
 
@@ -563,15 +563,15 @@ def _do_config(chave: str):
 
 
 def teto_gb() -> float:
-    return _numero("ELCAMARGO_SWAP_TETO_GB", TETO_SWAP_PADRAO_GB)
+    return _numero("KIWAMI_SWAP_TETO_GB", TETO_SWAP_PADRAO_GB)
 
 
 def _ativo_mb_s() -> float:
-    return _numero("ELCAMARGO_SWAP_ATIVO_MB_S", ATIVO_MB_S_PADRAO)
+    return _numero("KIWAMI_SWAP_ATIVO_MB_S", ATIVO_MB_S_PADRAO)
 
 
 def _folga_minima() -> float:
-    return _numero("ELCAMARGO_FOLGA_MIN_PCT", FOLGA_MIN_PADRAO)
+    return _numero("KIWAMI_FOLGA_MIN_PCT", FOLGA_MIN_PADRAO)
 
 
 def descrever_medida(m: dict) -> str:
@@ -629,7 +629,7 @@ def _memoria_mod():
     """O `memoria.py` ao lado deste arquivo, ou `None`."""
     import importlib.util
     arquivo = Path(__file__).with_name("memoria.py")
-    spec = importlib.util.spec_from_file_location("elcamargo_memoria", arquivo)
+    spec = importlib.util.spec_from_file_location("kiwami_memoria", arquivo)
     if spec is None or spec.loader is None:
         return None
     mod = importlib.util.module_from_spec(spec)
@@ -664,8 +664,8 @@ class Recusa(Exception):
 
 
 def pasta() -> Path:
-    return Path(os.environ.get("ELCAMARGO_FILA_DIR")
-                or Path.home() / ".elcamargo")
+    return Path(os.environ.get("KIWAMI_FILA_DIR")
+                or Path.home() / ".kiwami")
 
 
 def _trancar(fd: int) -> bool:
@@ -783,10 +783,10 @@ def conferir_memoria() -> str:
     leitura = descrever_medida(m) + (f" — {obs}" if obs else "")
     if not motivo:
         return leitura
-    if os.environ.get("ELCAMARGO_SWAP_FORCAR") == "1":
-        return f"{leitura} — {motivo}; seguindo por ELCAMARGO_SWAP_FORCAR=1"
+    if os.environ.get("KIWAMI_SWAP_FORCAR") == "1":
+        return f"{leitura} — {motivo}; seguindo por KIWAMI_SWAP_FORCAR=1"
     linhas = [
-        f"[elcamargo] Recusado: {motivo}.",
+        f"[kiwami] Recusado: {motivo}.",
         f"  Leitura: {leitura}.",
         "  Comando pesado assim é como o Mac de 16 GB travou em 19/10/2026, com",
         "  14,5 GB de swap. Os maiores processos agora:",
@@ -794,7 +794,7 @@ def conferir_memoria() -> str:
         "",
         f"  A leitura inteira, com o Docker: python3 {Path(__file__).resolve()} memoria",
         "  Não contorne sozinho. Diga à pessoa o que está ocupando a memória e",
-        "  pergunte. Seguir mesmo assim é decisão dela, com ELCAMARGO_SWAP_FORCAR=1.",
+        "  pergunte. Seguir mesmo assim é decisão dela, com KIWAMI_SWAP_FORCAR=1.",
     ]
     raise Recusa("\n".join(linhas))
 
@@ -808,8 +808,8 @@ class Vigia:
     própria criou, pelo PID do filho: nunca por nome.
 
     Derruba quando duas leituras seguidas mostram o swap crescendo mais de
-    `ELCAMARGO_SWAP_CRESCIMENTO_GB` desde a entrada E mexendo agora, ou a
-    folga abaixo de `ELCAMARGO_FOLGA_CRITICA_PCT`.
+    `KIWAMI_SWAP_CRESCIMENTO_GB` desde a entrada E mexendo agora, ou a
+    folga abaixo de `KIWAMI_FOLGA_CRITICA_PCT`.
     """
 
     def __init__(self, filho: subprocess.Popen):
@@ -829,9 +829,9 @@ class Vigia:
         self._linha.join(timeout=15)
 
     def _olhar(self) -> None:
-        intervalo = _numero("ELCAMARGO_VIGIA_S", VIGIA_S_PADRAO)
-        crescimento = _numero("ELCAMARGO_SWAP_CRESCIMENTO_GB", CRESCIMENTO_GB_PADRAO)
-        critica = _numero("ELCAMARGO_FOLGA_CRITICA_PCT", FOLGA_CRITICA_PADRAO)
+        intervalo = _numero("KIWAMI_VIGIA_S", VIGIA_S_PADRAO)
+        crescimento = _numero("KIWAMI_SWAP_CRESCIMENTO_GB", CRESCIMENTO_GB_PADRAO)
+        critica = _numero("KIWAMI_FOLGA_CRITICA_PCT", FOLGA_CRITICA_PADRAO)
         inicio = medir(amostra_s=0)["swap_usado"]
         ruins = 0
         while not self._parar.wait(intervalo):
@@ -855,7 +855,7 @@ class Vigia:
                 return
 
     def _derrubar(self) -> None:
-        print(f"[elcamargo] VIGIA: derrubando o comando (pid {self.filho.pid}): "
+        print(f"[kiwami] VIGIA: derrubando o comando (pid {self.filho.pid}): "
               f"{self.motivo}. Leitura: {self.pior}.", file=sys.stderr, flush=True)
         for sinal, espera in ((signal.SIGTERM, 10), (getattr(signal, "SIGKILL", None), 5)):
             if sinal is None or self.filho.poll() is not None:
@@ -875,7 +875,7 @@ class Vigia:
 
 def motivo_da_vigia(vigia: "Vigia") -> str:
     return "\n".join([
-        f"[elcamargo] Interrompido pela vigia: {vigia.motivo}.",
+        f"[kiwami] Interrompido pela vigia: {vigia.motivo}.",
         f"  Leitura: {vigia.pior}.",
         "  O comando NÃO terminou: o resultado dele não vale como vermelho nem",
         "  como verde. Diminua os workers, ou rode uma parte da suíte, e diga à",
@@ -910,13 +910,13 @@ def vez(comando: str, espera_s: float = ESPERA_PADRAO_S, raia: str = "longa"):
             avisou = False
             while not _trancar(fd):
                 if not avisou:
-                    print(f"[elcamargo] Na raia {raia} atrás de "
+                    print(f"[kiwami] Na raia {raia} atrás de "
                           f"{_descrever(_quem_esta(raia))}.",
                           file=sys.stderr, flush=True)
                     avisou = True
                 if time.monotonic() >= limite:
                     raise Recusa(
-                        f"[elcamargo] A vez não veio em {espera_s:.0f}s na raia {raia}: "
+                        f"[kiwami] A vez não veio em {espera_s:.0f}s na raia {raia}: "
                         f"{_descrever(_quem_esta(raia))} continua rodando.\n"
                         "  Tente de novo quando ele terminar. Não rode por fora da\n"
                         "  fila: dois comandos pesados juntos é o que trava a máquina.")
@@ -953,7 +953,7 @@ def cmd_rodar(argv: list[str], espera_s: float, raia: str | None = None) -> int:
             raia = "longa"
     try:
         with vez(texto, espera_s, raia) as leitura:
-            print(f"[elcamargo] Com a vez na raia {raia}: {leitura}.",
+            print(f"[kiwami] Com a vez na raia {raia}: {leitura}.",
                   file=sys.stderr, flush=True)
             # Grupo próprio: é o que a vigia derruba inteiro, com os workers
             # do jest juntos, sem tocar em mais nada.
@@ -976,7 +976,7 @@ def cmd_rodar(argv: list[str], espera_s: float, raia: str | None = None) -> int:
     if vigia.motivo:
         print(motivo_da_vigia(vigia), file=sys.stderr)
         return SAIDA_RECUSADA
-    print(f"[elcamargo] Fim, saída {codigo}; {descrever_medida(medir(1.0))}.",
+    print(f"[kiwami] Fim, saída {codigo}; {descrever_medida(medir(1.0))}.",
           file=sys.stderr)
     return codigo
 
@@ -1050,7 +1050,7 @@ def cmd_portao() -> int:
     modelo. Não reescreve o comando: reescrever com `allow` pularia a
     permissão da pessoa para o comando inteiro, e não só para a fila.
     """
-    if os.environ.get("ELCAMARGO_FILA_PESADA") == "desligada":
+    if os.environ.get("KIWAMI_FILA_PESADA") == "desligada":
         return 0
     evento = _ler_evento()
     if evento.get("tool_name") != "Bash":
@@ -1066,7 +1066,7 @@ def cmd_portao() -> int:
     linhas = []
     if fora:
         linhas += [
-            "[elcamargo] Comando pesado fora da fila: "
+            "[kiwami] Comando pesado fora da fila: "
             + ", ".join(f"`{a['rotulo']}`" for a in fora) + ".",
             "  Na máquina roda um comando pesado por raia (teste numa, build na",
             "  outra), entre frentes e entre sessões, e só com a memória folgada.",
@@ -1154,13 +1154,13 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
-    if not os.environ.get("ELCAMARGO_FILA_SALTOU"):
+    if not os.environ.get("KIWAMI_FILA_SALTOU"):
         try:
             _nova = mais_nova()
         except Exception:  # noqa: BLE001
             _nova = None
         if _nova:
-            os.environ["ELCAMARGO_FILA_SALTOU"] = str(_nova)
+            os.environ["KIWAMI_FILA_SALTOU"] = str(_nova)
             os.execv(sys.executable, [sys.executable, str(_nova), *sys.argv[1:]])
     for _fluxo in (sys.stdout, sys.stderr):
         if hasattr(_fluxo, "reconfigure"):

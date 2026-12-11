@@ -88,4 +88,4 @@ código, escrito por outra pessoa?** Se sim, é classe.
 Classe que depende do build de produção atrás do host público, como a do
 1093, tem conferência por ferramenta: `[producao]` no config e
 `tools/public-origin/public_origin.py`, que a frente de execução roda. Ver
-`$PACOTE/agents/elcamargo-runtime-reviewer.md`.
+`$PACOTE/agents/kiwami-runtime-reviewer.md`.

@@ -119,9 +119,9 @@ def _texto_pdf(caminho: Path) -> str:
     except ImportError:
         raise MatrizError(
             f"{caminho.name} é PDF e pypdfium2 não está disponível.\n"
-            "  Instale:  python3 -m venv ~/.cache/elcamargo-ai-flow/venv && "
-            "~/.cache/elcamargo-ai-flow/venv/bin/python -m pip install pypdfium2\n"
-            "  E rode com ~/.cache/elcamargo-ai-flow/venv/bin/python.\n"
+            "  Instale:  python3 -m venv ~/.cache/kiwami-ai-flow/venv && "
+            "~/.cache/kiwami-ai-flow/venv/bin/python -m pip install pypdfium2\n"
+            "  E rode com ~/.cache/kiwami-ai-flow/venv/bin/python.\n"
             "  Atenção: PDF cuja seção é imagem sai vazio em silêncio — "
             "confira as seções vazias no relatório."
         )

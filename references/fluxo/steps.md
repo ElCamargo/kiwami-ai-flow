@@ -7,15 +7,15 @@ toda skill lê; este arquivo se lê quando o step precisa do que está aqui.
 
 | # | Componente | Tipo | Entrega |
 | --- | --- | --- | --- |
-| 1 | `elcamargo-board-git-management` | skill | Card lido, trilha decidida, atividade aberta |
-| 2 | `elcamargo-business-analysis-reviewer` | skill | Revisão da análise de negócio + SDD de negócio |
-| 3 | `elcamargo-system-analyst` | skill | SDD de sistema |
-| 4 | `elcamargo-system-analysis-reviewer` | skill | Só na `revisao` desde a 2.69.0; nas outras trilhas a conferência roda dentro do 3 |
+| 1 | `kiwami-board-git-management` | skill | Card lido, trilha decidida, atividade aberta |
+| 2 | `kiwami-business-analysis-reviewer` | skill | Revisão da análise de negócio + SDD de negócio |
+| 3 | `kiwami-system-analyst` | skill | SDD de sistema |
+| 4 | `kiwami-system-analysis-reviewer` | skill | Só na `revisao` desde a 2.69.0; nas outras trilhas a conferência roda dentro do 3 |
 | 5 | **Revisão humana da especificação** | humano | Aprovação da spec antes de gastar esforço em tela |
-| 6 | `elcamargo-ux-reviewer` | skill | Decisões de tela documentadas |
+| 6 | `kiwami-ux-reviewer` | skill | Decisões de tela documentadas |
 | 7 | **Revisão humana das telas** | humano | Aprovação do visual antes de codar |
-| 8 | `elcamargo-developer` | skill | Implementação |
-| 9 | `elcamargo-development-reviewer` | skill | 5 revisões + correções aplicadas |
+| 8 | `kiwami-developer` | skill | Implementação |
+| 9 | `kiwami-development-reviewer` | skill | 5 revisões + correções aplicadas |
 | 10 | **Validação humana da entrega** | humano | Aceite final |
 
 Os steps 5, 7 e 10 são **portões**: o fluxo para e espera resposta humana. Uma
@@ -168,7 +168,7 @@ Cada step tem duas identidades, e elas servem a leitores diferentes:
 | | O que é | Onde aparece |
 | --- | --- | --- |
 | **cargo** | Quem faz aquele trabalho, dito como se diria de uma pessoa — *Analista de Sistema*, *Revisor da Especificação* | Tudo que uma pessoa lê |
-| **endereço** | O que se invoca — `elcamargo-system-analyst` | O comando, e o arquivo de estado |
+| **endereço** | O que se invoca — `kiwami-system-analyst` | O comando, e o arquivo de estado |
 
 **No chat, fale sempre pelo cargo.** *"O step 3 respondeu ao step 4 e pode chamar
 o step 5"* é verdadeiro e ilegível: quem lê não sabe quem faz o quê ali, e tem
@@ -193,7 +193,7 @@ Vale para relatório, para resumo no chat e para o que se escreve no card.
 
 O endereço aparece **só onde é acionável**: no comando do próximo step, e no
 `fluxo`, que é a lista de referência. Em relatório, tabela de tempo e histórico,
-o endereço é ruído — ninguém lê `elcamargo-system-analysis-reviewer` e pensa
+o endereço é ruído — ninguém lê `kiwami-system-analysis-reviewer` e pensa
 "ah, quem confere a especificação".
 
 **O cargo é derivado do número, sempre.** O histórico da atividade guarda o

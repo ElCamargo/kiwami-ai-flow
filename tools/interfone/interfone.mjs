@@ -834,7 +834,7 @@ function arquivar(papel, id, o) {
  * lembraria de rodar `caixa` — que e' exatamente o buraco que esta ferramenta
  * existe para fechar, chegando por outra porta.
  *
- * O achado e' da sessao `elcamargo-ai-flow-fe`, em 2026-09-09, que escapou por
+ * O achado e' da sessao `kiwami-ai-flow-fe`, em 2026-09-09, que escapou por
  * acaso: leu a mensagem pendente antes de semear porque era a que estava
  * tratando.
  *

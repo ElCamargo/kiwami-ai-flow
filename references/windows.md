@@ -96,7 +96,7 @@ for t in $(find . -name "test_*.py" -not -path "*/__pycache__/*"); do
 done
 ```
 
-Duas reprovam em qualquer plataforma e são conhecidas: `elcamargo-report`
+Duas reprovam em qualquer plataforma e são conhecidas: `kiwami-report`
 quer `reportlab` num venv, e `presentation` cobra do manual referências que
 nunca entraram nele. **Qualquer outra vermelha é achado** — e vale mais que esta
 página, porque veio da máquina de verdade.

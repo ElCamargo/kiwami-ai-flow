@@ -14,8 +14,8 @@ from __future__ import annotations
 # Nenhum teste lê a camada da máquina de verdade: a pasta vem desta variável,
 # e os subprocessos a herdam (ver `tools/flow-state/config.py`).
 import os as _os, tempfile as _tempfile  # noqa: E401,E402
-_os.environ["ELCAMARGO_CONFIG_DIR"] = _tempfile.mkdtemp(prefix="elcamargo-maquina-")
-_os.environ.pop("ELCAMARGO_ORG_CONFIG", None)
+_os.environ["KIWAMI_CONFIG_DIR"] = _tempfile.mkdtemp(prefix="kiwami-maquina-")
+_os.environ.pop("KIWAMI_ORG_CONFIG", None)
 
 import re
 import sys
@@ -65,7 +65,7 @@ def instalacao_completa() -> None:
     faltando uma peça — e a falha aparece só quando algum step tenta chamar o
     que não existe, sem mensagem que explique.
 
-    Aconteceu com o `elcamargo-business-analysis-auditor`: 8 agentes no
+    Aconteceu com o `kiwami-business-analysis-auditor`: 8 agentes no
     pacote, 7 visíveis. O step 2 só funcionou porque o subagente genérico
     carregou a doutrina à mão.
 
@@ -74,7 +74,7 @@ def instalacao_completa() -> None:
     """
     # O pacote pode estar em DOIS lugares, e confundi-los sai caro.
     #
-    #   instalado   <projeto>/.agents/elcamargo-ai-flow  -> há projeto hospedeiro
+    #   instalado   <projeto>/.agents/kiwami-ai-flow  -> há projeto hospedeiro
     #   proprio     a raiz do repositorio da ferramenta -> não há
     #
     # `PACOTE.parent.parent` presume o primeiro. No repositório próprio ele sobe
@@ -92,7 +92,7 @@ def instalacao_completa() -> None:
         if not destino_dir.is_dir():
             continue
         ligados = sorted(x.name.removesuffix(".md")
-                         for x in destino_dir.glob("elcamargo-*"))
+                         for x in destino_dir.glob("kiwami-*"))
         faltando = [n for n in origem if n not in ligados]
         checar(not faltando,
                f"{tipo}: todos os {len(origem)} componentes do pacote estão ligados"
@@ -140,7 +140,7 @@ def frente_de_execucao() -> None:
     Os dois limites sao o que impede a frente de virar ruido: ambiente que nao
     sobe nao reprova entrega, e ambiente compartilhado nao se toca.
     """
-    caminho = PACOTE / "agents" / "elcamargo-runtime-reviewer.md"
+    caminho = PACOTE / "agents" / "kiwami-runtime-reviewer.md"
     checar(caminho.exists(), "a frente de execução existe")
     if not caminho.exists():
         return
@@ -151,7 +151,7 @@ def frente_de_execucao() -> None:
            "e sabe que ambiente quebrado não reprova a entrega")
     checar("compartilhado" in corpo,
            "e que ambiente compartilhado é decisão do portão humano")
-    nove = " ".join((PACOTE / "skills" / "elcamargo-development-reviewer" / "SKILL.md"
+    nove = " ".join((PACOTE / "skills" / "kiwami-development-reviewer" / "SKILL.md"
                      ).read_text(encoding="utf-8").split())
     checar("runtime-reviewer" in nove, "o step 9 dispara a frente de execução")
     fluxo = " ".join(contrato().split())
@@ -176,7 +176,7 @@ def a_frente_de_execucao_nao_e_dispensada_pelo_diff() -> None:
     rodar, e' a dispensa que precisa se justificar. E' a mesma doutrina do resto
     do pacote -- lacuna se declara, nao se presume.
     """
-    caminho = PACOTE / "skills" / "elcamargo-development-reviewer" / "SKILL.md"
+    caminho = PACOTE / "skills" / "kiwami-development-reviewer" / "SKILL.md"
     nove = " ".join(caminho.read_text(encoding="utf-8").split())
 
     # A frase que causou o estrago nao pode voltar como REGRA. Ela continua no
@@ -219,13 +219,13 @@ def a_descoberta_do_caso_e_comando_e_mora_no_step_1() -> None:
         checar(caso in corpo, f"e responde o caso `{caso}`")
     checar("NÃO responde" in corpo, "e declara o que ele não responde")
 
-    um = (PACOTE / "skills" / "elcamargo-board-git-management"
+    um = (PACOTE / "skills" / "kiwami-board-git-management"
           / "SKILL.md").read_text(encoding="utf-8")
     checar("prior_work.py" in um, "o step 1 roda o comando")
     checar("mesmo quando alguém já tiver dito o caso" in " ".join(um.split()),
            "e roda mesmo quando alguém já disse o caso — senão vira coincidência")
 
-    porta = " ".join((PACOTE / "skills" / "elcamargo"
+    porta = " ".join((PACOTE / "skills" / "kiwami"
                       / "SKILL.md").read_text(encoding="utf-8").split())
     checar("não substitui o step 1" in porta,
            "e a porta sabe que pode adiantar, mas não substituir o step 1")
@@ -268,11 +268,11 @@ def matar_processo_e_por_pid_nunca_por_padrao() -> None:
     checar("o que você subiu e o que você derrubou" in oficio.lower(),
            "e exige a seção do relatório que permitiu consertar em minutos")
 
-    agente = " ".join((PACOTE / "agents" / "elcamargo-runtime-reviewer.md"
+    agente = " ".join((PACOTE / "agents" / "kiwami-runtime-reviewer.md"
                        ).read_text(encoding="utf-8").split())
     checar("pkill" in agente, "a própria frente de execução carrega a regra")
 
-    nove = " ".join((PACOTE / "skills" / "elcamargo-development-reviewer"
+    nove = " ".join((PACOTE / "skills" / "kiwami-development-reviewer"
                      / "SKILL.md").read_text(encoding="utf-8").split())
     # 3.16.0: o `guarda --inicio` marca árvore, processos e memória de uma vez.
     checar("guarda <id> --inicio" in nove,
@@ -308,10 +308,10 @@ def a_trilha_de_revisao_nao_toca_no_trabalho_alheio() -> None:
            "e proíbe publicar no card de quem não pediu")
 
     # A doutrina so' vale se os steps que a trilha usa mandarem le-la.
-    for nome in ("elcamargo-board-git-management",
-                 "elcamargo-business-analysis-reviewer",
-                 "elcamargo-system-analysis-reviewer",
-                 "elcamargo-development-reviewer"):
+    for nome in ("kiwami-board-git-management",
+                 "kiwami-business-analysis-reviewer",
+                 "kiwami-system-analysis-reviewer",
+                 "kiwami-development-reviewer"):
         texto = (PACOTE / "skills" / nome / "SKILL.md").read_text(encoding="utf-8")
         checar("foreign-review.md" in texto,
                f"{nome} manda ler a doutrina quando a trilha é `revisao`")
@@ -326,7 +326,7 @@ def a_trilha_de_revisao_nao_toca_no_trabalho_alheio() -> None:
     fluxo = " ".join(contrato().split())
     checar("`revisao-publicada`" in fluxo,
            "que também está na tabela do FLUXO — os dois lugares ou nenhum")
-    nove = " ".join((PACOTE / "skills" / "elcamargo-development-reviewer"
+    nove = " ".join((PACOTE / "skills" / "kiwami-development-reviewer"
                      / "SKILL.md").read_text(encoding="utf-8").split())
     checar("--tipo revisao-publicada" in nove,
            "e o step 9 sabe qual usar quando não há step 8 para devolver")
@@ -345,7 +345,7 @@ def step4_sabe_escalar() -> None:
     texto = contrato()
     checar("O step 4 tem saída, não limite" in texto,
            "FLUXO declara a saída do step 4 para o portão humano")
-    quatro = (PACOTE / "skills" / "elcamargo-system-analysis-reviewer" / "SKILL.md"
+    quatro = (PACOTE / "skills" / "kiwami-system-analysis-reviewer" / "SKILL.md"
               ).read_text(encoding="utf-8")
     normal = " ".join(quatro.split())
     checar("escale ao portão 5" in normal and "terceira passada" in normal,
@@ -370,12 +370,12 @@ def pergunta_em_vez_de_pressuposto() -> None:
     checar("é **pergunta**, não pressuposto" in trilha,
            "e diz o que fazer quando nenhum artefato ia responder")
 
-    tres = " ".join((PACOTE / "skills" / "elcamargo-system-analyst" / "SKILL.md"
+    tres = " ".join((PACOTE / "skills" / "kiwami-system-analyst" / "SKILL.md"
                      ).read_text(encoding="utf-8").split())
     checar("alcançável" in tres,
            "o step 3 exige que a resposta fosse alcançável antes de pressupor")
 
-    quatro = " ".join((PACOTE / "skills" / "elcamargo-system-analysis-reviewer"
+    quatro = " ".join((PACOTE / "skills" / "kiwami-system-analysis-reviewer"
                        / "SKILL.md").read_text(encoding="utf-8").split())
     checar("Pressuposto` que nenhum artefato ia responder" in quatro,
            "e o step 4 procura por Pressuposto indevido na conferência")
@@ -418,8 +418,8 @@ def duas_voltas_em_todo_par() -> None:
     checar("Achados abertos" in fluxo,
            "e diz o que sai da terceira volta: o aberto declarado, não escondido")
 
-    for nome, rotulo in [("elcamargo-business-analysis-reviewer", "step 2"),
-                         ("elcamargo-system-analyst", "step 3")]:
+    for nome, rotulo in [("kiwami-business-analysis-reviewer", "step 2"),
+                         ("kiwami-system-analyst", "step 3")]:
         texto = " ".join((PACOTE / "skills" / nome / "SKILL.md"
                           ).read_text(encoding="utf-8").split())
         checar("no máximo duas voltas" in texto.lower(),
@@ -434,7 +434,7 @@ def duas_voltas_em_todo_par() -> None:
     checar("chega ao desenvolvedor como instrução" in sev,
            "e o teste é se o achado alcança quem implementa")
 
-    quatro = " ".join((PACOTE / "skills" / "elcamargo-system-analysis-reviewer"
+    quatro = " ".join((PACOTE / "skills" / "kiwami-system-analysis-reviewer"
                        / "SKILL.md").read_text(encoding="utf-8").split())
     checar("Cobertura e coerência têm réguas diferentes" in quatro,
            "o step 4 não confunde cobertura com coerência")
@@ -455,8 +455,8 @@ def citacao_conferida_por_comando() -> None:
     checar("29 conflitos, todos legítimos" in fonte,
            "e registra a verificação que foi derrubada, para ninguém repeti-la")
 
-    for nome, rotulo in [("elcamargo-system-analyst", "step 3"),
-                         ("elcamargo-system-analysis-reviewer", "step 4")]:
+    for nome, rotulo in [("kiwami-system-analyst", "step 3"),
+                         ("kiwami-system-analysis-reviewer", "step 4")]:
         texto = (PACOTE / "skills" / nome / "SKILL.md").read_text(encoding="utf-8")
         checar("citations/citations.py codigo" in texto,
                f"o {rotulo} roda a conferência de citação")
@@ -478,9 +478,9 @@ def portao_humano_pergunta() -> None:
     checar("No máximo quatro por vez" in fluxo,
            "e limita o número de cards, para não virar formulário")
 
-    for nome, portao in [("elcamargo-system-analysis-reviewer", "5"),
-                         ("elcamargo-ux-reviewer", "7"),
-                         ("elcamargo-development-reviewer", "10")]:
+    for nome, portao in [("kiwami-system-analysis-reviewer", "5"),
+                         ("kiwami-ux-reviewer", "7"),
+                         ("kiwami-development-reviewer", "10")]:
         texto = " ".join((PACOTE / "skills" / nome / "SKILL.md"
                           ).read_text(encoding="utf-8").split())
         checar("Entregue o portão como perguntas, não como leitura" in texto,
@@ -513,12 +513,12 @@ def anexo_conferido_e_registrado() -> None:
     checar("--pendencia" in manual and "--origem" in manual,
            "e carrega o comando com a pendência declarada e conferida")
 
-    anexam = ["elcamargo-business-analysis-reviewer", "elcamargo-system-analyst",
-              "elcamargo-ux-reviewer", "elcamargo-development-reviewer"]
+    anexam = ["kiwami-business-analysis-reviewer", "kiwami-system-analyst",
+              "kiwami-ux-reviewer", "kiwami-development-reviewer"]
     for nome in anexam:
         texto = " ".join((PACOTE / "skills" / nome / "SKILL.md"
                           ).read_text(encoding="utf-8").split())
-        curto = nome.replace("elcamargo-", "")
+        curto = nome.replace("kiwami-", "")
         checar("references/card-attachment.md" in texto,
                f"{curto} manda ler a referência do anexo antes de subir")
         # O critério de 2.19.0. Antes era "quem lê", e por ele os quatro steps
@@ -536,7 +536,7 @@ def anexo_conferido_e_registrado() -> None:
     checar("def conferir_pendencias" in ferramenta,
            "e o attach.py recusa o anexo sem pendência, sem depender da skill")
 
-    oito = (PACOTE / "skills" / "elcamargo-developer" / "SKILL.md"
+    oito = (PACOTE / "skills" / "kiwami-developer" / "SKILL.md"
             ).read_text(encoding="utf-8")
     checar("attach.py" not in oito,
            "o step 8 não anexa — resumo de implementação é técnico")
@@ -574,7 +574,7 @@ def step_tem_cargo_legivel() -> None:
 
     checar(all("cargo" in d for d in fs.STEPS.values()),
            "os dez steps têm cargo")
-    checar(all(not d["cargo"].startswith("elcamargo-") for d in fs.STEPS.values()),
+    checar(all(not d["cargo"].startswith("kiwami-") for d in fs.STEPS.values()),
            "e nenhum cargo é o endereço da skill disfarçado")
     # O que o codigo decide por step mora em `STEPS` desde 2.62.0, e os mapas
     # se derivam dele. Chave com erro de digitacao some calada da derivacao --
@@ -619,7 +619,7 @@ def step_tem_cargo_legivel() -> None:
 
     checar(fs.rotulo(3) == "3 · Analista de Sistema",
            "o rótulo traz número e cargo, sem endereço")
-    checar("elcamargo-system-analyst" in fs.rotulo_com_endereco(3),
+    checar("kiwami-system-analyst" in fs.rotulo_com_endereco(3),
            "e o endereço aparece onde é acionável")
     checar(fs.rotulo_com_endereco(5) == "5 · Portão humano · Especificação",
            "step humano não tem endereço a mostrar")
@@ -646,8 +646,8 @@ def toda_skill_manda_ler_o_fluxo() -> None:
         texto = " ".join(arquivo.read_text(encoding="utf-8").split())
         checar("Leia `$PACOTE/FLOW.md` antes de começar" in texto
                or "Leia `$PACOTE/FLOW.md` antes de qualquer coisa" in texto
-               or "Leia `elcamargo-ai-flow/FLOW.md`" in texto,
-               f"{skill.name.replace('elcamargo-', '')} manda ler o FLUXO")
+               or "Leia `kiwami-ai-flow/FLOW.md`" in texto,
+               f"{skill.name.replace('kiwami-', '')} manda ler o FLUXO")
 
     fluxo = " ".join(contrato().split())
     checar("O que o pacote garante, e o que depende de a skill ler isto" in fluxo,
@@ -692,16 +692,16 @@ def venv_do_relatorio_nao_mora_em_tmp() -> None:
     erro fala de import e nao de faxina.
     """
     for nome in ["install.sh", "README.md", "tools/matrix/matrix.py",
-                 "tools/elcamargo-report/generate.py",
-                 "tools/elcamargo-report/style.py",
-                 "tools/elcamargo-report/README.md"]:
+                 "tools/kiwami-report/generate.py",
+                 "tools/kiwami-report/style.py",
+                 "tools/kiwami-report/README.md"]:
         texto = (PACOTE / nome).read_text(encoding="utf-8")
         checar("/tmp/venv_report" not in texto,
                f"{nome} não manda instalar venv no /tmp")
 
     cap = (PACOTE / "tools" / "flow-state" / "capabilities.py"
            ).read_text(encoding="utf-8")
-    checar(".cache" in cap and "elcamargo-ai-flow" in cap,
+    checar(".cache" in cap and "kiwami-ai-flow" in cap,
            "a capacidade procura o venv num diretório durável")
     checar("/tmp/venv_report" in cap,
            "e ainda aceita o caminho herdado de quem já o tinha")
@@ -740,7 +740,7 @@ def ler_figma_nao_depende_de_mcp() -> None:
 
     # A decisão de caminho e' da SKILL, na janela principal. A regra tem que
     # estar onde ela e' tomada -- estar só no agente foi o defeito.
-    seis = (PACOTE / "skills" / "elcamargo-ux-reviewer" / "SKILL.md"
+    seis = (PACOTE / "skills" / "kiwami-ux-reviewer" / "SKILL.md"
             ).read_text(encoding="utf-8")
     checar("tools/figma/figma.py" in seis,
            "o step 6 nomeia a ferramenta que le, antes de escolher o caminho")
@@ -765,7 +765,7 @@ def as_frentes_do_step9_nao_derrubam_a_maquina() -> None:
     validacao de boot de um segredo. Ela restaurou por pouco. As outras frentes
     estavam LENDO aquela arvore, e so' uma percebeu -- por conta propria.
     """
-    nove = (PACOTE / "skills" / "elcamargo-development-reviewer" / "SKILL.md"
+    nove = (PACOTE / "skills" / "kiwami-development-reviewer" / "SKILL.md"
             ).read_text(encoding="utf-8")
     checar("Não dispare as seis de uma vez" in nove,
            "o step 9 proibe o disparo unico das seis frentes")
@@ -788,7 +788,7 @@ def as_frentes_do_step9_nao_derrubam_a_maquina() -> None:
                      "test-and-quality.md").read_text(encoding="utf-8")
     checar("1582" in especialidade,
            "a especialidade de qualidade carrega o caso que a mutacao revelou")
-    qa = (PACOTE / "agents" / "elcamargo-quality-reviewer.md"
+    qa = (PACOTE / "agents" / "kiwami-quality-reviewer.md"
           ).read_text(encoding="utf-8")
     checar("MUTANDO" in qa and "test-and-quality.md" in qa,
            "e o agente manda mutar, apontando para o procedimento")
@@ -882,7 +882,7 @@ def procedencia_esta_no_eixo_certo() -> None:
     checar("Vale igual quando o achado FECHA" in sev,
            "e a procedência vale também quando o achado é dado por fechado")
 
-    nove = " ".join((PACOTE / "skills" / "elcamargo-development-reviewer"
+    nove = " ".join((PACOTE / "skills" / "kiwami-development-reviewer"
                      / "SKILL.md").read_text(encoding="utf-8").split())
     checar("A procedência decide quem derruba quem" in nove,
            "o step 9 usa a procedência para resolver empate")
@@ -893,7 +893,7 @@ def procedencia_esta_no_eixo_certo() -> None:
                "implemented-sdd-reviewer", "implemented-business-reviewer",
                "runtime-reviewer"]
     for frente in frentes:
-        texto = (PACOTE / "agents" / f"elcamargo-{frente}.md"
+        texto = (PACOTE / "agents" / f"kiwami-{frente}.md"
                  ).read_text(encoding="utf-8")
         checar("Declare a procedência de cada achado" in texto,
                f"a frente {frente} declara a procedência")
@@ -931,7 +931,7 @@ def todo_achado_tem_destino() -> None:
     checar("tools/outcome/outcome.py" in fluxo,
            "e o FLUXO a declara entre o que é da máquina")
 
-    nove = " ".join((PACOTE / "skills" / "elcamargo-development-reviewer"
+    nove = " ".join((PACOTE / "skills" / "kiwami-development-reviewer"
                      / "SKILL.md").read_text(encoding="utf-8").split())
     checar("| **Destino** |" in nove,
            "o step 9 tem a coluna Destino na tabela de consolidação")
@@ -940,8 +940,8 @@ def todo_achado_tem_destino() -> None:
     checar("Leve a distribuição que ela imprime para o portão 10" in nove,
            "e leva a distribuição para o portão humano")
 
-    for skill in ("elcamargo-business-analysis-reviewer",
-                  "elcamargo-system-analysis-reviewer"):
+    for skill in ("kiwami-business-analysis-reviewer",
+                  "kiwami-system-analysis-reviewer"):
         texto = " ".join((PACOTE / "skills" / skill / "SKILL.md"
                           ).read_text(encoding="utf-8").split())
         checar("outcome.md" in texto,
@@ -984,7 +984,7 @@ def a_catraca_separa_o_passivo() -> None:
     checar("regravar a base por cima do vermelho de hoje" in fluxo.lower(),
            "e o FLUXO nomeia o gesto que a destrói")
 
-    oito = " ".join((PACOTE / "skills" / "elcamargo-developer" / "SKILL.md"
+    oito = " ".join((PACOTE / "skills" / "kiwami-developer" / "SKILL.md"
                      ).read_text(encoding="utf-8").split())
     checar("ratchet.py gravar" in oito,
            "o step 8 grava a base")
@@ -996,7 +996,7 @@ def a_catraca_separa_o_passivo() -> None:
     checar('"conferir", "--base"' in _gates and '"--registrar", ident' in _gates,
            "e o `gates` chama a catraca com --registrar, sem depender de lembrar")
 
-    qa = " ".join((PACOTE / "agents" / "elcamargo-quality-reviewer.md"
+    qa = " ".join((PACOTE / "agents" / "kiwami-quality-reviewer.md"
                    ).read_text(encoding="utf-8").split())
     checar("ratchet.py conferir" in qa,
            "a frente de qualidade passa o vermelho pela catraca")
@@ -1050,13 +1050,13 @@ def as_duas_lentes_que_faltavam() -> None:
     checar("todos eram legítimos" in fluxo,
            "e o FLUXO guarda a lição sobre construir lente estrutural")
 
-    oito = " ".join((PACOTE / "skills" / "elcamargo-developer" / "SKILL.md"
+    oito = " ".join((PACOTE / "skills" / "kiwami-developer" / "SKILL.md"
                      ).read_text(encoding="utf-8").split())
     # 3.16.0: a varredura roda dentro do `gates`; o step 8 lê o resultado.
     checar("honestidade.json" in oito,
            "o step 8 varre o que escreveu antes de entregar")
 
-    qa = " ".join((PACOTE / "agents" / "elcamargo-quality-reviewer.md"
+    qa = " ".join((PACOTE / "agents" / "kiwami-quality-reviewer.md"
                    ).read_text(encoding="utf-8").split())
     checar("honestidade.json" in qa and "honesty.py testes" in qa,
            "a frente de qualidade lê a varredura, e sabe rodá-la se faltar")
@@ -1108,7 +1108,7 @@ def perfis_de_acesso_tem_mecanismo() -> None:
     checar("Nenhuma senha entra no fluxo" in fluxo,
            "e o FLUXO repete a regra da credencial")
 
-    exec_ = " ".join((PACOTE / "agents" / "elcamargo-runtime-reviewer.md"
+    exec_ = " ".join((PACOTE / "agents" / "kiwami-runtime-reviewer.md"
                       ).read_text(encoding="utf-8").split())
     checar("profiles.py superficie" in exec_,
            "a frente de execução descobre se a passada é obrigatória")
@@ -1117,7 +1117,7 @@ def perfis_de_acesso_tem_mecanismo() -> None:
     checar("declare a dimensão como não coberta" in exec_,
            "e sem [perfis] declarado ela nomeia em vez de silenciar")
 
-    nove = " ".join((PACOTE / "skills" / "elcamargo-development-reviewer"
+    nove = " ".join((PACOTE / "skills" / "kiwami-development-reviewer"
                      / "SKILL.md").read_text(encoding="utf-8").split())
     checar("profiles.py conferir" in nove,
            "o step 9 confere a passada por perfis ao consolidar")
@@ -1163,7 +1163,7 @@ def a_versao_e_uma_so() -> None:
     # Este lembrete mudou de lugar: era um MEDIO, virou nota de cabeçalho
     # quando uma fonte só deixou de ser achado. O que a regra protege é que
     # ele CONTINUE sendo dito — não onde é impresso.
-    checar("claude plugin update elcamargo-ai-flow@elcamargo" in doutor,
+    checar("claude plugin update kiwami-ai-flow@kiwami" in doutor,
            "e diz como atualizar quem instalou pelo plugin")
     checar("Uma fonte só é o estado CERTO, não um achado" in doutor,
            "e uma fonte só não é mais tratada como defeito")
@@ -1172,11 +1172,11 @@ def a_versao_e_uma_so() -> None:
 def o_fluxo_tem_porta() -> None:
     """Da' para chamar o fluxo pelo nome, ou so' pelo nome de um step dele?
 
-    A entrada era `elcamargo-board-git-management` -- o nome do servico do
+    A entrada era `kiwami-board-git-management` -- o nome do servico do
     step 1, e nao do que a pessoa quer. Quem queria o fluxo chamava um step, e o
     resto era sorte.
     """
-    porta = PACOTE / "skills" / "elcamargo" / "SKILL.md"
+    porta = PACOTE / "skills" / "kiwami" / "SKILL.md"
     checar(porta.is_file(), "a porta existe")
     if not porta.is_file():
         return
@@ -1239,15 +1239,15 @@ def a_conferencia_deixa_rastro() -> None:
         checar("registrado em" in codigo,
                f"e {ferramenta} diz que registrou, em vez de gravar em silêncio")
 
-    oito = " ".join((PACOTE / "skills" / "elcamargo-developer" / "SKILL.md"
+    oito = " ".join((PACOTE / "skills" / "kiwami-developer" / "SKILL.md"
                      ).read_text(encoding="utf-8").split())
     checar("grava `gate:<nome>`" in oito or "gate:<nome>" in oito,
            "o step 8 sabe que o `gates` grava cada portão na tabela")
-    exec_ = " ".join((PACOTE / "agents" / "elcamargo-runtime-reviewer.md"
+    exec_ = " ".join((PACOTE / "agents" / "kiwami-runtime-reviewer.md"
                       ).read_text(encoding="utf-8").split())
     checar("--registrar <id>" in exec_,
            "a frente de execução registra a superfície de autorização")
-    nove = " ".join((PACOTE / "skills" / "elcamargo-development-reviewer"
+    nove = " ".join((PACOTE / "skills" / "kiwami-development-reviewer"
                      / "SKILL.md").read_text(encoding="utf-8").split())
     checar("recusa encerrar com conferência exigida" in nove,
            "e o step 9 sabe que o `concluir` lê o rastro")
@@ -1376,11 +1376,11 @@ def destinos_de_devolucao() -> None:
                f"step {portao} é portão humano")
         checar(STEPS.get(destino, {}).get("tipo") == "skill",
                f"o destino do portão {portao} — step {destino} — é step de skill")
-    nove = (PACOTE / "skills" / "elcamargo-development-reviewer" / "SKILL.md"
+    nove = (PACOTE / "skills" / "kiwami-development-reviewer" / "SKILL.md"
             ).read_text(encoding="utf-8")
     checar("reinicia" in nove,
            "o step 9 sabe que o contador de voltas reinicia na devolução por escopo")
-    oito = (PACOTE / "skills" / "elcamargo-developer" / "SKILL.md"
+    oito = (PACOTE / "skills" / "kiwami-developer" / "SKILL.md"
             ).read_text(encoding="utf-8")
     checar("volta para você" in oito.lower() or "voltou por" in oito.lower(),
            "o step 8 sabe distinguir por que o trabalho voltou")
@@ -1400,8 +1400,8 @@ def o_que_escapou_tem_onde_morar() -> None:
            "o config.example declara `docs.classes_de_defeito`")
     checar(set(ex.get("producao", {})) >= {"subir", "escuta", "origem_publica", "rotas"},
            "e o bloco `[producao]` inteiro")
-    passo9 = (PACOTE / "skills/elcamargo-development-reviewer/SKILL.md").read_text(encoding="utf-8")
-    passo8 = (PACOTE / "skills/elcamargo-developer/SKILL.md").read_text(encoding="utf-8")
+    passo9 = (PACOTE / "skills/kiwami-development-reviewer/SKILL.md").read_text(encoding="utf-8")
+    passo8 = (PACOTE / "skills/kiwami-developer/SKILL.md").read_text(encoding="utf-8")
     checar("references/defect-classes.md" in passo9,
            "o step 9 entrega o registro às frentes")
     checar("references/defect-classes.md" in passo8,
@@ -1410,10 +1410,10 @@ def o_que_escapou_tem_onde_morar() -> None:
                "quality-reviewer", "runtime-reviewer", "security-reviewer"]
     sem = [f for f in frentes
            if "references/defect-classes.md" not in
-           (PACOTE / f"agents/elcamargo-{f}.md").read_text(encoding="utf-8")]
+           (PACOTE / f"agents/kiwami-{f}.md").read_text(encoding="utf-8")]
     checar(not sem, "as seis frentes do 9 citam o registro"
            + (f" — faltam: {', '.join(sem)}" if sem else ""))
-    execucao = (PACOTE / "agents/elcamargo-runtime-reviewer.md").read_text(encoding="utf-8")
+    execucao = (PACOTE / "agents/kiwami-runtime-reviewer.md").read_text(encoding="utf-8")
     checar("public_origin.py" in execucao and "[producao]" in execucao,
            "a frente de execução roda o public_origin com `[producao]`, e diz o que fazer sem")
     checar((PACOTE / "tools/public-origin/public_origin.py").exists(),
@@ -1431,7 +1431,7 @@ def a_perna_sombra_tem_quem_compare() -> None:
     ex = _toml.loads((PACOTE / "config.example.toml").read_text(encoding="utf-8"))
     checar(ex.get("capacidades", {}).get("perna_sombra") == "off",
            "o config.example declara `capacidades.perna_sombra`, e nasce `off`")
-    passo9 = (PACOTE / "skills/elcamargo-development-reviewer/SKILL.md").read_text(encoding="utf-8")
+    passo9 = (PACOTE / "skills/kiwami-development-reviewer/SKILL.md").read_text(encoding="utf-8")
     checar("perna_sombra" in passo9 and "references/shadow-leg.md" in passo9,
            "o step 9 diz quando ligar e aponta o passo a passo")
     checar("shadow-leg.md" in (PACOTE / "references/model-policy.md").read_text(encoding="utf-8"),
@@ -1491,7 +1491,7 @@ def gancho_sem_pacote_nao_trava_a_sessao() -> None:
         r = subprocess.run(["sh", "-c", vivo[0]], input=evento, text=True,
                            capture_output=True,
                            env={**__import__("os").environ,
-                                "ELCAMARGO_FILA_DIR": str(tmp / "fila")})
+                                "KIWAMI_FILA_DIR": str(tmp / "fila")})
         checar(r.returncode == 2 and "fora da fila" in r.stderr,
                f"pacote presente: a recusa de propósito passa inteira ({r.returncode})")
 
@@ -1513,9 +1513,9 @@ def suite_nao_derruba_a_maquina() -> None:
     checar(fs.count('C.obter("recursos.max_workers_teste", 2, agents)') >= 2,
            "sem declaração em camada nenhuma, o flow_state usa 2 workers")
     checar((PACOTE / "references/test-resources.md").exists(), "a referência existe")
-    for rel in ("agents/elcamargo-quality-reviewer.md",
-                "agents/elcamargo-runtime-reviewer.md",
-                "skills/elcamargo-developer/SKILL.md"):
+    for rel in ("agents/kiwami-quality-reviewer.md",
+                "agents/kiwami-runtime-reviewer.md",
+                "skills/kiwami-developer/SKILL.md"):
         texto = (PACOTE / rel).read_text(encoding="utf-8")
         checar("references/test-resources.md" in texto and "--maxWorkers" in texto,
                f"{rel} limita os workers e aponta a referência")
@@ -1523,10 +1523,10 @@ def suite_nao_derruba_a_maquina() -> None:
     # 18/11/2026: o portal parou um step 8 por "swap >= 4 GB", regra da
     # memória da sessão, com o swap parado e 54% livre -- a fila teria
     # deixado. "Pode rodar?" tem uma resposta só, a do `estado`.
-    for rel in ("agents/elcamargo-quality-reviewer.md",
-                "agents/elcamargo-runtime-reviewer.md",
-                "skills/elcamargo-developer/SKILL.md",
-                "skills/elcamargo-development-reviewer/SKILL.md",
+    for rel in ("agents/kiwami-quality-reviewer.md",
+                "agents/kiwami-runtime-reviewer.md",
+                "skills/kiwami-developer/SKILL.md",
+                "skills/kiwami-development-reviewer/SKILL.md",
                 "references/test-resources.md"):
         texto = (PACOTE / rel).read_text(encoding="utf-8")
         checar("fila_pesada.py estado" in texto and "sai 0" in texto,
@@ -1549,13 +1549,13 @@ def documento_nao_viaja() -> None:
     for agente in sorted((PACOTE / "agents").glob("*.md")):
         checar(f"$PACOTE/{ref}" in agente.read_text(encoding="utf-8"),
                f"{agente.stem} cita {ref}")
-    runner = (PACOTE / "agents" / "elcamargo-step-runner.md").read_text(encoding="utf-8")
+    runner = (PACOTE / "agents" / "kiwami-step-runner.md").read_text(encoding="utf-8")
     checar("doc_mask.py conferir" in runner,
            "o step-runner confere o artefato antes de devolver")
     orq = (PACOTE / "references" / "orchestration.md").read_text(encoding="utf-8")
     checar("guardrail" in orq and "doc_mask.py" in orq and "devolucoes" in orq,
            "orchestration.md diz o que fazer com o 403, e ela chega aos steps 2, 3, 6 e 9")
-    porta = (PACOTE / "skills" / "elcamargo" / "SKILL.md").read_text(encoding="utf-8")
+    porta = (PACOTE / "skills" / "kiwami" / "SKILL.md").read_text(encoding="utf-8")
     checar("403 do guardrail" in porta, "a porta sabe que o 403 não se retoma")
     guarda = (PACOTE / "tools" / "orchestrator-guard" / "guard.py").read_text(encoding="utf-8")
     checar("devolucoes" in guarda.split("REGRAS =", 1)[1].split('"""', 2)[1],
@@ -1606,21 +1606,21 @@ def a_fase_b_so_escala_pela_lista() -> None:
     checar("## Decisões da fase B" in texto and "Como desfazer" in texto,
            "a referência dá o formato do registro do que se decide sem escalar")
     for rel in ("FLOW.md", "references/fluxo/steps.md",
-                "skills/elcamargo-developer/SKILL.md",
-                "skills/elcamargo-development-reviewer/SKILL.md",
-                "skills/elcamargo/SKILL.md",
-                "agents/elcamargo-step-runner.md",
-                "agents/elcamargo-implemented-business-reviewer.md",
-                "agents/elcamargo-implemented-sdd-reviewer.md"):
+                "skills/kiwami-developer/SKILL.md",
+                "skills/kiwami-development-reviewer/SKILL.md",
+                "skills/kiwami/SKILL.md",
+                "agents/kiwami-step-runner.md",
+                "agents/kiwami-implemented-business-reviewer.md",
+                "agents/kiwami-implemented-sdd-reviewer.md"):
         t = (PACOTE / rel).read_text(encoding="utf-8")
         checar("escalation.md" in t, f"{rel} aponta a referência da escalada")
-    dev = (PACOTE / "skills/elcamargo-developer/SKILL.md").read_text(encoding="utf-8")
+    dev = (PACOTE / "skills/kiwami-developer/SKILL.md").read_text(encoding="utf-8")
     checar("escalar <id> --motivo" in dev and "## Decisões da fase B" in dev,
            "o step 8 sabe escalar e registrar o que decidiu")
-    rev = (PACOTE / "skills/elcamargo-development-reviewer/SKILL.md").read_text(encoding="utf-8")
+    rev = (PACOTE / "skills/kiwami-development-reviewer/SKILL.md").read_text(encoding="utf-8")
     checar("--motivo laco" in rev and "chame o usuário no chat" not in rev,
            "a terceira volta do step 9 escala com `laco`, e não por prosa")
-    porta = (PACOTE / "skills/elcamargo/SKILL.md").read_text(encoding="utf-8")
+    porta = (PACOTE / "skills/kiwami/SKILL.md").read_text(encoding="utf-8")
     checar("parado: escalada" in porta and "--resposta" in porta,
            "a porta sabe receber a escalada e registrar a resposta")
 
@@ -1634,7 +1634,7 @@ def a_fase_a_corre_numa_conversa() -> None:
     steps 1 e 2 mandavam o próximo step para "nunca esta mesma janela", o que
     obrigava a pessoa a redigitar o comando a cada step.
     """
-    porta = " ".join((PACOTE / "skills/elcamargo/SKILL.md")
+    porta = " ".join((PACOTE / "skills/kiwami/SKILL.md")
                      .read_text(encoding="utf-8").split())
     checar("A fase A corre nesta conversa" in porta,
            "a porta conduz a fase A até o portão 7")
@@ -1643,7 +1643,7 @@ def a_fase_a_corre_numa_conversa() -> None:
     checar("clicando a opção de aprovação" in porta
            and "não são aprovação" in porta,
            "e só roda o `avancar` do portão com o clique na aprovação")
-    runner = " ".join((PACOTE / "agents/elcamargo-step-runner.md")
+    runner = " ".join((PACOTE / "agents/kiwami-step-runner.md")
                       .read_text(encoding="utf-8").split())
     checar("**Retomado, continue.**" in runner,
            "o step-runner sabe continuar quando retomado com a resposta")
@@ -1665,7 +1665,7 @@ def a_mestra_e_painel() -> None:
     guard = (PACOTE / "tools/orchestrator-guard/guard.py").read_text(encoding="utf-8")
     checar('"painel"' in guard and "janela filha" in guard,
            "o modo orquestrar lê o painel e sugere a janela filha")
-    porta = " ".join((PACOTE / "skills/elcamargo/SKILL.md")
+    porta = " ".join((PACOTE / "skills/kiwami/SKILL.md")
                      .read_text(encoding="utf-8").split())
     checar("**A janela mestra é o painel.**" in porta and "painel --em" in porta
            and "O WIP é por projeto" in porta and "da pessoa, não do repositório" not in porta,
@@ -1697,10 +1697,10 @@ def a_passagem_estruturada_fecha() -> None:
     checar(set(h.PAPEIS) == {"dev", "codigo", "sdd", "negocio", "qualidade",
                              "seguranca", "runtime"},
            "os papéis da passagem são o step 8 e as seis frentes do 9")
-    dev = (PACOTE / "skills/elcamargo-developer/SKILL.md").read_text(encoding="utf-8")
-    rev = " ".join((PACOTE / "skills/elcamargo-development-reviewer/SKILL.md")
+    dev = (PACOTE / "skills/kiwami-developer/SKILL.md").read_text(encoding="utf-8")
+    rev = " ".join((PACOTE / "skills/kiwami-development-reviewer/SKILL.md")
                    .read_text(encoding="utf-8").split())
-    ana = (PACOTE / "skills/elcamargo-system-analyst/SKILL.md").read_text(encoding="utf-8")
+    ana = (PACOTE / "skills/kiwami-system-analyst/SKILL.md").read_text(encoding="utf-8")
     checar("handoff.py ler <passagem> --para dev" in dev,
            "o step 8 lê a fatia `dev` da passagem")
     checar("handoff.py ler <passagem> --para <papel>" in rev,
@@ -1724,13 +1724,13 @@ def a_mutacao_e_portao_e_a_trilha_segue_o_tamanho() -> None:
     exemplo = (PACOTE / "config.example.toml").read_text(encoding="utf-8")
     checar('mutacao = ""' in exemplo and "thresholds.break" in exemplo,
            "o exemplo declara `mutacao` e diz que sem `break` ele nunca fica vermelho")
-    qa = (PACOTE / "agents/elcamargo-quality-reviewer.md").read_text(encoding="utf-8")
+    qa = (PACOTE / "agents/kiwami-quality-reviewer.md").read_text(encoding="utf-8")
     checar("`gate:mutacao`" in qa and "à mão" in qa,
            "a frente de qualidade lê `gate:mutacao` e continua mutando comportamento à mão")
     checar("[gates] mutacao" in (PACOTE / "references/test-honesty.md")
            .read_text(encoding="utf-8"),
            "test-honesty.md diz o que muda com a ferramenta declarada")
-    board = " ".join((PACOTE / "skills/elcamargo-board-git-management/SKILL.md")
+    board = " ".join((PACOTE / "skills/kiwami-board-git-management/SKILL.md")
                      .read_text(encoding="utf-8").split())
     checar("**Recomende pelo tamanho, não pelo hábito.**" in board
            and "O risco **sobe** a trilha, nunca a desce" in board,
@@ -1765,7 +1765,7 @@ def a_infraestrutura_e_superficie_de_risco() -> None:
     seg = (PACOTE / "references/specialties/security.md").read_text(encoding="utf-8")
     checar("## Infraestrutura e privilégio" in seg and "docker.sock" in seg,
            "a especialidade de segurança tem o catálogo de infraestrutura")
-    board = " ".join((PACOTE / "skills/elcamargo-board-git-management/SKILL.md")
+    board = " ".join((PACOTE / "skills/kiwami-board-git-management/SKILL.md")
                      .read_text(encoding="utf-8").split())
     checar("privilégio de infraestrutura" in board,
            "o step 1 sobe a trilha quando a demanda toca infraestrutura")
@@ -1792,10 +1792,10 @@ def a_invariante_vira_portao() -> None:
     formato = (PACOTE / "references/handoff-format.md").read_text(encoding="utf-8")
     checar("## Invariantes" in formato and "[[invariante]]" in formato,
            "o formato documenta a seção")
-    for rel in ("skills/elcamargo-system-analyst/SKILL.md",
-                "skills/elcamargo-developer/SKILL.md",
-                "agents/elcamargo-security-reviewer.md",
-                "agents/elcamargo-quality-reviewer.md"):
+    for rel in ("skills/kiwami-system-analyst/SKILL.md",
+                "skills/kiwami-developer/SKILL.md",
+                "agents/kiwami-security-reviewer.md",
+                "agents/kiwami-quality-reviewer.md"):
         texto = (PACOTE / rel).read_text(encoding="utf-8")
         checar("invariante" in texto, f"{rel} fala da invariante")
 
@@ -1810,8 +1810,8 @@ def documento_diz_o_estado() -> None:
     print("\nDocumento diz o estado")
     ref = "references/documentation-state.md"
     checar((PACOTE / ref).exists(), "a referência existe")
-    for rel in ("skills/elcamargo-developer/SKILL.md",
-                "agents/elcamargo-code-reviewer.md"):
+    for rel in ("skills/kiwami-developer/SKILL.md",
+                "agents/kiwami-code-reviewer.md"):
         texto = (PACOTE / rel).read_text(encoding="utf-8")
         checar(ref in texto, f"{rel} aponta a referência")
 
@@ -1826,8 +1826,8 @@ def nenhum_teste_le_a_maquina_de_verdade() -> None:
     """
     print("\nNenhum teste lê a camada da máquina")
     sem = [str(f.relative_to(PACOTE)) for f in sorted((PACOTE / "tools").glob("*/test_*.py"))
-           if 'environ["ELCAMARGO_CONFIG_DIR"]' not in f.read_text(encoding="utf-8")]
-    checar(not sem, "todo test_*.py aponta ELCAMARGO_CONFIG_DIR para uma pasta "
+           if 'environ["KIWAMI_CONFIG_DIR"]' not in f.read_text(encoding="utf-8")]
+    checar(not sem, "todo test_*.py aponta KIWAMI_CONFIG_DIR para uma pasta "
                     "temporária" + (f" (faltam: {', '.join(sem)})" if sem else ""))
 
 
@@ -1874,12 +1874,12 @@ def main() -> int:
                  "code-reviewer", "implemented-sdd-reviewer",
                  "implemented-business-reviewer", "quality-reviewer",
                  "security-reviewer", "runtime-reviewer"):
-        checar(agents.get(f"elcamargo-{nome}", {}).get("model") == "opus",
-               f"elcamargo-{nome}: quem entrega achado fica em Opus")
-    checar(all(agents.get(f"elcamargo-{n}", {}).get("model") == "sonnet"
+        checar(agents.get(f"kiwami-{nome}", {}).get("model") == "opus",
+               f"kiwami-{nome}: quem entrega achado fica em Opus")
+    checar(all(agents.get(f"kiwami-{n}", {}).get("model") == "sonnet"
                for n in ("screen-drawer", "figma-reader")),
            "screen-drawer e figma-reader em Sonnet: o que entregam vai ao portão 7")
-    checar("model" not in agents.get("elcamargo-step-runner", {}),
+    checar("model" not in agents.get("kiwami-step-runner", {}),
            "o step-runner não fixa modelo: quem dispara passa o do step")
 
     print("\nCobertura do fluxo")
@@ -1895,7 +1895,7 @@ def main() -> int:
     citados = set()
     for nome, _ in skills.items():
         texto = (PACOTE / "skills" / nome / "SKILL.md").read_text(encoding="utf-8")
-        citados |= set(re.findall(r"`(elcamargo-[a-z-]+)`", texto))
+        citados |= set(re.findall(r"`(kiwami-[a-z-]+)`", texto))
     conhecidos = set(skills) | set(agents)
     orfaos = sorted(c for c in citados if c not in conhecidos)
     checar(not orfaos, f"nenhuma referência órfã (achadas: {orfaos or 'nenhuma'})")
@@ -1934,18 +1934,18 @@ def main() -> int:
     por_nome = {d["nome"]: n for n, d in STEPS.items()}
     # DUAS SKILLS NAO SAO STEP, e cada uma por sua razao:
     #
-    # `elcamargo` e' A PORTA -- resolve onde a atividade esta' e
+    # `kiwami` e' A PORTA -- resolve onde a atividade esta' e
     # entrega ao step certo. Exigir que ela declare um numero seria exigir que
     # a porta fosse um comodo.
     #
-    # `elcamargo-config` acontece ANTES de qualquer step existir: ela prepara
+    # `kiwami-config` acontece ANTES de qualquer step existir: ela prepara
     # o projeto para que os steps possam rodar. Numera-la a colocaria dentro do
     # fluxo que ela habilita.
     #
     # A lista e' fechada de proposito. Toda skill nova que nao for uma destas
     # duas continua tendo que dizer de que step e' -- senao a excecao vira
     # porta dos fundos, e a numeracao para de valer calada.
-    FORA_DO_FLUXO = ("elcamargo", "elcamargo-config")
+    FORA_DO_FLUXO = ("kiwami", "kiwami-config")
     for nome in [n for n in skills if n not in FORA_DO_FLUXO]:
         texto = (PACOTE / "skills" / nome / "SKILL.md").read_text(encoding="utf-8")
         titulo = re.search(r"^#\s*Step\s+(\d+)\s*·", texto, re.M)

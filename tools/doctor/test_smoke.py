@@ -11,8 +11,8 @@ from __future__ import annotations
 # Nenhum teste lê a camada da máquina de verdade: a pasta vem desta variável,
 # e os subprocessos a herdam (ver `tools/flow-state/config.py`).
 import os as _os, tempfile as _tempfile  # noqa: E401,E402
-_os.environ["ELCAMARGO_CONFIG_DIR"] = _tempfile.mkdtemp(prefix="elcamargo-maquina-")
-_os.environ.pop("ELCAMARGO_ORG_CONFIG", None)
+_os.environ["KIWAMI_CONFIG_DIR"] = _tempfile.mkdtemp(prefix="kiwami-maquina-")
+_os.environ.pop("KIWAMI_ORG_CONFIG", None)
 
 import contextlib
 import io
@@ -125,7 +125,7 @@ def main() -> int:
     c, o = projeto(BASE + '\n[git]\nskill = "nao-existe"\n')
     ok(c == 1 and "` não existe." in o, "reprova", o)
     ok("Disponíveis:" in o, "e lista as que existem", o)
-    c, o = projeto(BASE + '\n[git]\nskill = "elcamargo-developer"\n')
+    c, o = projeto(BASE + '\n[git]\nskill = "kiwami-developer"\n')
     ok("` não existe." not in o, "skill do PACOTE passa", o)
 
     # A regressao que este caso existe para nunca mais deixar acontecer: o
@@ -195,7 +195,7 @@ def main() -> int:
 
     _t = Path(tempfile.mkdtemp(prefix="fontes-"))
 
-    _copia = _t / ".agents" / "elcamargo-ai-flow"
+    _copia = _t / ".agents" / "kiwami-ai-flow"
 
     _copia.mkdir(parents=True)
 
@@ -203,7 +203,7 @@ def main() -> int:
 
     _home = _t / "home"
 
-    _cache = _home / ".claude" / "plugins" / "cache" / "pm" / "elcamargo-ai-flow" / "1.1.0"
+    _cache = _home / ".claude" / "plugins" / "cache" / "pm" / "kiwami-ai-flow" / "1.1.0"
 
     _cache.mkdir(parents=True)
 
@@ -248,7 +248,7 @@ def main() -> int:
     # DIFERENTES` logo depois de uma atualizacao BEM-SUCEDIDA. Medido de
     # verdade, no minuto seguinte ao push do 1.0.4.
     for _v in ("1.0.9", "1.0.10"):
-        _d = _home / ".claude" / "plugins" / "cache" / "pm" / "elcamargo-ai-flow" / _v
+        _d = _home / ".claude" / "plugins" / "cache" / "pm" / "kiwami-ai-flow" / _v
         _d.mkdir(parents=True, exist_ok=True)
         (_d / "VERSION").write_text(_v + "\n", encoding="utf-8")
     Path.home = staticmethod(lambda: _home)
@@ -266,7 +266,7 @@ def main() -> int:
     _so_cache = Path(tempfile.mkdtemp(prefix="ordem-"))
     _h2 = _so_cache / "home"
     for _v in ("1.0.9", "1.0.10"):
-        _d = _h2 / ".claude" / "plugins" / "cache" / "pm" / "elcamargo-ai-flow" / _v
+        _d = _h2 / ".claude" / "plugins" / "cache" / "pm" / "kiwami-ai-flow" / _v
         _d.mkdir(parents=True, exist_ok=True)
         (_d / "VERSION").write_text(_v + "\n", encoding="utf-8")
     Path.home = staticmethod(lambda: _h2)

@@ -26,8 +26,8 @@ from pathlib import Path
 PACOTE = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(PACOTE / "tools" / "flow-state"))
 
-MARCAS = Path(os.environ.get("ELCAMARGO_ORQ_DIR")
-              or Path.home() / ".claude" / "elcamargo-ai-flow" / "orquestradoras")
+MARCAS = Path(os.environ.get("KIWAMI_ORQ_DIR")
+              or Path.home() / ".claude" / "kiwami-ai-flow" / "orquestradoras")
 # O fim do transcrito basta: o que importa é se a conversa recente é desta
 # atividade, não a história inteira da janela.
 CAUDA = 400_000
@@ -59,7 +59,7 @@ def cauda(caminho: str) -> str:
 
 def frente_do_step_9(tipo: str) -> bool:
     # As frentes de revisão terminam com SubagentStop também; não são do 8.
-    return bool(re.search(r"elcamargo-[a-z-]*reviewer$", tipo or ""))
+    return bool(re.search(r"kiwami-[a-z-]*reviewer$", tipo or ""))
 
 
 def no_step_8(agents: Path, sessao: str):
@@ -131,7 +131,7 @@ def principal(evento: dict) -> int:
         return 0
     linhas = []
     for ident, faltas in avisos:
-        linhas.append(f"[elcamargo] {ident} está no step 8 e a tabela Conferências "
+        linhas.append(f"[kiwami] {ident} está no step 8 e a tabela Conferências "
                       "ainda não deixa passar para o 9:")
         linhas += [f"  - {f}" for f in faltas]
     linhas += [

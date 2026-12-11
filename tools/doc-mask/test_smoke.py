@@ -5,8 +5,8 @@ from __future__ import annotations
 # Nenhum teste lê a camada da máquina de verdade: a pasta vem desta variável,
 # e os subprocessos a herdam (ver `tools/flow-state/config.py`).
 import os as _os, tempfile as _tempfile  # noqa: E401,E402
-_os.environ["ELCAMARGO_CONFIG_DIR"] = _tempfile.mkdtemp(prefix="elcamargo-maquina-")
-_os.environ.pop("ELCAMARGO_ORG_CONFIG", None)
+_os.environ["KIWAMI_CONFIG_DIR"] = _tempfile.mkdtemp(prefix="kiwami-maquina-")
+_os.environ.pop("KIWAMI_ORG_CONFIG", None)
 
 import json
 import os
@@ -88,11 +88,11 @@ def main() -> int:
                   {"message": {"role": "assistant", "content": [{"type": "text", "text": fala}]}}]
         (base / f"agent-{nome}.jsonl").write_text("\n".join(json.dumps(l) for l in linhas), encoding="utf-8")
         (base / f"agent-{nome}.meta.json").write_text(json.dumps(
-            {"agentType": f"elcamargo-ai-flow:{tipo}", "description": "1052 step 9 volta 2"}))
+            {"agentType": f"kiwami-ai-flow:{tipo}", "description": "1052 step 9 volta 2"}))
 
-    transcrito("aaa111", "elcamargo-implemented-business-reviewer",
+    transcrito("aaa111", "kiwami-implemented-business-reviewer",
                f"Achado alta: o CPF {CPF} da fixture passa sem validação. " + "x" * 1200)
-    transcrito("bbb222", "elcamargo-step-runner",
+    transcrito("bbb222", "kiwami-step-runner",
                "API Error: 403 Requisicao bloqueada pelo guardrail (authentication_failed)")
     saida_dir = pasta / "colhidas"
     rc, saida = rodar("devolucoes", "--raiz", str(worktree), "--saida", str(saida_dir), env=env)

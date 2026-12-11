@@ -5,8 +5,8 @@ from __future__ import annotations
 # Nenhum teste lê a camada da máquina de verdade: a pasta vem desta variável,
 # e os subprocessos a herdam (ver `tools/flow-state/config.py`).
 import os as _os, tempfile as _tempfile  # noqa: E401,E402
-_os.environ["ELCAMARGO_CONFIG_DIR"] = _tempfile.mkdtemp(prefix="elcamargo-maquina-")
-_os.environ.pop("ELCAMARGO_ORG_CONFIG", None)
+_os.environ["KIWAMI_CONFIG_DIR"] = _tempfile.mkdtemp(prefix="kiwami-maquina-")
+_os.environ.pop("KIWAMI_ORG_CONFIG", None)
 
 import json
 import os
@@ -36,8 +36,8 @@ def main() -> int:
     (agents / ".sessao-atual").write_text("sessao-A", encoding="utf-8")
     marcas = raiz / "marcas"
     marcas.mkdir()
-    env = dict(os.environ, ELCAMARGO_AGENTS_DIR=str(agents),
-               ELCAMARGO_ORQ_DIR=str(marcas))
+    env = dict(os.environ, KIWAMI_AGENTS_DIR=str(agents),
+               KIWAMI_ORQ_DIR=str(marcas))
 
     def flow(*args: str) -> None:
         subprocess.run([sys.executable, str(FLOW), *args], env=env, cwd=raiz,
@@ -61,7 +61,7 @@ def main() -> int:
     vazio.write_text("{}\n", encoding="utf-8")
     checar(stop({**S, "transcript_path": str(vazio)})[0] == 0,
            "conversa que não fala da atividade passa")
-    checar(stop({**S, "agent_id": "x", "agent_type": "elcamargo-ai-flow:elcamargo-code-reviewer",
+    checar(stop({**S, "agent_id": "x", "agent_type": "kiwami-ai-flow:kiwami-code-reviewer",
                  "agent_transcript_path": str(transcrito)})[0] == 0,
            "frente do step 9 passa")
     (marcas / "sessao-A").write_text("{}", encoding="utf-8")
@@ -71,7 +71,7 @@ def main() -> int:
            "entrada incompleta passa")
 
     print("\nFala uma vez quando o portão não rodou")
-    rc, err = stop({**S, "agent_id": "y", "agent_type": "elcamargo-ai-flow:elcamargo-step-runner",
+    rc, err = stop({**S, "agent_id": "y", "agent_type": "kiwami-ai-flow:kiwami-step-runner",
                     "agent_transcript_path": str(transcrito)})
     checar(rc == 2 and "G1" in err and "`lint` não rodou" in err,
            "step-runner no 8 com portão sem rodar: bloqueia e nomeia")

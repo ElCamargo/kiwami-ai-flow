@@ -11,8 +11,8 @@ por construção, a lista dos nomes que não podem sair; versioná-la no pacote
 seria distribuir exatamente o que ela protege. Ela fica na máquina de quem
 empacota:
 
-    $ELCAMARGO_TERMOS_PROIBIDOS                    se definida
-    ~/.config/elcamargo-ai-flow/termos-proibidos.txt   senão
+    $KIWAMI_TERMOS_PROIBIDOS                    se definida
+    ~/.config/kiwami-ai-flow/termos-proibidos.txt   senão
 
 Um termo por linha, sem distinção de caixa; `#` começa comentário.
 
@@ -31,14 +31,14 @@ import sys
 from pathlib import Path
 
 PACOTE = Path(__file__).resolve().parents[2]
-LISTA_PADRAO = Path.home() / ".config" / "elcamargo-ai-flow" / "termos-proibidos.txt"
+LISTA_PADRAO = Path.home() / ".config" / "kiwami-ai-flow" / "termos-proibidos.txt"
 IGNORAR = {".git", "__pycache__", "graphify-out", "node_modules"}
 
 
 def caminho_da_lista(explicito: str | None) -> Path:
     if explicito:
         return Path(explicito).expanduser()
-    env = os.environ.get("ELCAMARGO_TERMOS_PROIBIDOS", "").strip()
+    env = os.environ.get("KIWAMI_TERMOS_PROIBIDOS", "").strip()
     return Path(env).expanduser() if env else LISTA_PADRAO
 
 

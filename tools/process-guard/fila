@@ -11,18 +11,18 @@
     fila --onde                       de que fila_pesada.py vem a regra
 
 É a mesma fila que o Claude Code usa (`fila_pesada.py rodar`): a trava é da
-máquina, em ~/.elcamargo. Um `npm test` seu no terminal espera o teste de
+máquina, em ~/.kiwami. Um `npm test` seu no terminal espera o teste de
 uma sessão, e a sessão espera o seu.
 
 Com várias palavras, o comando roda direto, sem shell. Com uma palavra só
 entre aspas, roda no shell, e aí `&&`, `|` e `$VAR` valem. As opções
 (`--raia`, `--espera`) vão ANTES do comando; depois dele, são do comando.
 
-Instalado por elcamargo-ai-flow/tools/process-guard/instalar_fila.sh. Este
+Instalado por kiwami-ai-flow/tools/process-guard/instalar_fila.sh. Este
 arquivo não tem a regra: ele acha o `fila_pesada.py` e passa a palavra. Por
 ordem:
 
-1. `ELCAMARGO_FILA_PY`, se apontar para um arquivo;
+1. `KIWAMI_FILA_PY`, se apontar para um arquivo;
 2. a versão mais nova do plugin no cache do Claude Code que não esteja órfã,
    ou o pacote de onde ele foi instalado, se esse for mais novo.
 """
@@ -50,7 +50,7 @@ def _do_cache():
     raiz = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
     achados = []
     for f in (raiz / "plugins" / "cache").glob(
-            "*/elcamargo-ai-flow/*/tools/process-guard/fila_pesada.py"):
+            "*/kiwami-ai-flow/*/tools/process-guard/fila_pesada.py"):
         pacote = f.parents[2]
         v = _versao(pacote.name)
         if v and not (pacote / ".orphaned_at").exists():
@@ -70,7 +70,7 @@ def _da_reserva():
 
 
 def achar():
-    forcado = os.environ.get("ELCAMARGO_FILA_PY")
+    forcado = os.environ.get("KIWAMI_FILA_PY")
     if forcado:
         return Path(forcado) if Path(forcado).is_file() else None
     candidatos = _do_cache() + _da_reserva()
@@ -119,10 +119,10 @@ def main(args):
         return 0 if f else 1
     if f is None:
         print("fila: não achei o fila_pesada.py.\n"
-              "  Procurei em ELCAMARGO_FILA_PY, no cache de plugins do Claude Code\n"
-              "  (~/.claude/plugins/cache/*/elcamargo-ai-flow) e no pacote de onde o\n"
+              "  Procurei em KIWAMI_FILA_PY, no cache de plugins do Claude Code\n"
+              "  (~/.claude/plugins/cache/*/kiwami-ai-flow) e no pacote de onde o\n"
               "  comando foi instalado. Rode de novo o instalar_fila.sh de um pacote que\n"
-              "  exista, ou instale o plugin elcamargo-ai-flow.", file=sys.stderr)
+              "  exista, ou instale o plugin kiwami-ai-flow.", file=sys.stderr)
         return 1
     if args[0] in SUBCOMANDOS:
         repasse = args

@@ -72,7 +72,7 @@ def capacidade_python() -> dict:
 #
 # `~/.cache` é do usuário, não é limpo por ninguém, e continua fora do projeto —
 # que era a razão de usar `/tmp` para começo de conversa.
-VENV_RELATORIO = Path.home() / ".cache" / "elcamargo-ai-flow" / "venv"
+VENV_RELATORIO = Path.home() / ".cache" / "kiwami-ai-flow" / "venv"
 
 
 def capacidade_relatorio() -> dict:

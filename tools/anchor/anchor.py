@@ -156,7 +156,7 @@ LIMIAR_TROCA = 100_000
 # estão lá. Ler o arquivo inteiro a cada mensagem seria o hook pesando.
 CAUDA = 8 * 1024 * 1024
 # Comando da porta com card: os números ali são atividade mesmo sem arquivo.
-PORTA = re.compile(r"^\s*/(?:elcamargo-ai-flow:)?elcamargo(?:-|\s|$)")
+PORTA = re.compile(r"^\s*/(?:kiwami-ai-flow:)?kiwami(?:-|\s|$)")
 CARD = re.compile(r"(?<![\w.-])\d{4,6}(?![\w.-])")
 
 
@@ -330,7 +330,7 @@ def principal(argv=None, evento: dict | None = None) -> int:
         return 0
 
     abertas.sort(key=lambda m: m.get("atualizado_em", ""), reverse=True)
-    linhas = ["Atividades em andamento no elcamargo-ai-flow:"]
+    linhas = ["Atividades em andamento no kiwami-ai-flow:"]
     for meta in abertas[:TETO]:
         alvo = f"  {meta.get('id', '?')} — {meta.get('titulo', '')}".rstrip()
         linhas.append(alvo)
@@ -348,7 +348,7 @@ def principal(argv=None, evento: dict | None = None) -> int:
     # bonito que a sessão lê e ignora.
     linhas.append(
         "Se o pedido é sobre uma delas, siga o fluxo pelo step em que ela está "
-        "— não recomece nem improvise fora dele. `/elcamargo` resolve "
+        "— não recomece nem improvise fora dele. `/kiwami` resolve "
         "onde retomar."
     )
     if troca:

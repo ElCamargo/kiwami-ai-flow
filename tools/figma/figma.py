@@ -55,8 +55,8 @@ def _pasta_da_maquina() -> Path:
         import config  # noqa: PLC0415
         return config.pasta_da_maquina()
     except Exception:  # noqa: BLE001
-        bruto = os.environ.get("ELCAMARGO_CONFIG_DIR", "").strip()
-        return Path(bruto).expanduser() if bruto else Path.home() / ".config" / "elcamargo-ai-flow"
+        bruto = os.environ.get("KIWAMI_CONFIG_DIR", "").strip()
+        return Path(bruto).expanduser() if bruto else Path.home() / ".config" / "kiwami-ai-flow"
 
 
 CAMINHO_TOKEN = _pasta_da_maquina() / "figma-token"

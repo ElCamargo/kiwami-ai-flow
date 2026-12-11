@@ -198,7 +198,7 @@ def cmd_devolucoes(args) -> int:
             meta = {}
         fala = ultima_fala(t)
         ident = t.stem.replace("agent-", "")[:9]
-        tipo = (meta.get("agentType") or "?").split(":")[-1].replace("elcamargo-", "")
+        tipo = (meta.get("agentType") or "?").split(":")[-1].replace("kiwami-", "")
         rotulo = mascarar(meta.get("description") or "")
         (saida / f"{ident}.md").write_text(mascarar(
             f"<!-- {tipo} · {rotulo} · sessão {t.parent.parent.name[:8]} -->\n\n{fala}\n"),

@@ -10,8 +10,8 @@ from __future__ import annotations
 # Nenhum teste lê a camada da máquina de verdade: a pasta vem desta variável,
 # e os subprocessos a herdam (ver `tools/flow-state/config.py`).
 import os as _os, tempfile as _tempfile  # noqa: E401,E402
-_os.environ["ELCAMARGO_CONFIG_DIR"] = _tempfile.mkdtemp(prefix="elcamargo-maquina-")
-_os.environ.pop("ELCAMARGO_ORG_CONFIG", None)
+_os.environ["KIWAMI_CONFIG_DIR"] = _tempfile.mkdtemp(prefix="kiwami-maquina-")
+_os.environ.pop("KIWAMI_ORG_CONFIG", None)
 
 import json
 import pathlib
@@ -71,7 +71,7 @@ def main() -> int:
 
     print("\nO que ela imprime")
     escrever(atividades, id="1061", titulo="Botao inconsistente", step="6",
-             nome="elcamargo-ux-reviewer",
+             nome="kiwami-ux-reviewer",
              extra="complementares: 1073 1064\nbranch: feat/1061_botao\n")
     import io, contextlib
     buf = io.StringIO()
@@ -104,7 +104,7 @@ def main() -> int:
     print("\nTeto: o board inteiro nao vai para o contexto a cada mensagem")
     for n in range(5):
         escrever(atividades, id=f"8000{n}", titulo=f"Aberta {n}", step="3",
-                 nome="elcamargo-system-analyst", quando=f"2026-08-30 0{n}:00:00")
+                 nome="kiwami-system-analyst", quando=f"2026-08-30 0{n}:00:00")
     buf = io.StringIO()
     with contextlib.redirect_stdout(buf):
         A.principal(["--raiz", str(raiz)])
@@ -318,7 +318,7 @@ def main() -> int:
        "contexto de subagente nao conta; janela leve nao recebe aviso")
     transcrito.write_text(resposta(150_000) + "\n", encoding="utf-8")
     falar("a 1061", sessao="j3")
-    ok("[janela]" in falar("/elcamargo 1105", sessao="j3"),
+    ok("[janela]" in falar("/kiwami 1105", sessao="j3"),
        "card novo pela porta, ainda sem arquivo, tambem conta como troca")
     falar("a 1073", sessao="j4")
     ok("[janela]" not in falar("compara a 1061 com a 1073", sessao="j4"),

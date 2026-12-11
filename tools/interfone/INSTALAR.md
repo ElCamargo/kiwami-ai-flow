@@ -5,7 +5,7 @@ portal pede algo ao ai-flow, a do ai-flow avisa quando entregou, e cada
 uma recebe a caixa sozinha a cada mensagem sua. Como ele funciona, e por que
 cada regra existe, está em [INTERFONE.md](INTERFONE.md).
 
-Ele vai junto do elcamargo-ai-flow, mas **não é ligado pelo plugin**. É da
+Ele vai junto do kiwami-ai-flow, mas **não é ligado pelo plugin**. É da
 máquina, e não do projeto: liga repositórios diferentes, e por isso precisa
 morar num caminho que não muda a cada versão do plugin.
 
@@ -17,7 +17,7 @@ morar num caminho que não muda a cada versão do plugin.
 
 ## Instalar
 
-Da pasta do elcamargo-ai-flow (o clone ou o zip extraído):
+Da pasta do kiwami-ai-flow (o clone ou o zip extraído):
 
 ```bash
 bash tools/interfone/instalar.sh
@@ -87,7 +87,7 @@ estiver entre crases, e a mensagem chega mutilada sem erro nenhum.
 
 ## Atualizar
 
-O programa vem no pacote. A cada versão nova do elcamargo-ai-flow, rode o
+O programa vem no pacote. A cada versão nova do kiwami-ai-flow, rode o
 `instalar.sh` de novo. As mensagens e os papéis não são tocados.
 
 ## Remover

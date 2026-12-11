@@ -49,7 +49,7 @@ from pathlib import Path
 AQUI = Path(__file__).resolve().parent
 sys.path.insert(0, str(AQUI.parent / "flow-state"))
 
-FORMATO = "elcamargo-handoff/1"
+FORMATO = "kiwami-handoff/1"
 TIPOS = ("sdd-negocio", "sdd-sistema")
 
 SECOES = ("requisito", "decisao", "mudanca", "caso", "pergunta", "invariante")
@@ -128,14 +128,14 @@ class HandoffError(Exception):
 # Ler
 # --------------------------------------------------------------------------
 def eh_handoff(caminho: Path) -> bool:
-    """Um `.toml` com `formato = "elcamargo-handoff/..."` na raiz."""
+    """Um `.toml` com `formato = "kiwami-handoff/..."` na raiz."""
     if caminho.suffix.lower() != ".toml" or not caminho.is_file():
         return False
     try:
         dados = tomllib.loads(caminho.read_text(encoding="utf-8"))
     except (OSError, tomllib.TOMLDecodeError, UnicodeDecodeError):
         return False
-    return str(dados.get("formato", "")).startswith("elcamargo-handoff/")
+    return str(dados.get("formato", "")).startswith("kiwami-handoff/")
 
 
 def carregar(caminho: Path) -> dict:
@@ -728,7 +728,7 @@ def para_toml_fatia(doc: dict) -> str:
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(
         prog="handoff.py",
-        description="O formato de passagem entre steps (elcamargo-handoff/1).")
+        description="O formato de passagem entre steps (kiwami-handoff/1).")
     sub = p.add_subparsers(dest="cmd", required=True)
     s = sub.add_parser("lint", help="confere o esquema; código 1 se houver erro")
     s.add_argument("arquivo")

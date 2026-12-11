@@ -91,7 +91,7 @@ NOVO="$(mktemp)"
 cat > "$NOVO" <<'SH'
 #!/bin/sh
 # O interfone, alcançável de qualquer pasta. Instalado por
-# elcamargo-ai-flow/tools/interfone/instalar.sh; o programa mora em ~/.interfone.
+# kiwami-ai-flow/tools/interfone/instalar.sh; o programa mora em ~/.interfone.
 NODE=$(command -v node 2>/dev/null)
 if [ -z "$NODE" ]; then
   for c in "$HOME"/.nvm/versions/node/*/bin/node /opt/homebrew/bin/node /usr/local/bin/node; do

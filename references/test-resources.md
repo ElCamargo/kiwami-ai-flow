@@ -35,7 +35,7 @@ Fila ocupada não é "não": o `rodar` espera a vez.
    lê da memória", abaixo). Recusa da fila sai com `75`, e o comando **não
    rodou**: não conte como vermelho do teste, e não contorne. Diga à pessoa o
    que a fila mostrou. Seguir assim mesmo é decisão dela
-   (`ELCAMARGO_SWAP_FORCAR=1`). `fila_pesada.py estado` diz quem está com a
+   (`KIWAMI_SWAP_FORCAR=1`). `fila_pesada.py estado` diz quem está com a
    vez, há quanto tempo, quanto aquele comando costuma levar (a mediana das
    últimas cinco vezes, desde 2.81.0) e se o portão deixaria entrar agora.
    Sem histórico do comando, ele diz que não há estimativa, e não chuta.
@@ -107,9 +107,9 @@ Três números, e não um (desde 2.65.0):
 
 | Leitura | De onde | Recusa quando |
 |---|---|---|
-| swap **mexendo** | `Swapouts` do `vm_stat` (linux: `pswpout`), duas leituras com 3 s entre elas | mais de 1 MB/s indo para o swap (`ELCAMARGO_SWAP_ATIVO_MB_S`), em três amostras seguidas |
-| folga | `memory_pressure -Q` (linux: `MemAvailable`) | menos de 20% livre (`ELCAMARGO_FOLGA_MIN_PCT`) |
-| swap parado | `vm.swapusage` (linux: `SwapTotal - SwapFree`) | **nunca sozinho**: acima de 4 GB (`ELCAMARGO_SWAP_TETO_GB`) só recusa se não deu para medir se ele está mexendo |
+| swap **mexendo** | `Swapouts` do `vm_stat` (linux: `pswpout`), duas leituras com 3 s entre elas | mais de 1 MB/s indo para o swap (`KIWAMI_SWAP_ATIVO_MB_S`), em três amostras seguidas |
+| folga | `memory_pressure -Q` (linux: `MemAvailable`) | menos de 20% livre (`KIWAMI_FOLGA_MIN_PCT`) |
+| swap parado | `vm.swapusage` (linux: `SwapTotal - SwapFree`) | **nunca sozinho**: acima de 4 GB (`KIWAMI_SWAP_TETO_GB`) só recusa se não deu para medir se ele está mexendo |
 
 O swap do macOS não baixa quando a pressão passa: depois de um pico, ficam GBs
 lá por horas, com a máquina ociosa. A 2.64.0 recusava por esse número sozinho,
@@ -119,24 +119,24 @@ alto e parado segue, com o aviso "é sobra de um pico anterior".
 
 **A vigia.** O portão vê a máquina antes, e quem a afunda é o comando que ele
 acabou de deixar entrar. Enquanto o comando roda, a fila mede a cada 10 s
-(`ELCAMARGO_VIGIA_S`) e derruba o grupo de processos **do próprio comando**,
+(`KIWAMI_VIGIA_S`) e derruba o grupo de processos **do próprio comando**,
 pelo PID, quando duas leituras seguidas mostram a folga abaixo de 10%
-(`ELCAMARGO_FOLGA_CRITICA_PCT`), ou o swap 1,5 GB acima do que estava na
-entrada (`ELCAMARGO_SWAP_CRESCIMENTO_GB`) e ainda entrando. Derrubado, sai
+(`KIWAMI_FOLGA_CRITICA_PCT`), ou o swap 1,5 GB acima do que estava na
+entrada (`KIWAMI_SWAP_CRESCIMENTO_GB`) e ainda entrando. Derrubado, sai
 com `75` e "Interrompido pela vigia": o resultado não vale como vermelho nem
-como verde. A vigia não obedece ao `ELCAMARGO_SWAP_FORCAR`: forçar é aceitar
+como verde. A vigia não obedece ao `KIWAMI_SWAP_FORCAR`: forçar é aceitar
 começar com a memória apertada, e não deixar a máquina travar.
 
 **Onde mudar os números (desde 3.4.0).** Cada limite acima também mora em
-`[recursos.memoria]` da camada da máquina (`~/.config/elcamargo-ai-flow/config.toml`),
-com o nome da variável sem o `ELCAMARGO_` e em minúsculas: `swap_ativo_mb_s`,
+`[recursos.memoria]` da camada da máquina (`~/.config/kiwami-ai-flow/config.toml`),
+com o nome da variável sem o `KIWAMI_` e em minúsculas: `swap_ativo_mb_s`,
 `folga_min_pct`, `swap_teto_gb`, `vigia_s`, `swap_crescimento_gb`,
 `folga_critica_pct`. A fila é uma por máquina, então essa seção **só** é lida
 na máquina ou na organização: declarada no config do projeto, ninguém a lê. A
 variável de ambiente continua vencendo, para a decisão de uma janela só. O
 comando que grava no lugar certo:
 `python3 <pacote>/tools/config-wizard/configure.py definir recursos.memoria.folga_min_pct 15 --json --maquina`.
-O `ELCAMARGO_SWAP_FORCAR` não tem chave: forçar é decisão de um comando, e não da
+O `KIWAMI_SWAP_FORCAR` não tem chave: forçar é decisão de um comando, e não da
 máquina.
 
 **A versão nova sem reiniciar.** Uma sessão aberta antes de um `plugin update`

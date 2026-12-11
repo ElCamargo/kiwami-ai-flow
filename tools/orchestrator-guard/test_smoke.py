@@ -5,8 +5,8 @@ from __future__ import annotations
 # Nenhum teste lê a camada da máquina de verdade: a pasta vem desta variável,
 # e os subprocessos a herdam (ver `tools/flow-state/config.py`).
 import os as _os, tempfile as _tempfile  # noqa: E401,E402
-_os.environ["ELCAMARGO_CONFIG_DIR"] = _tempfile.mkdtemp(prefix="elcamargo-maquina-")
-_os.environ.pop("ELCAMARGO_ORG_CONFIG", None)
+_os.environ["KIWAMI_CONFIG_DIR"] = _tempfile.mkdtemp(prefix="kiwami-maquina-")
+_os.environ.pop("KIWAMI_ORG_CONFIG", None)
 
 import json
 import os
@@ -26,7 +26,7 @@ def checar(cond: bool, descricao: str) -> None:
 
 
 def rodar(acao: str, evento: dict, marcas: str) -> tuple[int, str, str]:
-    env = dict(os.environ, ELCAMARGO_ORQ_DIR=marcas)
+    env = dict(os.environ, KIWAMI_ORQ_DIR=marcas)
     r = subprocess.run([sys.executable, str(GUARD), acao], input=json.dumps(evento),
                        capture_output=True, text=True, env=env, timeout=30)
     return r.returncode, r.stdout, r.stderr
@@ -46,8 +46,8 @@ def main() -> int:
     checar(rc == 0 and not out, "mensagem comum não marca")
 
     print("\nA pessoa liga o modo")
-    rc, out, _ = rodar("prompt", {**S, "prompt": "/elcamargo orquestrar"}, marcas)
-    checar(rc == 0 and "ORQUESTRA" in out and "elcamargo-step-runner" in out,
+    rc, out, _ = rodar("prompt", {**S, "prompt": "/kiwami orquestrar"}, marcas)
+    checar(rc == 0 and "ORQUESTRA" in out and "kiwami-step-runner" in out,
            "o comando marca e imprime as regras")
     checar((Path(marcas) / "sessao-A").exists(), "a marca fica em arquivo, fora da conversa")
 
@@ -58,8 +58,8 @@ def main() -> int:
         ("Edit", {"file_path": "/repo/.agents/x.md"}, "editar, mesmo em .agents"),
         ("Agent", {"subagent_type": "general-purpose", "prompt": "steps 2 a 4"}, "general-purpose conduzindo step"),
         ("Agent", {"prompt": "sem tipo"}, "Agent sem tipo, que vira general-purpose"),
-        ("Skill", {"skill": "elcamargo-ai-flow:elcamargo-system-analyst"}, "skill de step na própria janela"),
-        ("Skill", {"skill": "elcamargo-ai-flow:elcamargo", "args": "orquestrar sair"}, "o modelo tentando sair sozinho"),
+        ("Skill", {"skill": "kiwami-ai-flow:kiwami-system-analyst"}, "skill de step na própria janela"),
+        ("Skill", {"skill": "kiwami-ai-flow:kiwami", "args": "orquestrar sair"}, "o modelo tentando sair sozinho"),
         ("mcp__Claude_Browser__navigate", {"url": "http://localhost"}, "navegador"),
         ("WebFetch", {"url": "https://x"}, "pesquisa"),
         ("Bash", {"command": "grep -rn foo src/"}, "grep em código"),
@@ -76,14 +76,14 @@ def main() -> int:
 
     print("\nDeixa passar o que é de quem orquestra")
     for nome, entrada, descricao in [
-        ("Agent", {"subagent_type": "elcamargo-ai-flow:elcamargo-step-runner"}, "disparar step-runner"),
-        ("Skill", {"skill": "elcamargo-ai-flow:elcamargo"}, "a porta do fluxo"),
+        ("Agent", {"subagent_type": "kiwami-ai-flow:kiwami-step-runner"}, "disparar step-runner"),
+        ("Skill", {"skill": "kiwami-ai-flow:kiwami"}, "a porta do fluxo"),
         ("Read", {"file_path": "/repo/.agents/atividades/1054.md"}, "ler o estado da atividade"),
         ("Bash", {"command": "python3 $F listar"}, "flow_state"),
         ("Bash", {"command": "interfone caixa portal --sessao x | head -5"}, "interfone, com filtro depois do pipe"),
         ("Bash", {"command": "git status --short && git log --oneline -3"}, "git status e log"),
         ("Bash", {"command": 'PACOTE="${CLAUDE_PLUGIN_ROOT:-}"\n[ -d "$PACOTE" ] || '
-                  'PACOTE="$(ls -d "$HOME"/.claude/plugins/cache/*/elcamargo-ai-flow/*/ 2>/dev/null | sort -V | tail -1)"'},
+                  'PACOTE="$(ls -d "$HOME"/.claude/plugins/cache/*/kiwami-ai-flow/*/ 2>/dev/null | sort -V | tail -1)"'},
          "o resolvedor do pacote, que tem ls e tail"),
         ("Bash", {"command": "interfone enviar a b 'x' <<'EOF'\nls tudo\nfind coisa\nEOF"},
          "mensagem por heredoc, com linha começando por ls"),
@@ -105,7 +105,7 @@ def main() -> int:
     checar(not out, "outra sessão, sem marca, não recebe nada")
 
     print("\nA pessoa desliga")
-    rc, out, _ = rodar("prompt", {**S, "prompt": "/elcamargo orquestrar sair"}, marcas)
+    rc, out, _ = rodar("prompt", {**S, "prompt": "/kiwami orquestrar sair"}, marcas)
     checar("retirada" in out and not (Path(marcas) / "sessao-A").exists(), "o comando de sair tira a marca")
     rc, _, err = pre("Read", {"file_path": "/repo/src/app.ts"})
     checar(rc == 0 and not err, "depois de sair, ler código volta a passar")

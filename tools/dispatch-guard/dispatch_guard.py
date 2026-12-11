@@ -51,7 +51,7 @@ Isso não é buraco, é **divisão de trabalho**, e a resposta existe:
 
 Um step que bloqueia, recebe e ignora produz um relatório que **não nomeia**
 aquela frente — e isso é legível por quem lê o relatório. A exigência está em
-`skills/elcamargo-development-reviewer/SKILL.md`: *"nomeie a frente que ficou
+`skills/kiwami-development-reviewer/SKILL.md`: *"nomeie a frente que ficou
 sem resposta; declare a revisão incompleta naquela dimensão"*.
 
 **Orientação a quem dispara — isto a ferramenta não tem como garantir:** escreva

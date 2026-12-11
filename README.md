@@ -1,4 +1,4 @@
-# Elcamargo AI Flow
+# Kiwami AI Flow
 
 Modelo de trabalho com IA: da análise de negócio até a entrega revisada, com
 portões humanos nos pontos em que a decisão é de gente.
@@ -29,21 +29,21 @@ protege é esta linha estar escrita.
 ## O que tem aqui
 
 ```
-elcamargo-ai-flow/
+kiwami-ai-flow/
 ├── FLOW.md               o contrato do fluxo
 ├── config.curto.toml     o config com que o projeto nasce
 ├── config.example.toml   todas as chaves, com a explicação: o esquema
 ├── install.sh            symlinks + validação
 ├── skills/               as que têm porta de entrada
-│   ├── elcamargo                               a porta: resolve onde a atividade está
-│   ├── elcamargo-config                        configura o projeto por conversa
-│   ├── elcamargo-board-git-management          step 1
-│   ├── elcamargo-business-analysis-reviewer    step 2
-│   ├── elcamargo-system-analyst                step 3
-│   ├── elcamargo-system-analysis-reviewer      step 4 (só na trilha revisao)
-│   ├── elcamargo-ux-reviewer                   step 6
-│   ├── elcamargo-developer                     step 8
-│   └── elcamargo-development-reviewer          step 9
+│   ├── kiwami                               a porta: resolve onde a atividade está
+│   ├── kiwami-config                        configura o projeto por conversa
+│   ├── kiwami-board-git-management          step 1
+│   ├── kiwami-business-analysis-reviewer    step 2
+│   ├── kiwami-system-analyst                step 3
+│   ├── kiwami-system-analysis-reviewer      step 4 (só na trilha revisao)
+│   ├── kiwami-ux-reviewer                   step 6
+│   ├── kiwami-developer                     step 8
+│   └── kiwami-development-reviewer          step 9
 ├── agents/               só rodam como subagente de um step
 ├── references/           o manual do ofício — o que os componentes sabem
 │   ├── fluxo/            o contrato do fluxo, partido por assunto
@@ -67,7 +67,7 @@ atravessa é a pessoa, rodando `avancar`.
 | Antes de especificar | `already-exists`, `briefing`, `prior-work`, `citations`, `matrix`, `figma` |
 | Travas da execução | `orchestrator-guard`, `gate-guard`, `process-guard`, `tree-guard`, `watch`, `dispatch-guard`, `shadow-leg` |
 | Conferência da entrega | `ratchet`, `honesty`, `profiles`, `outcome`, `doc-mask`, `public-origin` |
-| Medida e relatório | `metrics`, `elcamargo-report`, `audit-package` |
+| Medida e relatório | `metrics`, `kiwami-report`, `audit-package` |
 | Da máquina, instalação à parte | `interfone` |
 
 `references/` é o que separa este pacote de um checklist. Cada SKILL.md diz o
@@ -79,7 +79,7 @@ trabalho.
 
 Os agentes são **agent definitions**, não skills, porque só rodam como subagente
 do step que os contém, ou da janela que dispara um step
-(`elcamargo-step-runner`). Agent não entra no contexto principal; skill entra, e
+(`kiwami-step-runner`). Agent não entra no contexto principal; skill entra, e
 cada skill a mais custa descoberta em toda sessão.
 
 ## Instalação
@@ -87,24 +87,24 @@ cada skill a mais custa descoberta em toda sessão.
 Como plugin do Claude Code, que é o caminho normal:
 
 ```bash
-claude plugin marketplace add ElCamargo/elcamargo-ai-flow
-claude plugin install elcamargo-ai-flow@elcamargo
+claude plugin marketplace add ElCamargo/kiwami-ai-flow
+claude plugin install kiwami-ai-flow@kiwami
 ```
 
-Depois, no projeto, rode `/elcamargo-config`: ele detecta o board pelo host do
+Depois, no projeto, rode `/kiwami-config`: ele detecta o board pelo host do
 `git remote`, escreve o `.agents/config.toml` e confere com o doutor. Num
-repositório sem config, a própria porta (`/elcamargo`) passa pela
+repositório sem config, a própria porta (`/kiwami`) passa pela
 configuração antes: pergunta só o que o repositório não responde e termina
 propondo o grafo, a janela de contexto e os workers do projeto.
 
-Atualizar é `claude plugin update elcamargo-ai-flow@elcamargo`.
+Atualizar é `claude plugin update kiwami-ai-flow@kiwami`.
 
 ### Alternativa: cópia dentro do projeto
 
-1. Copie `elcamargo-ai-flow/` para o `.agents/` do projeto.
-2. Rode `/elcamargo-config`, ou `python3 elcamargo-ai-flow/tools/config-wizard/configure.py iniciar --raiz .`, e ajuste.
-3. Rode `elcamargo-ai-flow/install.sh` para criar os symlinks de skills e agents.
-4. Confira: `python3 elcamargo-ai-flow/tools/flow-state/flow_state.py fluxo`.
+1. Copie `kiwami-ai-flow/` para o `.agents/` do projeto.
+2. Rode `/kiwami-config`, ou `python3 kiwami-ai-flow/tools/config-wizard/configure.py iniciar --raiz .`, e ajuste.
+3. Rode `kiwami-ai-flow/install.sh` para criar os symlinks de skills e agents.
+4. Confira: `python3 kiwami-ai-flow/tools/flow-state/flow_state.py fluxo`.
 
 O `.agents/` fica fora do versionamento do projeto — é ferramental de IA, não
 entregável. O jeito que funciona é `.git/info/exclude`, que é local e não altera
@@ -162,8 +162,8 @@ humano. Instale num venv descartável, para não registrar dependência no ambie
 do projeto:
 
 ```bash
-python3 -m venv ~/.cache/elcamargo-ai-flow/venv \
-  && ~/.cache/elcamargo-ai-flow/venv/bin/python -m pip install reportlab pypdfium2
+python3 -m venv ~/.cache/kiwami-ai-flow/venv \
+  && ~/.cache/kiwami-ai-flow/venv/bin/python -m pip install reportlab pypdfium2
 ```
 
 ## Estado
@@ -181,7 +181,7 @@ python3 tools/flow-state/flow_state.py caminho
 Os três: uma worktree não carrega `.agents` (é untracked, e vive só no
 repositório principal); `.agents` é um repositório Git próprio, então de dentro
 dele o `git rev-parse` descreve o repositório errado; e fora de qualquer
-repositório vale `ELCAMARGO_AGENTS_DIR`.
+repositório vale `KIWAMI_AGENTS_DIR`.
 
 ## Teste
 
@@ -189,7 +189,7 @@ repositório vale `ELCAMARGO_AGENTS_DIR`.
 python3 tools/flow-state/test_smoke.py                  # estado
 python3 tools/flow-state/test_package.py                # coerência do pacote
 python3 tools/handoff/test_smoke.py                       # formato de passagem
-~/.cache/elcamargo-ai-flow/venv/bin/python tools/elcamargo-report/test_smoke.py
+~/.cache/kiwami-ai-flow/venv/bin/python tools/kiwami-report/test_smoke.py
 ```
 
 O primeiro roda o ciclo inteiro num diretório temporário, sem tocar no estado
@@ -197,7 +197,7 @@ real. O segundo confere o que só quebraria na hora de rodar o fluxo: nome de
 skill que não bate com a pasta, step sem componente, agent que ninguém chama.
 O `install.sh` roda os dois.
 
-O `elcamargo-report` é a única que precisa do venv: ela depende do `reportlab`,
+O `kiwami-report` é a única que precisa do venv: ela depende do `reportlab`,
 e rodá-la com o `python3` do sistema falha por import — o que se lê como suíte
 quebrada e não é.
 

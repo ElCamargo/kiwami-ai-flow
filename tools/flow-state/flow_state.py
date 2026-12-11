@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Track where each activity stands in the Elcamargo AI development flow.
+"""Track where each activity stands in the Kiwami AI development flow.
 
 State lives in one file per activity under `<.agents>/atividades/<id>.md`, never
 in a shared list, so two worktrees running in parallel never contend for the
@@ -49,7 +49,7 @@ except ImportError:  # POSIX
 # `nome` é o ENDEREÇO — o que se invoca, e o que fica gravado no arquivo de
 # estado. `cargo` é o que se LÊ: quem faz aquele trabalho, dito como se diria de
 # uma pessoa. Os dois existem porque servem a leitores diferentes, e usar o
-# endereço como rótulo obriga quem lê a traduzir `elcamargo-system-analysis-reviewer`
+# endereço como rótulo obriga quem lê a traduzir `kiwami-system-analysis-reviewer`
 # para "quem confere a especificação" toda vez.
 #
 # O que o código decide POR STEP mora aqui também, e os mapas de mais abaixo se
@@ -72,13 +72,13 @@ except ImportError:  # POSIX
 #                  produtor tem a conferência, e não há o que avisar.
 # O step de portão continua sendo o de `tipo` "humano".
 STEPS: dict[int, dict] = {
-    1: {"nome": "elcamargo-board-git-management", "tipo": "skill",
+    1: {"nome": "kiwami-board-git-management", "tipo": "skill",
         "cargo": "Gestor da Atividade", "modelo": "sonnet"},
-    2: {"nome": "elcamargo-business-analysis-reviewer", "tipo": "skill",
+    2: {"nome": "kiwami-business-analysis-reviewer", "tipo": "skill",
         "cargo": "Revisor de Negócio", "modelo": "sonnet"},
-    3: {"nome": "elcamargo-system-analyst", "tipo": "skill",
+    3: {"nome": "kiwami-system-analyst", "tipo": "skill",
         "cargo": "Analista de Sistema", "modelo": "opus"},
-    4: {"nome": "elcamargo-system-analysis-reviewer", "tipo": "skill",
+    4: {"nome": "kiwami-system-analysis-reviewer", "tipo": "skill",
         "cargo": "Revisor da Especificação", "confere": 3, "verificacao": True,
         "modelo": "opus",
         # Desde a 2.69.0 (programa 3.0) a conferência roda DENTRO do step 3, num
@@ -91,13 +91,13 @@ STEPS: dict[int, dict] = {
         "dentro_de": 3},
     5: {"nome": "Revisão humana da especificação", "tipo": "humano",
         "cargo": "Portão humano · Especificação", "confere": 3},
-    6: {"nome": "elcamargo-ux-reviewer", "tipo": "skill",
+    6: {"nome": "kiwami-ux-reviewer", "tipo": "skill",
         "cargo": "Designer de Telas", "modelo": "sonnet"},
     7: {"nome": "Revisão humana das telas", "tipo": "humano",
         "cargo": "Portão humano · Telas", "confere": 6},
-    8: {"nome": "elcamargo-developer", "tipo": "skill",
+    8: {"nome": "kiwami-developer", "tipo": "skill",
         "cargo": "Desenvolvedor", "modelo": "opus", "modelo_enxuto": "sonnet"},
-    9: {"nome": "elcamargo-development-reviewer", "tipo": "skill",
+    9: {"nome": "kiwami-development-reviewer", "tipo": "skill",
         "cargo": "Revisor da Entrega", "confere": 8, "verificacao": True,
         "modelo": "opus"},
     10: {"nome": "Validação humana da entrega", "tipo": "humano",
@@ -281,7 +281,7 @@ def frentes_com_baseline(atividade: "Atividade") -> tuple[list[str], list[str]]:
 # raciocínio do autor tende a concordar com ele.
 #
 # **Contexto é sessão MAIS subagente.** No modo orquestrador o 8 e o 9 rodam na
-# MESMA sessão, cada um num `elcamargo-step-runner` — o `session_id` coincide
+# MESMA sessão, cada um num `kiwami-step-runner` — o `session_id` coincide
 # e está certo. O que os separa é o `agent_id`, que o harness só põe no evento
 # de hook quando a chamada nasce dentro de um subagente.
 #
@@ -409,7 +409,7 @@ def modelo_das_frentes(agents: Path) -> tuple[dict[str, str], list[str]]:
 # severidade), nem no modelo das frentes (entregam achado). Ver
 # references/model-policy.md, seção "Perfil de cota".
 PERFIS_DE_COTA = ("padrao", "enxuto")
-PERFIL_ENV = "ELCAMARGO_PERFIL_COTA"
+PERFIL_ENV = "KIWAMI_PERFIL_COTA"
 
 
 def perfil_de_cota() -> str:
@@ -427,7 +427,7 @@ def perfil_de_cota() -> str:
             bruto = "padrao"
     bruto = bruto.strip().lower()
     if bruto not in PERFIS_DE_COTA:
-        print(f"[elcamargo] aviso: perfil de cota `{bruto}` desconhecido "
+        print(f"[kiwami] aviso: perfil de cota `{bruto}` desconhecido "
               f"(use {' ou '.join(PERFIS_DE_COTA)}); vale `padrao`.",
               file=sys.stderr)
         return "padrao"
@@ -633,7 +633,7 @@ class FlowStateError(RuntimeError):
 
 def _parece_agents(caminho: Path) -> bool:
     """Is this really a flow `.agents`, or just a directory with the name?"""
-    return ((caminho / "elcamargo-ai-flow").is_dir()
+    return ((caminho / "kiwami-ai-flow").is_dir()
             or (caminho / "config.toml").is_file()
             or (caminho / "atividades").is_dir())
 
@@ -643,7 +643,7 @@ def resolve_agents_dir() -> Path:
 
     Three cases, in this order:
 
-    1. `ELCAMARGO_AGENTS_DIR`, when the caller knows better than we do.
+    1. `KIWAMI_AGENTS_DIR`, when the caller knows better than we do.
     2. The caller is already inside `.agents`. This is checked *before* asking
        git, because `.agents` is itself an independent repository (it holds the
        backup history), so from inside it `--git-common-dir` describes that
@@ -657,12 +657,12 @@ def resolve_agents_dir() -> Path:
     directory that merely happens to be named `.agents` — an unrelated
     ancestor, a stale env var — is refused rather than silently written into.
     """
-    override = os.environ.get("ELCAMARGO_AGENTS_DIR")
+    override = os.environ.get("KIWAMI_AGENTS_DIR")
     if override:
         agents = Path(override).expanduser().resolve()
         if not agents.is_dir():
             raise FlowStateError(
-                f"ELCAMARGO_AGENTS_DIR aponta para {agents}, que não existe."
+                f"KIWAMI_AGENTS_DIR aponta para {agents}, que não existe."
             )
         return agents  # an explicit override is trusted as given
 
@@ -683,21 +683,21 @@ def resolve_agents_dir() -> Path:
         raise FlowStateError(
             "git não resolveu o repositório"
             + (f": {detalhe[0]}" if detalhe else "")
-            + ". Rode a partir do projeto, ou defina ELCAMARGO_AGENTS_DIR."
+            + ". Rode a partir do projeto, ou defina KIWAMI_AGENTS_DIR."
         ) from exc
 
     agents = Path(resultado.stdout.strip()).parent / ".agents"
     if not agents.is_dir():
         raise FlowStateError(
             f"Não encontrei {agents}: este repositório ainda não foi configurado "
-            "para o fluxo. Rode `/elcamargo-config`, que cria o .agents, "
+            "para o fluxo. Rode `/kiwami-config`, que cria o .agents, "
             "pergunta só o que o repositório não responde e otimiza o projeto."
         )
     if not _parece_agents(agents):
         raise FlowStateError(
             f"{agents} existe mas não parece um .agents do fluxo — não tem "
-            "elcamargo-ai-flow/, config.toml nem atividades/. Rode o install.sh "
-            "ou defina ELCAMARGO_AGENTS_DIR."
+            "kiwami-ai-flow/, config.toml nem atividades/. Rode o install.sh "
+            "ou defina KIWAMI_AGENTS_DIR."
         )
     return agents
 
@@ -1971,7 +1971,7 @@ def cmd_status(args: argparse.Namespace) -> int:
     if passagem == "estruturado":
         if atividade.step == 3:
             print("  passagem: estruturado — além da SDD em prosa, escreva "
-                  f"`{meta['id']}-passagem.toml` (elcamargo-handoff/1)\n"
+                  f"`{meta['id']}-passagem.toml` (kiwami-handoff/1)\n"
                   "            e registre com `--tipo passagem`; o `avancar` "
                   "roda o lint e cruza os casos com a prosa.\n"
                   "            Ver references/handoff-format.md")
@@ -2434,7 +2434,7 @@ TAG_MEIA_ENTREGA_PADRAO = "Aguardando frontend"
 # do custo aconteceu com mais de 200 mil de contexto, e os agentes mais caros
 # eram general-purpose emendando steps ("steps 2 a 4", até 917 mil).
 DISPARO_DE_STEP = ("contexto novo, UM step por disparo: janela nova, ou subagente "
-                   "`elcamargo-ai-flow:elcamargo-step-runner`. Não emende no "
+                   "`kiwami-ai-flow:kiwami-step-runner`. Não emende no "
                    "contexto que rodou o step anterior.")
 
 # O modelo do disparo, por step, derivado de `STEPS`. Sonnet onde o erro tem
@@ -3613,7 +3613,7 @@ def _derrubar_grupo(filho: subprocess.Popen) -> None:
             continue
 
 
-MARCA_DE_ELO = "elcamargo-elo-{i}-de-{n}-passou"
+MARCA_DE_ELO = "kiwami-elo-{i}-de-{n}-passou"
 
 
 def elos_da_cadeia(comando: str) -> list[str] | None:
@@ -3774,7 +3774,7 @@ def _casos_verdes(agents: Path, ident: str, log: Path, codigo: int | None,
         r = subprocess.run(cmd, capture_output=True, text=True,
                            encoding="utf-8", errors="replace", timeout=120,
                            env={**os.environ,
-                                "ELCAMARGO_AGENTS_DIR": str(agents)})
+                                "KIWAMI_AGENTS_DIR": str(agents)})
     except (OSError, subprocess.SubprocessError) as exc:
         print(f"    [aviso] o contrato de casos não leu o log: {exc}")
         return
@@ -4334,7 +4334,7 @@ def cmd_gates(args: argparse.Namespace) -> int:
                         executado, raiz, limite, vigia=getattr(fila, "Vigia", None))
                     if cortado:
                         recusa = "interrompido pela vigia: " + cortado
-                        saida += "\n[elcamargo] " + recusa + "\n"
+                        saida += "\n[kiwami] " + recusa + "\n"
             except fila.Recusa as exc:
                 recusa = str(exc)
                 codigo, saida, segundos = None, recusa + "\n", 0.0
@@ -4357,7 +4357,7 @@ def cmd_gates(args: argparse.Namespace) -> int:
             veredicto = "falhou"
             detalhe = (recusa if recusa.startswith("interrompido") else
                        "não rodou: " + recusa.splitlines()[0].replace(
-                           "[elcamargo] ", ""))
+                           "[kiwami] ", ""))
         elif codigo is None:
             veredicto = "falhou"
             detalhe = f"estourou {limite}s sem terminar"
@@ -4686,7 +4686,7 @@ def linhas_do_painel(atividades: list["Atividade"], agora: datetime,
         linhas.append(f"  ({len(sem_historico)} arquivo(s) em atividades/ sem Histórico: "
                       "relatório, não atividade; fora da conta.)")
         linhas.append("")
-    linhas.append("Card novo: em janela filha, `/elcamargo <id>` numa "
+    linhas.append("Card novo: em janela filha, `/kiwami <id>` numa "
                   "janela nova. Esta janela acompanha.")
     return linhas
 
@@ -5086,7 +5086,7 @@ def regenerar_indice(agents: Path) -> list[str]:
     linhas = [
         "# Atividades em andamento com IA",
         "",
-        "Arquivo **gerado** por `elcamargo-ai-flow/tools/flow-state/flow_state.py`.",
+        "Arquivo **gerado** por `kiwami-ai-flow/tools/flow-state/flow_state.py`.",
         "Não edite à mão: a fonte de verdade é `atividades/<id>.md`.",
         "Para reconstruir: `flow_state.py indice`.",
         "",
@@ -5133,7 +5133,7 @@ def rotulo(step: int | None) -> str:
 
 
 def rotulo_com_endereco(step: int) -> str:
-    """`3 · Analista de Sistema  (elcamargo-system-analyst)`.
+    """`3 · Analista de Sistema  (kiwami-system-analyst)`.
 
     Para onde o endereço é acionável: quem lê precisa saber o que rodar, e o
     cargo sozinho não diz. Nos steps humanos não há endereço a mostrar.

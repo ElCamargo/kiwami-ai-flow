@@ -6,29 +6,47 @@ ferramenta entrega algo que parece completo e não é** — um total que soma
 zero em silêncio, um portão que passa sem ter conferido, um número velho
 servido como novo. Toda correção dessa família ganha um teste que a reprova.
 
+## 3.21.0 — 11/12/2026
+
+**A ferramenta se chama Kiwami.** Aqui ela se chamava `elcamargo-ai-flow` desde a
+2.5.1, e `/elcamargo` ficava estranho no app: Elcamargo é o nome da empresa, e a
+ferramenta tem o nome que o autor escolheu para ela (極み, "o ápice").
+
+- **O que mudou, tudo de uma vez:** o plugin é `kiwami-ai-flow@kiwami`; a porta é
+  `/kiwami`; as skills e os agentes são `kiwami-*`; `tools/kiwami-report`; as
+  variáveis `KIWAMI_*`; `~/.config/kiwami-ai-flow/`; a fila em `~/.kiwami/`; o
+  padrão da catraca em `.kiwami/catraca.json`; a pasta
+  `.agents/kiwami-ai-flow`; e o repositório `ElCamargo/kiwami-ai-flow` (o GitHub
+  redireciona o endereço antigo).
+- **O que não mudou:** o autor, a licença, a razão social e o CNPJ do rodapé dos
+  PDFs, que vêm do `config.toml` de cada projeto. O conteúdo do pacote é o da
+  3.20.0.
+- **Migrar.** Desinstale o plugin antigo (`elcamargo-ai-flow@elcamargo`), adicione
+  o marketplace `ElCamargo/kiwami-ai-flow` e instale `kiwami-ai-flow@kiwami`. Quem
+  guardou a lista de termos proibidos em `~/.config/elcamargo-ai-flow/` a move
+  para `~/.config/kiwami-ai-flow/`. Um projeto que aponta a catraca para
+  `.elcamargo/catraca.json` continua funcionando: é chave do `config.toml`.
+
 ## 3.20.0 — 11/12/2026
 
-**A porta agora se chama `elcamargo`.** A pessoa digita `/elcamargo 1061` no lugar
-de `/elcamargo-ai-flow 1061`, e o seletor mostra `elcamargo-ai-flow:elcamargo` no
-lugar do nome repetido `elcamargo-ai-flow:elcamargo-ai-flow`. A porta também se
-destaca das skills `elcamargo-<step>`, que ela diz para não chamar pelo nome.
+**A porta agora se chama `kiwami`.** A pessoa digita `/kiwami 1061` no lugar
+de `/kiwami-ai-flow 1061`, e o seletor mostra `kiwami-ai-flow:kiwami` no
+lugar do nome repetido `kiwami-ai-flow:kiwami-ai-flow`. A porta também se
+destaca das skills `kiwami-<step>`, que ela diz para não chamar pelo nome.
 
 - **Esperou o teste da trilha `curta`, que já passou:** são 213 atividades
   `curta` concluídas pela porta nos três projetos, de 09/09 a 10/12.
-- **Só a metade da skill mudou.** O plugin continua `elcamargo-ai-flow`, e com
-  ele o comando de instalação, o marketplace, o cache e o `.agents/elcamargo-ai-flow`.
-- **Também mudaram:** a âncora reconhece `/elcamargo <card>`, o modo
-  `/elcamargo orquestrar` e a lista da janela mestra; os steps imprimem
-  `/elcamargo <id>` no fim; o `install.sh` tira o link quebrado do nome antigo
+- **Só a metade da skill mudou.** O plugin continua `kiwami-ai-flow`, e com
+  ele o comando de instalação, o marketplace, o cache e o `.agents/kiwami-ai-flow`.
+- **Também mudaram:** a âncora reconhece `/kiwami <card>`, o modo
+  `/kiwami orquestrar` e a lista da janela mestra; os steps imprimem
+  `/kiwami <id>` no fim; o `install.sh` tira o link quebrado do nome antigo
   antes de ligar.
-- **A atividade antiga não muda:** o "Próximo: `/elcamargo-ai-flow <id>`" gravado
+- **A atividade antiga não muda:** o "Próximo: `/kiwami-ai-flow <id>`" gravado
   nela é texto. Quem digitar o nome antigo depois de reiniciar a janela usa
-  `/elcamargo`.
-- **Sincronização.** Esta versão traz a linha 3.20.0 inteira para o
-  `elcamargo-ai-flow`: o nome do plugin, das skills e da pasta continua
-  `elcamargo-ai-flow`, e a porta é `/elcamargo`. As entradas 3.2.2 a 3.2.4
-  mais abaixo são deste repositório; a 3.2.4 (interfone) é a mesma
-  correção da 3.4.1.
+  `/kiwami`.
+- **Sincronização.** As entradas 3.2.2 a 3.2.4, mais abaixo, são deste
+  repositório; a 3.2.4 (interfone) é a mesma correção da 3.4.1.
 
 ## 3.19.0 — 10/12/2026
 
@@ -63,13 +81,13 @@ trava sem elas. Quem abria o arquivo não sabia o que era decisão sua.
   `configure.py iniciar` copiam.
 - **O exemplo completo continua o esquema.** O `definir` só aceita chave que
   esteja nele, e traz a chave que falta no projeto com a explicação junto. O
-  `/elcamargo-config` segue perguntando bloco a bloco.
+  `/kiwami-config` segue perguntando bloco a bloco.
 - **Nada muda para quem já tem config.** O padrão de cada chave fora do curto
   é o mesmo no código e no exemplo, então omitir é o mesmo que declarar o
   padrão. A exceção é `documento.classificacao`: o projeto novo não carimba
   mais "Pública" nos PDFs sem alguém ter decidido.
 - Teste: o curto é recorte do exemplo (nenhuma chave a mais, nenhum valor
-  diferente do padrão) e contém toda chave essencial do roteiro do `/elcamargo-config`.
+  diferente do padrão) e contém toda chave essencial do roteiro do `/kiwami-config`.
 
 ## 3.17.0 — 10/12/2026
 
@@ -169,7 +187,7 @@ O que mudou, então:
   nos steps 4, 6 e 9 e aponta para a regra inteira no `FLOW.md`.
 - **Os modelos de fecho dizem o cargo e a porta.** O do step 2 ainda mandava
   `/{proxima-skill}`; os dos steps 3, 4 e 6 citavam a skill interna. Todos
-  passam a `Próximo: <n> · <cargo>` e `/elcamargo-ai-flow <id>`.
+  passam a `Próximo: <n> · <cargo>` e `/kiwami-ai-flow <id>`.
 
 **Defeito corrigido, existente desde a 3.0.0:** nos steps 6 e 9, a seção
 *Entregue o portão como perguntas* estava **dentro** do bloco de código do
@@ -194,14 +212,14 @@ encolhe; o que o fluxo confere continua igual.
   Sem superfície, `padrao`, sem pergunta. Para baixar, `risco <id> --nivel
   padrao --nota`. Trilha sem step 9 com superfície marcada continua recusada.
 - **Um comando só.** Todo fecho de step diz "Próximo: 9 · Revisor da Entrega"
-  e `/elcamargo-ai-flow <id>`, em vez do nome interno da skill.
+  e `/kiwami-ai-flow <id>`, em vez do nome interno da skill.
 - **Padrões em silêncio.** O modelo da janela e o `/compact` viraram aviso de
   uma linha, não pergunta. O instalador não pergunta mais sobre compactação:
-  avisa e aponta `/elcamargo-config otimizacao` ou `--compactar`. Na
+  avisa e aponta `/kiwami-config otimizacao` ou `--compactar`. Na
   otimização, workers é aplicado e avisado; grafo e janela ainda pedem o sim.
   O step 6 acha o link do Figma no card ou em `frontend.prototipos` e só
   pergunta se não achar. Escrever no Figma continua pedindo a cada vez.
-- **Configuração.** A skill responde por `/elcamargo-config`. A primeira
+- **Configuração.** A skill responde por `/kiwami-config`. A primeira
   configuração é uma confirmação em bloco e no máximo duas perguntas
   (`docs.specs`, `frontend.componentes`). `fluxo.steps` e `anexos.backend`
   deixaram de ser essenciais: ausentes, valem o padrão.
@@ -449,7 +467,7 @@ crescia: cada achado virava regra nova, e nenhuma saía.
 - **O que mudou.** Nova chave de projeto `[handoff] formato`, `prosa` (padrão,
   nada muda) ou `estruturado`. No `estruturado`:
   - o step 3 escreve a SDD em prosa como sempre, para o portão humano, e
-    também `<id>-passagem.toml` no formato `elcamargo-handoff/1`, registrado como
+    também `<id>-passagem.toml` no formato `kiwami-handoff/1`, registrado como
     artefato `--tipo passagem`. O arquivo tem requisitos, decisões com o porquê
     obrigatório, mudanças por arquivo, casos com Dado/Quando/Então e perguntas.
   - O `avancar` que sai do step 3 roda o `lint` da passagem e o `cruzar`: todo
@@ -492,7 +510,7 @@ crescia: cada achado virava regra nova, e nenhuma saía.
 
 - **O que mudou.** Nova chave `[cota] perfil`, `padrao` ou `enxuto`, lida só
   na camada da máquina ou na da organização (`configure.py definir cota.perfil
-  enxuto --maquina`; `ELCAMARGO_PERFIL_COTA` vence para uma janela). Sem ela, nada
+  enxuto --maquina`; `KIWAMI_PERFIL_COTA` vence para uma janela). Sem ela, nada
   muda. O `enxuto` faz duas coisas:
   - o step 8 dispara em Sonnet, e a linha `disparo:` diz que foi o perfil;
   - o step 9 escolhe as frentes pelo risco do step 1. No risco alto rodam
@@ -598,17 +616,17 @@ crescia: cada achado virava regra nova, e nenhuma saía.
 - **Limites da fila em `[recursos.memoria]`.** Os seis números do portão e da
   vigia (`swap_ativo_mb_s`, `folga_min_pct`, `swap_teto_gb`, `vigia_s`,
   `swap_crescimento_gb`, `folga_critica_pct`) podem morar na camada da
-  máquina, com o nome da variável sem o `ELCAMARGO_`. A variável de ambiente
+  máquina, com o nome da variável sem o `KIWAMI_`. A variável de ambiente
   continua vencendo. A seção **só** é lida na máquina ou na organização:
   a fila é uma por máquina, e um projeto com régua própria faria duas suítes
   na mesma fila serem julgadas por limites diferentes. Valor que não é
   número, ou config da máquina quebrado, avisa e vale o padrão: a fila nunca
-  morre por config. `ELCAMARGO_SWAP_FORCAR` não tem chave.
+  morre por config. `KIWAMI_SWAP_FORCAR` não tem chave.
 - **O token do Figma segue a pasta da máquina.** `figma.py` e a detecção de
-  capacidade procuram o `figma-token` em `$ELCAMARGO_CONFIG_DIR` quando ela é
+  capacidade procuram o `figma-token` em `$KIWAMI_CONFIG_DIR` quando ela é
   definida, pela mesma função do `config.py`. Sem a variável, o lugar é o de
-  sempre (`~/.config/elcamargo-ai-flow/`).
-- **Workers na máquina.** O `otimizar` do `/elcamargo-config` lê o
+  sempre (`~/.config/kiwami-ai-flow/`).
+- **Workers na máquina.** O `otimizar` do `/kiwami-config` lê o
   `max_workers_teste` de todas as camadas e propõe gravar na máquina, com o
   `definir ... --maquina` novo. Só propõe no projeto quando o projeto já
   declara o número, porque ali ele vence. A camada da máquina nasce só com o
@@ -630,8 +648,8 @@ crescia: cada achado virava regra nova, e nenhuma saía.
   ficava sem: os PDFs de um deles saíam sem logo nem capa, mesmo com a marca
   nesta máquina, porque nada apontava para ela.
 - **As camadas.** O `config.py` junta, chave por chave, a organização
-  (`$ELCAMARGO_ORG_CONFIG` ou `~/.config/elcamargo-ai-flow/organizacao.toml`), a
-  máquina (`~/.config/elcamargo-ai-flow/config.toml`) e o projeto, que vence e
+  (`$KIWAMI_ORG_CONFIG` ou `~/.config/kiwami-ai-flow/organizacao.toml`), a
+  máquina (`~/.config/kiwami-ai-flow/config.toml`) e o projeto, que vence e
   continua sendo o único obrigatório. Todas as ferramentas que leem por
   `obter` herdam as camadas sem mudança. Vazio (`""`, `[]`) não declara: o
   `logo = ""` que o exemplo deixa no projeto não apaga a marca da máquina.
@@ -643,10 +661,10 @@ crescia: cada achado virava regra nova, e nenhuma saía.
 - **O doutor confere o config juntado**, e não só o arquivo do projeto, e diz
   no cabeçalho quais camadas de fora estão valendo.
 - **Nenhum teste lê o `~/.config` de verdade.** Cada `test_*.py` aponta
-  `ELCAMARGO_CONFIG_DIR` para uma pasta vazia, e o `test_package.py` reprova o
+  `KIWAMI_CONFIG_DIR` para uma pasta vazia, e o `test_package.py` reprova o
   arquivo de teste que não aponta.
-- **Ainda não.** O token do Figma e os limites do swap (`ELCAMARGO_SWAP_*`,
-  `ELCAMARGO_FOLGA_*`, `ELCAMARGO_VIGIA_S`) continuam lidos como antes; passam para a
+- **Ainda não.** O token do Figma e os limites do swap (`KIWAMI_SWAP_*`,
+  `KIWAMI_FOLGA_*`, `KIWAMI_VIGIA_S`) continuam lidos como antes; passam para a
   camada da máquina na segunda parte. `briefing.py` e `already_exists.py`
   leem o arquivo do projeto direto, e só chaves de projeto (`gates`, `docs`,
   `stack`).
@@ -672,14 +690,14 @@ crescia: cada achado virava regra nova, e nenhuma saía.
 
 **O README mandava criar o venv do PDF no caminho que o pacote não usa.**
 
-- **O defeito.** O pacote lê o interpretador em `~/.cache/elcamargo-ai-flow/venv`
+- **O defeito.** O pacote lê o interpretador em `~/.cache/kiwami-ai-flow/venv`
   (`install.sh`, `generate.py`), mas o README mandava criar em
   `~/.cache/elcamargo-flow/venv`. Quem seguisse o texto via "reportlab ausente"
   em todo `install.sh`, sem saber por quê. O README também chamava a pasta da
   instalação por cópia de `elcamargo-flow/`, nome que as skills não procuram.
 - **O que mudou.** Só documentação: o caminho do venv (com `pypdfium2`), a nota
   de que no Windows o interpretador fica em `Scripts\python.exe`, o nome certo da
-  pasta e o `/elcamargo-config` na instalação por cópia, e a frase do `fila`
+  pasta e o `/kiwami-config` na instalação por cópia, e a frase do `fila`
   sobre não mexer no `settings.json`.
 - **O que não muda.** Nenhum código.
 
@@ -696,7 +714,7 @@ crescia: cada achado virava regra nova, e nenhuma saía.
   `[documento.fornecedor]`: quem escolhe o próprio rodapé o mantém. Sem razão
   social o PDF sai como saía, e fora de um projeto, sem config, o gerador não
   falha.
-- **O teste.** Nove checagens em `tools/elcamargo-report/test_smoke.py`: o
+- **O teste.** Nove checagens em `tools/kiwami-report/test_smoke.py`: o
   padrão aparece, `--rodape` e o front matter o vencem, sem config nada é
   inventado, e CNPJ sem razão social não vira rodapé solto.
 - **O que não muda.** Razão social, CNPJ e endereço continuam fora deste
@@ -799,18 +817,18 @@ crescia: cada achado virava regra nova, e nenhuma saía.
 
 ## 3.0.0 — 25/11/2026
 
-**O pacote passa a se chamar Elcamargo AI Flow** (極み, "o ápice") e nasce num
+**O pacote passa a se chamar Kiwami AI Flow** (極み, "o ápice") e nasce num
 repositório novo, sem o histórico anterior.
 
 Quebra compatibilidade de nome, e só de nome:
 
 | Antes | Agora |
 | --- | --- |
-| plugin `<antigo>-ai-flow@<antigo>` | `elcamargo-ai-flow@elcamargo` |
-| skills e agents `<antigo>-*` | `elcamargo-*` |
-| variáveis `<ANTIGO>_*` | `ELCAMARGO_*` |
-| `tools/<antigo>-report` | `tools/elcamargo-report` |
-| `.<antigo>/` no projeto | `.elcamargo/` |
+| plugin `<antigo>-ai-flow@<antigo>` | `kiwami-ai-flow@kiwami` |
+| skills e agents `<antigo>-*` | `kiwami-*` |
+| variáveis `<ANTIGO>_*` | `KIWAMI_*` |
+| `tools/<antigo>-report` | `tools/kiwami-report` |
+| `.<antigo>/` no projeto | `.kiwami/` |
 
 O formato do `config.toml`, os arquivos de atividade e os subcomandos não
 mudaram.

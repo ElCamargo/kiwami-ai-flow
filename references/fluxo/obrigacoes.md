@@ -119,7 +119,7 @@ Todo step que é skill, sem exceção:
 2. Produz seus artefatos em Markdown, no local que o `config.toml` define.
 3. Registra cada artefato com `flow_state.py artefato`.
 4. Roda seu subagente de completude, quando tiver um, **antes** de commitar.
-5. Emite o relatório de fronteira humana com `tools/elcamargo-report` e anexa
+5. Emite o relatório de fronteira humana com `tools/kiwami-report` e anexa
    ao card, quando o step previr isso.
 6. Chama a skill de Git do projeto para commitar.
 7. Roda `flow_state.py avancar` e **entrega** o próximo step — sem executá-lo.
@@ -132,7 +132,7 @@ Um step termina imprimindo o comando seguinte, pronto para rodar:
 Step 2 concluído. 4 pontos levantados, 2 bloqueiam a especificação.
 
 Próximo: 3 · Analista de Sistema
-    /elcamargo 1042
+    /kiwami 1042
 ```
 
 Duas regras, e as duas têm o mesmo motivo:
@@ -193,7 +193,7 @@ perder justamente o mais caro.
 
 **Markdown é o formato canônico.** Tudo que uma skill produz e outra consome é
 MD versionado. PDF e DOCX são exportações, geradas por
-`tools/elcamargo-report` **apenas na fronteira com humano**: o relatório que
+`tools/kiwami-report` **apenas na fronteira com humano**: o relatório que
 volta para o analista de negócio, o anexo do card.
 
 O motivo é operacional: o `implemented-sdd-reviewer` precisa *ler* a SDD para

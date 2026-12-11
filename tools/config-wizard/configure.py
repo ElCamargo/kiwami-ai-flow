@@ -829,7 +829,7 @@ def cmd_iniciar(args) -> int:
 SO_DA_MAQUINA = ("recursos.memoria.", "cota.")
 
 CABECALHO_DA_MAQUINA = """\
-# Camada da máquina do Elcamargo AI Flow (desde a 3.3.0).
+# Camada da máquina do Kiwami AI Flow (desde a 3.3.0).
 # Vale para todo projeto deste computador; o .agents/config.toml do projeto
 # vence. Caminhos relativos contam a partir desta pasta.
 # `python3 <pacote>/tools/flow-state/config.py ver` mostra de onde vem cada valor.

@@ -54,8 +54,8 @@ def marcas(nome: str) -> tuple[str, str]:
     métricas aqui, o manual no repositório do pacote — e dois blocos com a mesma
     marca fariam um sobrescrever o outro em silêncio.
     """
-    return (f"<!-- elcamargo-ai-flow:{nome}:inicio -->",
-            f"<!-- elcamargo-ai-flow:{nome}:fim -->")
+    return (f"<!-- kiwami-ai-flow:{nome}:inicio -->",
+            f"<!-- kiwami-ai-flow:{nome}:fim -->")
 
 
 INICIO, FIM = marcas("metricas")
@@ -218,7 +218,7 @@ def resumo_texto(p: dict) -> str:
 
 def gerar_markdown(p: dict) -> str:
     l = [f"# Métricas — {p.get('projeto', 'projeto')}", "",
-         "Geradas pelo Elcamargo AI Flow a partir de "
+         "Geradas pelo Kiwami AI Flow a partir de "
          + _conta(p.get("atividades", 0), "atividade") + " conduzida"
          + ("" if p.get("atividades", 0) == 1 else "s") + " pelo fluxo, "
          + _conta(p.get("concluidas", 0), "concluída") + ".",
@@ -489,7 +489,7 @@ def gerar_html(p: dict) -> str:
          'family=IBM+Plex+Mono:wght@400;500;600&display=swap">',
          "<style>", PALETA, ESTILO, "</style>", "</head>", "<body>",
          '<header class="topo"><div class="topo-in">',
-         '<span class="marca">Elcamargo AI&nbsp;Flow</span>',
+         '<span class="marca">Kiwami AI&nbsp;Flow</span>',
          f'<span class="rotulo">Métricas · {esc(nome)}</span>',
          f'<span class="rotulo">coletado em {esc(p.get("gerado_em", "?"))}</span>',
          "</div></header>", '<div class="folha">',
@@ -673,7 +673,7 @@ def gerar_html(p: dict) -> str:
     h.append(f'<div class="rodape"><span>Hora humana modelada com teto de '
              f'{esc(par.get("teto_leitura_min", "?"))} min por interação mais '
              f'{esc(par.get("reentrada_min", "?"))} min de reentrada.</span>'
-             '<span>Gerado por <code>metrics.py publicar</code>, do Elcamargo AI Flow. '
+             '<span>Gerado por <code>metrics.py publicar</code>, do Kiwami AI Flow. '
              'Não edite à mão: a próxima coleta sobrescreve.</span></div>')
     h.append("</div>")
 
@@ -775,7 +775,7 @@ def bloco_readme(p: dict, html_rel: str, md_rel: str) -> str:
     l.append("")
     cob = _cobertura(p)
     l.append("<sub>Custo é **teto de tabela de API**, não fatura. PF é **declarado**, não "
-             "medido. Gerado pelo Elcamargo AI Flow."
+             "medido. Gerado pelo Kiwami AI Flow."
              + (f" Coleta: {cob}." if cob else "") + "</sub>")
     if p.get("nao_atribuidas"):
         l.append("")

@@ -120,7 +120,7 @@ tr.clicavel td:first-child::after{content:" ›";color:var(--acento);font-weight
 </style>
 
 <header class="topo"><div class="topo-in">
-  <span class="marca">Elcamargo AI&nbsp;Flow</span>
+  <span class="marca">Kiwami AI&nbsp;Flow</span>
   <span class="rotulo">Métricas · %(projeto)s</span>
   <span class="rotulo">coletado em %(gerado_em)s</span>
 </div></header>

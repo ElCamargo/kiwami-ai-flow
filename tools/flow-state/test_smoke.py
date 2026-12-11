@@ -13,8 +13,8 @@ from __future__ import annotations
 # Nenhum teste lê a camada da máquina de verdade: a pasta vem desta variável,
 # e os subprocessos a herdam (ver `tools/flow-state/config.py`).
 import os as _os, tempfile as _tempfile  # noqa: E401,E402
-_os.environ["ELCAMARGO_CONFIG_DIR"] = _tempfile.mkdtemp(prefix="elcamargo-maquina-")
-_os.environ.pop("ELCAMARGO_ORG_CONFIG", None)
+_os.environ["KIWAMI_CONFIG_DIR"] = _tempfile.mkdtemp(prefix="kiwami-maquina-")
+_os.environ.pop("KIWAMI_ORG_CONFIG", None)
 
 import contextlib
 import io
@@ -88,11 +88,11 @@ def erra(descricao: str, *argv: str) -> None:
 def main_teste() -> int:
     # `.resolve()` because on macOS /tmp is a symlink to /private/tmp and
     # `resolve_agents_dir` normalises what it returns.
-    tmp = Path(tempfile.mkdtemp(prefix="elcamargo-ai-flow-")).resolve()
+    tmp = Path(tempfile.mkdtemp(prefix="kiwami-ai-flow-")).resolve()
     agents = tmp / ".agents"
     (agents / "atividades").mkdir(parents=True)
-    anterior = os.environ.get("ELCAMARGO_AGENTS_DIR")
-    os.environ["ELCAMARGO_AGENTS_DIR"] = str(agents)
+    anterior = os.environ.get("KIWAMI_AGENTS_DIR")
+    os.environ["KIWAMI_AGENTS_DIR"] = str(agents)
     atividades = agents / "atividades"
 
     # A guarda do step relampago, DESLIGADA para o resto da suite -- e ligada
@@ -108,16 +108,16 @@ def main_teste() -> int:
     try:
         print("Resolução")
         checar(flow_state.resolve_agents_dir() == agents,
-               "ELCAMARGO_AGENTS_DIR tem precedência")
+               "KIWAMI_AGENTS_DIR tem precedência")
         vazio = tmp / "vazio"
         vazio.mkdir()
-        os.environ["ELCAMARGO_AGENTS_DIR"] = str(vazio / "nao-existe")
+        os.environ["KIWAMI_AGENTS_DIR"] = str(vazio / "nao-existe")
         try:
             flow_state.resolve_agents_dir()
             checar(False, "env var apontando para inexistente falha")
         except FlowStateError:
             checar(True, "env var apontando para inexistente falha")
-        os.environ["ELCAMARGO_AGENTS_DIR"] = str(agents)
+        os.environ["KIWAMI_AGENTS_DIR"] = str(agents)
         checar(not flow_state._parece_agents(vazio),
                "diretório sem marca do fluxo não passa por .agents")
         checar(flow_state._parece_agents(agents),
@@ -883,7 +883,7 @@ def main_teste() -> int:
         # the same state, both write, and the second write erases the first —
         # with both processes reporting success.
         rodar("iniciar", "CC", "--titulo", "Concorrente", "--trilha", "completa")
-        env = {**os.environ, "ELCAMARGO_AGENTS_DIR": str(agents)}
+        env = {**os.environ, "KIWAMI_AGENTS_DIR": str(agents)}
         procs = [
             subprocess.Popen(
                 [sys.executable, str(AQUI / "flow_state.py"), "avancar", "CC",
@@ -1242,12 +1242,12 @@ def main_teste() -> int:
         checar('model: "sonnet"' in _ini,
                "iniciar diz que o step 1 dispara em Sonnet")
         _st = saida("status", "T-DISP")
-        checar("disparo:" in _st and "elcamargo-step-runner" in _st,
+        checar("disparo:" in _st and "kiwami-step-runner" in _st,
                "status nomeia o step-runner quando o próximo é skill")
         checar('model: "sonnet"' in _st,
                "o step 2 dispara em Sonnet")
         _av = saida("avancar", "T-DISP")
-        checar("elcamargo-step-runner" in _av,
+        checar("kiwami-step-runner" in _av,
                "avancar para step de skill também nomeia o step-runner")
         rodar("avancar", "T-DISP")
         checar(Atividade.ler(atividades / "T-DISP.md").step == 3,
@@ -1592,9 +1592,9 @@ def main_teste() -> int:
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
         if anterior is None:
-            os.environ.pop("ELCAMARGO_AGENTS_DIR", None)
+            os.environ.pop("KIWAMI_AGENTS_DIR", None)
         else:
-            os.environ["ELCAMARGO_AGENTS_DIR"] = anterior
+            os.environ["KIWAMI_AGENTS_DIR"] = anterior
 
     print("\nConferencia mecanica: o registro, e o portao no concluir")
 
@@ -1604,7 +1604,7 @@ def main_teste() -> int:
 
     _sp.run(["git", "init", "-q"], cwd=_tmp, capture_output=True)
 
-    (_tmp / ".agents" / "elcamargo-ai-flow").mkdir(parents=True)
+    (_tmp / ".agents" / "kiwami-ai-flow").mkdir(parents=True)
 
     _F = str(Path(__file__).resolve().parent / "flow_state.py")
 
@@ -1696,7 +1696,7 @@ def main_teste() -> int:
     _sp.run(["git", "init", "-q"], cwd=_t2, capture_output=True)
     _sp.run(["git", "-c", "user.email=t@t", "-c", "user.name=t", "commit",
              "-q", "--allow-empty", "-m", "base"], cwd=_t2, capture_output=True)
-    (_t2 / ".agents" / "elcamargo-ai-flow").mkdir(parents=True)
+    (_t2 / ".agents" / "kiwami-ai-flow").mkdir(parents=True)
 
     def _roda2(cmd):
         r = _sp.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", cwd=str(_t2))
@@ -1843,14 +1843,14 @@ def main_teste() -> int:
     _tm = Path(tempfile.mkdtemp(prefix="mutacao-")).resolve()
     try:
         _agm = _tm / ".agents"
-        (_agm / "elcamargo-ai-flow").mkdir(parents=True)
+        (_agm / "kiwami-ai-flow").mkdir(parents=True)
         # Declarada ANTES do lint no arquivo: a ordem vem da lista, não do TOML.
         (_agm / "config.toml").write_text(
             '[projeto]\nnome = "t"\n[gates]\nmutacao = "python3 -c \\"import sys; '
             'print(\'sobreviveu: limite >= virou >\'); sys.exit(1)\\""\nlint = "true"\n',
             encoding="utf-8")
         _spm.run(["git", "init", "-q"], cwd=_tm, capture_output=True)
-        _envm = {**os.environ, "ELCAMARGO_AGENTS_DIR": str(_agm)}
+        _envm = {**os.environ, "KIWAMI_AGENTS_DIR": str(_agm)}
         _Fm = str(Path(__file__).resolve().parent / "flow_state.py")
 
         def _gm(*args):
@@ -1881,14 +1881,14 @@ def main_teste() -> int:
     _t4 = Path(tempfile.mkdtemp(prefix="gates-")).resolve()
     try:
         _ag = _t4 / ".agents"
-        (_ag / "elcamargo-ai-flow").mkdir(parents=True)
+        (_ag / "kiwami-ai-flow").mkdir(parents=True)
         (_ag / "config.toml").write_text(
             '[projeto]\nnome = "t"\n[gates]\nlint = "true"\n'
             'test = "python3 -c \\"import sys; print(\'w={max_workers}\'); '
             'sys.exit(0 if __import__(\'os\').path.exists(\'ok\') else 1)\\""\n'
             '[recursos]\nmax_workers_teste = 3\n', encoding="utf-8")
         _sp4.run(["git", "init", "-q"], cwd=_t4, capture_output=True)
-        _env4 = {**os.environ, "ELCAMARGO_AGENTS_DIR": str(_ag)}
+        _env4 = {**os.environ, "KIWAMI_AGENTS_DIR": str(_ag)}
         _F4 = str(Path(__file__).resolve().parent / "flow_state.py")
 
         def _g(*args):
@@ -1964,7 +1964,7 @@ def main_teste() -> int:
     _t6 = Path(tempfile.mkdtemp(prefix="catraca-gate-")).resolve()
     try:
         _ag6 = _t6 / ".agents"
-        (_ag6 / "elcamargo-ai-flow").mkdir(parents=True)
+        (_ag6 / "kiwami-ai-flow").mkdir(parents=True)
         (_ag6 / "config.toml").write_text(
             '[projeto]\nnome = "t"\n[gates]\n'
             'test = "python3 e1.py && python3 e2.py"\n'
@@ -1982,7 +1982,7 @@ def main_teste() -> int:
             "test": {"falhas": {"velho": 1}}, "amb": {"falhas": {"velho": 1}}}}),
             encoding="utf-8")
         _sp4.run(["git", "init", "-q"], cwd=_t6, capture_output=True)
-        _env6 = {**os.environ, "ELCAMARGO_AGENTS_DIR": str(_ag6)}
+        _env6 = {**os.environ, "KIWAMI_AGENTS_DIR": str(_ag6)}
 
         def _g6(*args):
             r = _sp4.run([sys.executable, _F4, *args], capture_output=True, text=True,
@@ -2039,12 +2039,12 @@ def main_teste() -> int:
     _t5 = Path(tempfile.mkdtemp(prefix="risco-")).resolve()
     try:
         _ag5 = _t5 / ".agents"
-        (_ag5 / "elcamargo-ai-flow").mkdir(parents=True)
+        (_ag5 / "kiwami-ai-flow").mkdir(parents=True)
         _cfg5 = _ag5 / "config.toml"
         _cfg5.write_text('[projeto]\nnome = "t"\n[gates]\nlint = "true"\nsast = "true"\n',
                          encoding="utf-8")
         _sp4.run(["git", "init", "-q"], cwd=_t5, capture_output=True)
-        _env5 = {**os.environ, "ELCAMARGO_AGENTS_DIR": str(_ag5)}
+        _env5 = {**os.environ, "KIWAMI_AGENTS_DIR": str(_ag5)}
 
         def _r(*args):
             r = _sp4.run([sys.executable, _F4, *args], capture_output=True, text=True,
@@ -2144,7 +2144,7 @@ def main_teste() -> int:
     _t6 = Path(tempfile.mkdtemp(prefix="portao-")).resolve()
     try:
         _ag6 = _t6 / ".agents"
-        (_ag6 / "elcamargo-ai-flow").mkdir(parents=True)
+        (_ag6 / "kiwami-ai-flow").mkdir(parents=True)
         (_ag6 / "config.toml").write_text('[projeto]\nnome = "t"\n', encoding="utf-8")
         (_t6 / "docs").mkdir()
         (_t6 / "docs" / "sdd.md").write_text("linha 1\nlinha 2\nlinha 3\n", encoding="utf-8")
@@ -2153,7 +2153,7 @@ def main_teste() -> int:
         _sp4.run(["git", "add", "-A"], cwd=_t6, capture_output=True)
         _sp4.run(["git", "-c", "user.email=a@b", "-c", "user.name=a", "commit", "-qm", "i"],
                  cwd=_t6, capture_output=True)
-        _env6 = {**os.environ, "ELCAMARGO_AGENTS_DIR": str(_ag6)}
+        _env6 = {**os.environ, "KIWAMI_AGENTS_DIR": str(_ag6)}
 
         def _p(*args):
             r = _sp4.run([sys.executable, _F4, *args], capture_output=True, text=True,
@@ -2252,11 +2252,11 @@ def main_teste() -> int:
     _t7 = Path(tempfile.mkdtemp(prefix="contexto-")).resolve()
     try:
         _ag7 = _t7 / ".agents"
-        (_ag7 / "elcamargo-ai-flow").mkdir(parents=True)
+        (_ag7 / "kiwami-ai-flow").mkdir(parents=True)
         _cfg7 = _ag7 / "config.toml"
         _cfg7.write_text('[projeto]\nnome = "t"\n[fluxo]\nsegundos_de_step_relampago = 0\n'
                          '[gates]\nlint = "true"\n', encoding="utf-8")
-        _env7 = {**os.environ, "ELCAMARGO_AGENTS_DIR": str(_ag7)}
+        _env7 = {**os.environ, "KIWAMI_AGENTS_DIR": str(_ag7)}
 
         def _q(*args):
             r = _sp4.run([sys.executable, _F4, *args], capture_output=True, text=True,
@@ -2366,10 +2366,10 @@ def main_teste() -> int:
     _t8 = Path(tempfile.mkdtemp(prefix="escala-")).resolve()
     try:
         _ag8 = _t8 / ".agents"
-        (_ag8 / "elcamargo-ai-flow").mkdir(parents=True)
+        (_ag8 / "kiwami-ai-flow").mkdir(parents=True)
         (_ag8 / "config.toml").write_text('[projeto]\nnome = "t"\n', encoding="utf-8")
         _sp4.run(["git", "init", "-q"], cwd=_t8, capture_output=True)
-        _env8 = {**os.environ, "ELCAMARGO_AGENTS_DIR": str(_ag8)}
+        _env8 = {**os.environ, "KIWAMI_AGENTS_DIR": str(_ag8)}
 
         def _e(*args):
             r = _sp4.run([sys.executable, _F4, *args], capture_output=True, text=True,
@@ -2519,8 +2519,8 @@ def main_teste() -> int:
     import tempfile as _tfr
     _agr = Path(_tfr.mkdtemp(prefix="relatorio-")) / ".agents"
     (_agr / "atividades").mkdir(parents=True)
-    _ant = os.environ.get("ELCAMARGO_AGENTS_DIR")
-    os.environ["ELCAMARGO_AGENTS_DIR"] = str(_agr)
+    _ant = os.environ.get("KIWAMI_AGENTS_DIR")
+    os.environ["KIWAMI_AGENTS_DIR"] = str(_agr)
     try:
         rodar("iniciar", "R-1", "--titulo", "Atividade de verdade", "--trilha", "completa")
         (_agr / "atividades" / "R-1-revisao-v3.md").write_text(
@@ -2538,20 +2538,20 @@ def main_teste() -> int:
                "o índice também não lista o relatório", _i)
     finally:
         if _ant is None:
-            os.environ.pop("ELCAMARGO_AGENTS_DIR", None)
+            os.environ.pop("KIWAMI_AGENTS_DIR", None)
         else:
-            os.environ["ELCAMARGO_AGENTS_DIR"] = _ant
+            os.environ["KIWAMI_AGENTS_DIR"] = _ant
 
     print("\nConfig em camadas: organização, máquina e projeto")
     import config as _cam
-    _maq_ant = os.environ.get("ELCAMARGO_CONFIG_DIR")
-    _org_ant = os.environ.pop("ELCAMARGO_ORG_CONFIG", None)
-    _base = Path(tempfile.mkdtemp(prefix="elcamargo-camadas-"))
+    _maq_ant = os.environ.get("KIWAMI_CONFIG_DIR")
+    _org_ant = os.environ.pop("KIWAMI_ORG_CONFIG", None)
+    _base = Path(tempfile.mkdtemp(prefix="kiwami-camadas-"))
     try:
         maq = _base / "maquina"
         (maq / "marca").mkdir(parents=True)
         (maq / "marca" / "logo.png").write_bytes(b"png")
-        os.environ["ELCAMARGO_CONFIG_DIR"] = str(maq)
+        os.environ["KIWAMI_CONFIG_DIR"] = str(maq)
         proj = _base / "repo" / ".agents"
         proj.mkdir(parents=True)
         cfg = proj / "config.toml"
@@ -2583,10 +2583,10 @@ def main_teste() -> int:
         org.parent.mkdir()
         escrever(org, '[documento.fornecedor]\nnome = "Empresa"\n'
                       'logo = "nao-vence.png"\n')
-        os.environ["ELCAMARGO_ORG_CONFIG"] = str(org)
+        os.environ["KIWAMI_ORG_CONFIG"] = str(org)
         _cam._cache.clear()
         checar(_cam.obter("documento.fornecedor.nome", None, proj) == "Empresa",
-               "a organização vem do arquivo que ELCAMARGO_ORG_CONFIG aponta")
+               "a organização vem do arquivo que KIWAMI_ORG_CONFIG aponta")
         checar(_cam.obter("documento.fornecedor.logo", None, proj)
                == str(maq / "marca" / "logo.png"),
                "a máquina vence a organização")
@@ -2620,14 +2620,14 @@ def main_teste() -> int:
             _cam.carregar(proj)
             checar(False, "sem config do projeto, as outras camadas não bastam")
         except flow_state.FlowStateError as exc:
-            checar("/elcamargo-config" in str(exc),
+            checar("/kiwami-config" in str(exc),
                    "sem config do projeto, as outras camadas não bastam", str(exc))
     finally:
-        os.environ.pop("ELCAMARGO_ORG_CONFIG", None)
+        os.environ.pop("KIWAMI_ORG_CONFIG", None)
         if _org_ant is not None:
-            os.environ["ELCAMARGO_ORG_CONFIG"] = _org_ant
+            os.environ["KIWAMI_ORG_CONFIG"] = _org_ant
         if _maq_ant is not None:
-            os.environ["ELCAMARGO_CONFIG_DIR"] = _maq_ant
+            os.environ["KIWAMI_CONFIG_DIR"] = _maq_ant
         _cam._cache.clear()
         shutil.rmtree(_base, ignore_errors=True)
 
@@ -2636,13 +2636,13 @@ def main_teste() -> int:
     # `enxuto` troca o step 8 para Sonnet e escolhe as frentes do 9 pelo risco;
     # não toca o 3, o consolidador do 9 nem o modelo das frentes.
     import config as _cot
-    _maq_cot_ant = os.environ.get("ELCAMARGO_CONFIG_DIR")
-    _env_cot_ant = os.environ.pop("ELCAMARGO_PERFIL_COTA", None)
-    _base_cot = Path(tempfile.mkdtemp(prefix="elcamargo-cota-")).resolve()
+    _maq_cot_ant = os.environ.get("KIWAMI_CONFIG_DIR")
+    _env_cot_ant = os.environ.pop("KIWAMI_PERFIL_COTA", None)
+    _base_cot = Path(tempfile.mkdtemp(prefix="kiwami-cota-")).resolve()
     try:
         _maq_cot = _base_cot / "maquina"
         _maq_cot.mkdir()
-        os.environ["ELCAMARGO_CONFIG_DIR"] = str(_maq_cot)
+        os.environ["KIWAMI_CONFIG_DIR"] = str(_maq_cot)
         _cot._cache.clear()
         checar(flow_state.perfil_de_cota() == "padrao",
                "sem declaração, o perfil é `padrao`")
@@ -2663,38 +2663,38 @@ def main_teste() -> int:
                    for n, m in flow_state.MODELO_DO_DISPARO.items() if n != 8),
                "no `enxuto`, os outros steps não mudam de modelo")
 
-        os.environ["ELCAMARGO_PERFIL_COTA"] = "padrao"
+        os.environ["KIWAMI_PERFIL_COTA"] = "padrao"
         checar(flow_state.perfil_de_cota() == "padrao",
                "a variável vence a máquina, para uma janela só")
-        os.environ["ELCAMARGO_PERFIL_COTA"] = "barato"
+        os.environ["KIWAMI_PERFIL_COTA"] = "barato"
         _buf = io.StringIO()
         with contextlib.redirect_stderr(_buf):
             _p = flow_state.perfil_de_cota()
         checar(_p == "padrao" and "barato" in _buf.getvalue(),
                "perfil desconhecido avisa e vale `padrao` (errar para o lado de gastar)",
                _buf.getvalue())
-        os.environ["ELCAMARGO_PERFIL_COTA"] = "enxuto"
+        os.environ["KIWAMI_PERFIL_COTA"] = "enxuto"
 
         # O projeto NÃO declara perfil: a mesma chave no config do projeto é
         # ignorada, porque `obter_da_maquina` só lê organização e máquina.
-        os.environ.pop("ELCAMARGO_PERFIL_COTA")
+        os.environ.pop("KIWAMI_PERFIL_COTA")
         (_maq_cot / "config.toml").write_text("", encoding="utf-8")
         _cot._cache.clear()
         _proj_cot = _base_cot / "repo" / ".agents"
         _proj_cot.mkdir(parents=True)
         (_proj_cot / "config.toml").write_text(
             '[projeto]\nnome = "r"\n\n[cota]\nperfil = "enxuto"\n', encoding="utf-8")
-        _ant_ag = os.environ.get("ELCAMARGO_AGENTS_DIR")
-        os.environ["ELCAMARGO_AGENTS_DIR"] = str(_proj_cot)
+        _ant_ag = os.environ.get("KIWAMI_AGENTS_DIR")
+        os.environ["KIWAMI_AGENTS_DIR"] = str(_proj_cot)
         try:
             checar(flow_state.perfil_de_cota() == "padrao",
                    "o perfil declarado no PROJETO não vale: a cota é da máquina")
         finally:
             if _ant_ag is None:
-                os.environ.pop("ELCAMARGO_AGENTS_DIR", None)
+                os.environ.pop("KIWAMI_AGENTS_DIR", None)
             else:
-                os.environ["ELCAMARGO_AGENTS_DIR"] = _ant_ag
-        os.environ["ELCAMARGO_PERFIL_COTA"] = "enxuto"
+                os.environ["KIWAMI_AGENTS_DIR"] = _ant_ag
+        os.environ["KIWAMI_PERFIL_COTA"] = "enxuto"
 
         def _ativ(risco, *arts):
             meta = {"id": "X", "risco": risco} if risco else {"id": "X"}
@@ -2720,7 +2720,7 @@ def main_teste() -> int:
                "risco baixo: saem segurança e execução", f"{_rodam} {_saem}")
         checar(all("enxuto" in m for m in _saem.values()),
                "toda frente que sai leva o motivo, para virar `nao-coberta`")
-        os.environ["ELCAMARGO_PERFIL_COTA"] = "padrao"
+        os.environ["KIWAMI_PERFIL_COTA"] = "padrao"
         _rodam, _saem = flow_state.frentes_do_perfil(_ativ("baixo"), [])
         checar(not _saem and flow_state.linhas_do_perfil(_ativ("baixo"), []) == "",
                "no `padrao`, nenhuma frente sai e nada se imprime")
@@ -2730,12 +2730,12 @@ def main_teste() -> int:
         # do 9 conta entradas).
         import subprocess as _sp_cot
         _ag_cot = _base_cot / "e2e" / ".agents"
-        (_ag_cot / "elcamargo-ai-flow").mkdir(parents=True)
+        (_ag_cot / "kiwami-ai-flow").mkdir(parents=True)
         (_ag_cot / "config.toml").write_text('[projeto]\nnome = "t"\n',
                                              encoding="utf-8")
         _sp_cot.run(["git", "init", "-q"], cwd=_ag_cot.parent, capture_output=True)
-        _env_cot = {**os.environ, "ELCAMARGO_AGENTS_DIR": str(_ag_cot),
-                    "ELCAMARGO_PERFIL_COTA": "enxuto"}
+        _env_cot = {**os.environ, "KIWAMI_AGENTS_DIR": str(_ag_cot),
+                    "KIWAMI_PERFIL_COTA": "enxuto"}
         _fs = str(Path(__file__).resolve().parent / "flow_state.py")
 
         def _rc(*args):
@@ -2762,11 +2762,11 @@ def main_teste() -> int:
         _c, _o = _rc("status", "CT1")
         checar("PERFIL DE COTA `enxuto`" in _o, "o `status` no 9 repete o perfil", _o)
     finally:
-        os.environ.pop("ELCAMARGO_PERFIL_COTA", None)
+        os.environ.pop("KIWAMI_PERFIL_COTA", None)
         if _env_cot_ant is not None:
-            os.environ["ELCAMARGO_PERFIL_COTA"] = _env_cot_ant
+            os.environ["KIWAMI_PERFIL_COTA"] = _env_cot_ant
         if _maq_cot_ant is not None:
-            os.environ["ELCAMARGO_CONFIG_DIR"] = _maq_cot_ant
+            os.environ["KIWAMI_CONFIG_DIR"] = _maq_cot_ant
         _cot._cache.clear()
         shutil.rmtree(_base_cot, ignore_errors=True)
 

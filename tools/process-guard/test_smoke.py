@@ -14,8 +14,8 @@ from __future__ import annotations
 # Nenhum teste lê a camada da máquina de verdade: a pasta vem desta variável,
 # e os subprocessos a herdam (ver `tools/flow-state/config.py`).
 import os as _os, tempfile as _tempfile  # noqa: E401,E402
-_os.environ["ELCAMARGO_CONFIG_DIR"] = _tempfile.mkdtemp(prefix="elcamargo-maquina-")
-_os.environ.pop("ELCAMARGO_ORG_CONFIG", None)
+_os.environ["KIWAMI_CONFIG_DIR"] = _tempfile.mkdtemp(prefix="kiwami-maquina-")
+_os.environ.pop("KIWAMI_ORG_CONFIG", None)
 
 import json
 import os
@@ -723,11 +723,11 @@ def testar_comando_fila() -> None:
                                   "saida_mb_s": 0.0, "folga_pct": 60}), encoding="utf-8")
     casa = pasta / "casa"
     casa.mkdir()
-    base = {**os.environ, "HOME": str(casa), "ELCAMARGO_FILA_DIR": str(pasta),
-            "ELCAMARGO_FILA_MEDIDA_TESTE": str(medida), "ELCAMARGO_VIGIA_S": "0.3"}
-    for k in ("ELCAMARGO_FILA_DONO", "ELCAMARGO_SWAP_FORCAR", "ELCAMARGO_FILA_PESADA",
-              "ELCAMARGO_SWAP_TETO_GB", "ELCAMARGO_FILA_SALTOU", "ELCAMARGO_VIGIA",
-              "ELCAMARGO_FILA_PY", "CLAUDE_CONFIG_DIR"):
+    base = {**os.environ, "HOME": str(casa), "KIWAMI_FILA_DIR": str(pasta),
+            "KIWAMI_FILA_MEDIDA_TESTE": str(medida), "KIWAMI_VIGIA_S": "0.3"}
+    for k in ("KIWAMI_FILA_DONO", "KIWAMI_SWAP_FORCAR", "KIWAMI_FILA_PESADA",
+              "KIWAMI_SWAP_TETO_GB", "KIWAMI_FILA_SALTOU", "KIWAMI_VIGIA",
+              "KIWAMI_FILA_PY", "CLAUDE_CONFIG_DIR"):
         base.pop(k, None)
 
     def rodar(prog: Path, *args, **env) -> subprocess.CompletedProcess:
@@ -747,7 +747,7 @@ def testar_comando_fila() -> None:
            "`fila npx jest`: dentro da fila, mas recusa pelo limite de workers", r.stderr)
 
     print("\ncomando fila: o lançador")
-    pelo_env = {"ELCAMARGO_FILA_PY": str(FILA)}
+    pelo_env = {"KIWAMI_FILA_PY": str(FILA)}
     r = rodar(lancador_fonte, "echo", "ok com espaço", **pelo_env)
     checar(r.returncode == 0 and r.stdout.strip() == "ok com espaço"
            and "Com a vez na raia longa" in r.stderr,
@@ -766,12 +766,12 @@ def testar_comando_fila() -> None:
         r = rodar(lancador_fonte, *args, **pelo_env)
         checar(r.returncode == 2 and nome in r.stderr, f"`fila {' '.join(args)}` → 2, {nome}",
                r.stderr)
-    r = rodar(lancador_fonte, "echo", "x", ELCAMARGO_FILA_PY=str(pasta / "nao-ha.py"))
+    r = rodar(lancador_fonte, "echo", "x", KIWAMI_FILA_PY=str(pasta / "nao-ha.py"))
     checar(r.returncode == 1 and "não achei o fila_pesada.py" in r.stderr,
            "sem fila_pesada.py, diz onde procurou e sai 1", r.stderr)
 
     print("\ncomando fila: que versão responde")
-    cache = casa / ".claude" / "plugins" / "cache" / "elcamargo" / "elcamargo-ai-flow"
+    cache = casa / ".claude" / "plugins" / "cache" / "kiwami" / "kiwami-ai-flow"
     for versao in ("2.9.0", "2.10.0", "2.11.0"):
         destino = cache / versao / "tools" / "process-guard"
         destino.mkdir(parents=True)
@@ -820,7 +820,7 @@ def testar_comando_fila() -> None:
     r = rodar(instalado, "echo", "instalado", HOME=str(casa2))
     checar(r.returncode == 0 and r.stdout.strip() == "instalado",
            "e o comando instalado roda pela fila", r.stdout + r.stderr)
-    velho = casa2 / ".claude" / "plugins" / "cache" / "m" / "elcamargo-ai-flow" / "2.9.0"
+    velho = casa2 / ".claude" / "plugins" / "cache" / "m" / "kiwami-ai-flow" / "2.9.0"
     (velho / "tools" / "process-guard").mkdir(parents=True)
     (velho / "tools" / "process-guard" / "fila_pesada.py").write_text("print('velho')\n")
     r = rodar(instalado, "--onde", HOME=str(casa2))
@@ -942,12 +942,12 @@ def testar_fila() -> None:
         medida.write_text(json.dumps({**calma, **campos}), encoding="utf-8")
 
     memoria()
-    base = {**os.environ, "ELCAMARGO_FILA_DIR": str(pasta),
-            "ELCAMARGO_FILA_MEDIDA_TESTE": str(medida),
-            "ELCAMARGO_VIGIA_S": "0.3"}
-    for k in ("ELCAMARGO_FILA_DONO", "ELCAMARGO_SWAP_FORCAR",
-              "ELCAMARGO_FILA_PESADA", "ELCAMARGO_SWAP_TETO_GB",
-              "ELCAMARGO_FILA_SALTOU", "ELCAMARGO_VIGIA"):
+    base = {**os.environ, "KIWAMI_FILA_DIR": str(pasta),
+            "KIWAMI_FILA_MEDIDA_TESTE": str(medida),
+            "KIWAMI_VIGIA_S": "0.3"}
+    for k in ("KIWAMI_FILA_DONO", "KIWAMI_SWAP_FORCAR",
+              "KIWAMI_FILA_PESADA", "KIWAMI_SWAP_TETO_GB",
+              "KIWAMI_FILA_SALTOU", "KIWAMI_VIGIA"):
         base.pop(k, None)
 
     def gancho(comando: str, **env) -> subprocess.CompletedProcess:
@@ -986,8 +986,8 @@ def testar_fila() -> None:
            "o gancho lê o package.json da pasta do evento", r.stderr)
     r = gancho('git commit -m "jest"')
     checar(r.returncode == 0 and not r.stderr, "silêncio no que não é pesado")
-    r = gancho("npx jest", ELCAMARGO_FILA_PESADA="desligada")
-    checar(r.returncode == 0, "ELCAMARGO_FILA_PESADA=desligada desliga")
+    r = gancho("npx jest", KIWAMI_FILA_PESADA="desligada")
+    checar(r.returncode == 0, "KIWAMI_FILA_PESADA=desligada desliga")
     r = subprocess.run([sys.executable, str(FILA), "portao"], input="{torto",
                        capture_output=True, text=True, env=base, timeout=30)
     checar(r.returncode == 0, "evento torto não quebra o gancho", r.stderr)
@@ -1022,7 +1022,7 @@ def testar_fila() -> None:
     checar(r.returncode == 1 and "RECUSARIA" in r.stdout,
            "memória entrando no swap: `estado` sai 1", r.stdout)
     memoria()
-    r = fila("rodar", "--", "true", ELCAMARGO_FILA_DONO="1")
+    r = fila("rodar", "--", "true", KIWAMI_FILA_DONO="1")
     checar(r.returncode == 0, "quem já tem a vez não espera por si mesmo", r.stderr)
     t0 = time.monotonic()
     r = fila("rodar", "--espera", "30", "--", "true")
@@ -1053,13 +1053,13 @@ def testar_fila() -> None:
     checar(r.returncode == F.SAIDA_RECUSADA and "costuma levar" in r.stderr,
            "quem desiste também vê a estimativa", r.stderr)
     checar(segundo.wait(timeout=30) == 0, "o segundo terminou inteiro")
-    antes = os.environ.get("ELCAMARGO_FILA_DIR")
-    os.environ["ELCAMARGO_FILA_DIR"] = str(pasta)
+    antes = os.environ.get("KIWAMI_FILA_DIR")
+    os.environ["KIWAMI_FILA_DIR"] = str(pasta)
     passou = F._estimativa(chave, 3600)
     if antes is None:
-        os.environ.pop("ELCAMARGO_FILA_DIR")
+        os.environ.pop("KIWAMI_FILA_DIR")
     else:
-        os.environ["ELCAMARGO_FILA_DIR"] = antes
+        os.environ["KIWAMI_FILA_DIR"] = antes
     checar("e já passou disso" in passou and "espera estimada" not in passou,
            "passou da mediana: diz que não há estimativa, em vez de prometer")
 
@@ -1121,9 +1121,9 @@ def testar_fila() -> None:
     checar(r.returncode == F.SAIDA_RECUSADA and "swap agora" in r.stderr
            and "40.0 MB/s" in r.stderr and not rodou.exists(),
            "swap MEXENDO recusa com 75 e não roda", r.stderr)
-    r = tentar(ELCAMARGO_SWAP_FORCAR="1")
+    r = tentar(KIWAMI_SWAP_FORCAR="1")
     checar(r.returncode == 0 and rodou.exists() and "FORCAR" in r.stderr,
-           "ELCAMARGO_SWAP_FORCAR=1 segue, e diz que forçou", r.stderr)
+           "KIWAMI_SWAP_FORCAR=1 segue, e diz que forçou", r.stderr)
     memoria(folga_pct=12)
     r = tentar()
     checar(r.returncode == F.SAIDA_RECUSADA and "sem folga: 12%" in r.stderr,
@@ -1149,21 +1149,21 @@ def testar_fila() -> None:
 
     print("\nfila: os limites na camada da máquina (3.4.0)")
     # A pasta da máquina é a temporária que o topo deste arquivo pôs em
-    # ELCAMARGO_CONFIG_DIR, e os subprocessos da fila a herdam pelo `base`.
+    # KIWAMI_CONFIG_DIR, e os subprocessos da fila a herdam pelo `base`.
     sys.path.insert(0, str(AQUI.parent / "flow-state"))
     import config as CFG  # noqa: PLC0415
-    cfg_maquina = Path(os.environ["ELCAMARGO_CONFIG_DIR"]) / "config.toml"
+    cfg_maquina = Path(os.environ["KIWAMI_CONFIG_DIR"]) / "config.toml"
     projeto_cfg = pasta / "proj" / ".agents"
     projeto_cfg.mkdir(parents=True, exist_ok=True)
     (projeto_cfg / "config.toml").write_text(
         "[recursos.memoria]\nfolga_min_pct = 5\n", encoding="utf-8")
-    _var = os.environ.pop("ELCAMARGO_FOLGA_MIN_PCT", None)
+    _var = os.environ.pop("KIWAMI_FOLGA_MIN_PCT", None)
     try:
         memoria(swap_usado=1.0, saida_mb_s=0.0, folga_pct=18)
         r = tentar()
         checar(r.returncode == F.SAIDA_RECUSADA and "mínimo 20%" in r.stderr,
                "sem a camada da máquina, 18% de folga recusa (mínimo 20)", r.stderr)
-        r = tentar(ELCAMARGO_AGENTS_DIR=str(projeto_cfg))
+        r = tentar(KIWAMI_AGENTS_DIR=str(projeto_cfg))
         checar(r.returncode == F.SAIDA_RECUSADA and "mínimo 20%" in r.stderr,
                "`[recursos.memoria]` no config do PROJETO não é lido: a fila é da máquina",
                r.stderr)
@@ -1171,35 +1171,35 @@ def testar_fila() -> None:
         r = tentar()
         checar(r.returncode == 0 and rodou.exists(),
                "com `folga_min_pct = 15` na máquina, os mesmos 18% entram", r.stderr)
-        r = tentar(ELCAMARGO_FOLGA_MIN_PCT="25")
+        r = tentar(KIWAMI_FOLGA_MIN_PCT="25")
         checar(r.returncode == F.SAIDA_RECUSADA and "mínimo 25%" in r.stderr,
                "a variável de ambiente vence a camada da máquina", r.stderr)
         CFG._cache.clear()
-        _vigia = os.environ.get("ELCAMARGO_VIGIA_S")
-        os.environ["ELCAMARGO_VIGIA_S"] = "0.3"
+        _vigia = os.environ.get("KIWAMI_VIGIA_S")
+        os.environ["KIWAMI_VIGIA_S"] = "0.3"
         try:
-            checar(F._numero("ELCAMARGO_FOLGA_MIN_PCT", 20.0) == 15.0
-                   and F._numero("ELCAMARGO_VIGIA_S", 10.0) == 0.3,
+            checar(F._numero("KIWAMI_FOLGA_MIN_PCT", 20.0) == 15.0
+                   and F._numero("KIWAMI_VIGIA_S", 10.0) == 0.3,
                    "no processo: a máquina vale onde não há variável, a variável onde há")
         finally:
             if _vigia is None:
-                os.environ.pop("ELCAMARGO_VIGIA_S", None)
+                os.environ.pop("KIWAMI_VIGIA_S", None)
             else:
-                os.environ["ELCAMARGO_VIGIA_S"] = _vigia
+                os.environ["KIWAMI_VIGIA_S"] = _vigia
         cfg_maquina.write_text('[recursos.memoria]\nfolga_min_pct = "pouca"\n',
                                encoding="utf-8")
         CFG._cache.clear()
-        checar(F._numero("ELCAMARGO_FOLGA_MIN_PCT", 20.0) == 20.0,
+        checar(F._numero("KIWAMI_FOLGA_MIN_PCT", 20.0) == 20.0,
                "valor que não é número vale o padrão (e avisa no stderr)")
         cfg_maquina.write_text("[recursos.memoria\n", encoding="utf-8")
         CFG._cache.clear()
-        checar(F._numero("ELCAMARGO_FOLGA_MIN_PCT", 20.0) == 20.0,
+        checar(F._numero("KIWAMI_FOLGA_MIN_PCT", 20.0) == 20.0,
                "config da máquina quebrado não derruba a fila: vale o padrão")
     finally:
         cfg_maquina.unlink(missing_ok=True)
         CFG._cache.clear()
         if _var is not None:
-            os.environ["ELCAMARGO_FOLGA_MIN_PCT"] = _var
+            os.environ["KIWAMI_FOLGA_MIN_PCT"] = _var
 
     print("\nfila: a vigia durante o comando")
     memoria()
@@ -1232,12 +1232,12 @@ def testar_fila() -> None:
     checar(not vivo, "e derruba o grupo inteiro, com o neto que o shell subiu",
            str(pid_neto))
     memoria(swap_usado=0.5, saida_mb_s=30.0)
-    r = fila("rodar", "--", "sleep 1.5", ELCAMARGO_SWAP_FORCAR="1")
+    r = fila("rodar", "--", "sleep 1.5", KIWAMI_SWAP_FORCAR="1")
     checar(r.returncode == 0 and "Interrompido" not in r.stderr,
            "swap mexendo mas sem crescer: a vigia deixa terminar", r.stderr)
 
     print("\nfila: a versão mais nova responde por quem não recarregou")
-    cache = Path(tempfile.mkdtemp(prefix="fila-cache-")) / "elcamargo-ai-flow"
+    cache = Path(tempfile.mkdtemp(prefix="fila-cache-")) / "kiwami-ai-flow"
     for versao in ("2.9.0", "2.10.0", "2.11.0"):
         destino = cache / versao / "tools" / "process-guard"
         destino.mkdir(parents=True)
@@ -1252,7 +1252,7 @@ def testar_fila() -> None:
     checar(r.stdout.strip() == "a-2.10.0 estado",
            "a 2.9.0 salta para a 2.10.0, e não para a 2.11.0 órfã", r.stdout + r.stderr)
     r = subprocess.run([sys.executable, str(velha), "estado"], capture_output=True,
-                       text=True, env={**base, "ELCAMARGO_FILA_SALTOU": "1"},
+                       text=True, env={**base, "KIWAMI_FILA_SALTOU": "1"},
                        timeout=30)
     checar("fila longa" in r.stdout, "já saltou uma vez: não salta de novo", r.stdout)
     checar(F.mais_nova() is None, "fora do cache (no clone) não há salto")
@@ -1260,7 +1260,7 @@ def testar_fila() -> None:
     print("\nfila: o `gates` do step 8 passa por ela")
     raiz = Path(tempfile.mkdtemp(prefix="fila-gates-")).resolve()
     ag = raiz / ".agents"
-    (ag / "elcamargo-ai-flow").mkdir(parents=True)
+    (ag / "kiwami-ai-flow").mkdir(parents=True)
     (raiz / "bin").mkdir()
     jest = raiz / "bin" / "jest"
     jest.write_text("#!/bin/sh\n[ -n \"$DORME\" ] && sleep \"$DORME\"\n"
@@ -1270,7 +1270,7 @@ def testar_fila() -> None:
         '[projeto]\nnome = "t"\n[gates]\nlint = "true"\n'
         'test = "./bin/jest --maxWorkers={max_workers}"\n', encoding="utf-8")
     subprocess.run(["git", "init", "-q"], cwd=raiz, capture_output=True)
-    env_g = {**base, "ELCAMARGO_AGENTS_DIR": str(ag)}
+    env_g = {**base, "KIWAMI_AGENTS_DIR": str(ag)}
 
     def g(*args, **env):
         return subprocess.run([sys.executable, str(FLOW), *args], cwd=raiz,
@@ -1298,7 +1298,7 @@ def testar_fila() -> None:
            "com a vez e a memória folgada, roda o pesado", r.stdout[-600:])
     memoria(folga_pct=5)
     t0 = time.monotonic()
-    r = g("gates", "FG1", "--so", "test", ELCAMARGO_SWAP_FORCAR="1", DORME="30")
+    r = g("gates", "FG1", "--so", "test", KIWAMI_SWAP_FORCAR="1", DORME="30")
     checar(r.returncode == 1 and "falhou | interrompido pela vigia: folga caiu"
            in linha_do_test() and time.monotonic() - t0 < 25,
            "afundando no meio do portão: `falhou`/interrompido, e não espera "

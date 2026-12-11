@@ -123,6 +123,6 @@ fallback; política pede parar e declarar.
 
 ## Onde se mexe
 
-No `/elcamargo-config`, bloco **"O que este projeto deixa o fluxo fazer"**. Na instalação
+No `/kiwami-config`, bloco **"O que este projeto deixa o fluxo fazer"**. Na instalação
 ou no meio do caminho: um projeto que libera a escrita no Figma depois de o
 time ganhar confiança muda uma chave, e não reinstala nada.

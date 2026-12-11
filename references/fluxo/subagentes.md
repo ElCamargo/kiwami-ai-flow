@@ -51,7 +51,7 @@ máquina. Um agente do pacote com ferramentas declaradas nasce com 9–12 mil. O
 um step. Uma medição anterior o pôs em 51–61% do custo, e caiu: faltava
 deduplicar, e quem mediu retirou.
 
-**A janela que orquestra pode ser travada.** `/elcamargo orquestrar`
+**A janela que orquestra pode ser travada.** `/kiwami orquestrar`
 marca a janela, e um hook do pacote recusa nela, antes de rodar, o que é
 trabalho de step: ler código, navegador, espiar frente, skill de step,
 `general-purpose`. A recusa diz o que fazer no lugar. Subagente trabalha livre,

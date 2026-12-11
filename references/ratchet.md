@@ -62,7 +62,7 @@ Custa uma rodada de portão. É o preço de saber de quem é o vermelho.
 E ela viaja com o projeto, não com a máquina: uma base que não atravessa branch
 e pessoa não é linha de base, é cache local, e o segundo a rodar o portão grava o
 ruído da própria máquina como verdade. Declare o caminho em `[catraca] arquivo`
-do `config.toml`; o padrão é `.elcamargo/catraca.json`, versionado.
+do `config.toml`; o padrão é `.kiwami/catraca.json`, versionado.
 
 ## Regenerar a base para a falha sumir é o único jeito de perder
 
@@ -92,16 +92,16 @@ ignoradas, e ninguém sabia — não porque alguém escondeu, mas porque nada co
 ```bash
 # uma vez, na branch nova, antes de codar
 python3 $PACOTE/tools/ratchet/ratchet.py gravar \
-    --base .elcamargo/catraca.json --portao lint --formato eslint \
+    --base .kiwami/catraca.json --portao lint --formato eslint \
     --comando "npm run lint" --raiz . saida-do-lint.txt
 
 # a cada rodada de portão
 python3 $PACOTE/tools/ratchet/ratchet.py conferir \
-    --base .elcamargo/catraca.json --portao lint --formato eslint --raiz . -
+    --base .kiwami/catraca.json --portao lint --formato eslint --raiz . -
 
 # quando algo da base parou de falhar
 python3 $PACOTE/tools/ratchet/ratchet.py apertar \
-    --base .elcamargo/catraca.json --portao lint --formato eslint --raiz . -
+    --base .kiwami/catraca.json --portao lint --formato eslint --raiz . -
 ```
 
 A saída do portão vem por arquivo ou por `-` (stdin).

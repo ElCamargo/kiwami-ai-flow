@@ -1235,7 +1235,7 @@ def cmd_varrer(agents: Path, quieto: bool = False) -> int:
             continue
         total += quantos
         if total == quantos and quieto:
-            print("[elcamargo] Sobrou de pé na máquina, de atividade "
+            print("[kiwami] Sobrou de pé na máquina, de atividade "
                   "anterior:")
         print(f"{ident}  (marcada em {d['marcada_em']}) — {quantos} de pé:")
         _imprime_sobra(d)
@@ -1298,7 +1298,7 @@ def main(argv: list[str] | None = None) -> int:
                     "  Ela é o PID da sessão cuja árvore de processos é a "
                     "frente,\n"
                     "  e não uma pasta. A raiz do projeto sai do Git, ou de "
-                    "ELCAMARGO_AGENTS_DIR."
+                    "KIWAMI_AGENTS_DIR."
                 )
             try:
                 raiz = int(args.raiz)

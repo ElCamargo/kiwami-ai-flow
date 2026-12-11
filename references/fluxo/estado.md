@@ -22,8 +22,8 @@ qualquer lugar do projeto, worktree inclusive:
 
 ```bash
 PACOTE="${CLAUDE_PLUGIN_ROOT:-}"
-[ -d "$PACOTE" ] || PACOTE="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/.agents/elcamargo-ai-flow"
-[ -d "$PACOTE" ] || PACOTE="$(ls -d "$HOME"/.claude/plugins/cache/*/elcamargo-ai-flow/*/ 2>/dev/null | sort -V | tail -1)"
+[ -d "$PACOTE" ] || PACOTE="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/.agents/kiwami-ai-flow"
+[ -d "$PACOTE" ] || PACOTE="$(ls -d "$HOME"/.claude/plugins/cache/*/kiwami-ai-flow/*/ 2>/dev/null | sort -V | tail -1)"
 F="$PACOTE/tools/flow-state/flow_state.py"
 C="$PACOTE/tools/flow-state/config.py"
 ```
@@ -33,7 +33,7 @@ não achou uma pasta que existe:
 
 1. `CLAUDE_PLUGIN_ROOT`, quando o harness a entrega. Ela é documentada para
    hook; para skill não está garantida.
-2. `.agents/elcamargo-ai-flow`, o pacote copiado dentro do projeto.
+2. `.agents/kiwami-ai-flow`, o pacote copiado dentro do projeto.
 3. O cache do plugin instalado, na versão mais alta. Existe porque a primeira
    é incerta: sem ela, um projeto só com o plugin ficaria sem pacote.
 
@@ -44,7 +44,7 @@ três casos; só a ferramenta muda de lugar.
 worktree, e `.agents` fica ao lado dele. Não use caminho relativo: uma worktree
 não carrega `.agents`, e de dentro do próprio `.agents` — que é repositório Git
 independente — o `git rev-parse` descreveria o repositório errado. Para esse
-último caso existe `ELCAMARGO_AGENTS_DIR`.
+último caso existe `KIWAMI_AGENTS_DIR`.
 
 ### O lugar da atividade se preserva, e só muda por comando
 
@@ -135,7 +135,7 @@ acontece sobre o **valor** de uma variável.
 ### Comandos
 
 ```bash
-F=.agents/elcamargo-ai-flow/tools/flow-state/flow_state.py
+F=.agents/kiwami-ai-flow/tools/flow-state/flow_state.py
 
 python3 $F fluxo                       # steps e trilhas
 python3 $F iniciar 1042 --titulo '...' --trilha completa --risco padrao

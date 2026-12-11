@@ -9,8 +9,8 @@ from __future__ import annotations
 # Nenhum teste lê a camada da máquina de verdade: a pasta vem desta variável,
 # e os subprocessos a herdam (ver `tools/flow-state/config.py`).
 import os as _os, tempfile as _tempfile  # noqa: E401,E402
-_os.environ["ELCAMARGO_CONFIG_DIR"] = _tempfile.mkdtemp(prefix="elcamargo-maquina-")
-_os.environ.pop("ELCAMARGO_ORG_CONFIG", None)
+_os.environ["KIWAMI_CONFIG_DIR"] = _tempfile.mkdtemp(prefix="kiwami-maquina-")
+_os.environ.pop("KIWAMI_ORG_CONFIG", None)
 
 import io
 import sys
@@ -517,7 +517,7 @@ import subprocess as _sp  # noqa: E402
 
 proj = tmp / "casos-proj"
 (proj / ".agents" / "atividades").mkdir(parents=True)
-(proj / ".agents" / "elcamargo-ai-flow").mkdir()
+(proj / ".agents" / "kiwami-ai-flow").mkdir()
 (proj / ".agents" / "config.toml").write_text('[projeto]\nnome = "t"\n', encoding="utf-8")
 (proj / "docs").mkdir()
 sdd_c = proj / "docs" / "sdd.md"
@@ -532,7 +532,7 @@ sdd_c.write_text("""# Testes esperados
 (proj / "src" / "cupom.spec.ts").write_text(
     "it('CT-01 aplica desconto', () => {})\n// CT-02\nit('recusa vencido', () => {})\n",
     encoding="utf-8")
-_env = {**_os.environ, "ELCAMARGO_AGENTS_DIR": str(proj / ".agents")}
+_env = {**_os.environ, "KIWAMI_AGENTS_DIR": str(proj / ".agents")}
 _FS = str(Path(__file__).resolve().parents[1] / "flow-state" / "flow_state.py")
 _MX = str(Path(__file__).resolve().parent / "matrix.py")
 

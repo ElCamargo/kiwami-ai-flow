@@ -1,4 +1,4 @@
-# Config do projeto para o Elcamargo AI Flow: só o que trava o fluxo se faltar.
+# Config do projeto para o Kiwami AI Flow: só o que trava o fluxo se faltar.
 #
 # Tudo que não está aqui vale o padrão do pacote, e o padrão roda. A lista
 # completa, com a explicação de cada chave, mora em `config.example.toml`, na
@@ -6,7 +6,7 @@
 #
 #   python3 <pacote>/tools/config-wizard/configure.py definir <chave> <valor>
 #
-# ele traz a chave com a explicação junto. Ou rode `/elcamargo-config`, que
+# ele traz a chave com a explicação junto. Ou rode `/kiwami-config`, que
 # pergunta só o que o repositório não responde sozinho.
 #
 # Valor vazio ("" ou []) não declara: é a forma de dizer "ainda não sei".

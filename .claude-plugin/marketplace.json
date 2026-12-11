@@ -1,13 +1,13 @@
 {
-  "name": "elcamargo",
+  "name": "kiwami",
   "owner": {
     "name": "Ederson Luiz Camargo",
     "url": "https://github.com/ElCamargo"
   },
-  "description": "Ferramentas de IA da Elcamargo.",
+  "description": "Kiwami: o fluxo de desenvolvimento com IA.",
   "plugins": [
     {
-      "name": "elcamargo-ai-flow",
+      "name": "kiwami-ai-flow",
       "source": ".",
       "description": "O fluxo de 10 steps, com 3 portões humanos e as conferências que reprovam."
     }

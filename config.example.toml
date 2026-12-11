@@ -10,8 +10,8 @@
 # chave por chave; a de baixo na lista vence:
 #
 #   pacote       o padrão que está no código, quando ninguém declara
-#   organização  $ELCAMARGO_ORG_CONFIG, ou ~/.config/elcamargo-ai-flow/organizacao.toml
-#   máquina      ~/.config/elcamargo-ai-flow/config.toml
+#   organização  $KIWAMI_ORG_CONFIG, ou ~/.config/kiwami-ai-flow/organizacao.toml
+#   máquina      ~/.config/kiwami-ai-flow/config.toml
 #   projeto      este arquivo — o único obrigatório
 #
 # Qualquer chave daqui pode morar numa camada de baixo. O que é da empresa que
@@ -233,7 +233,7 @@ formato = "prosa"
 [catraca]
 # Versionado com o projeto: uma base que não atravessa branch e pessoa é cache
 # local, não linha de base. Vazio = o projeto não usa catraca.
-arquivo = ".elcamargo/catraca.json"
+arquivo = ".kiwami/catraca.json"
 
 [catraca.formatos]
 # O formato da saída de cada portão de [gates]. Conhecidos: eslint, jest,
@@ -494,7 +494,7 @@ reentrada_min = 3
 # saida = 25.0
 
 [relatorios]
-# Saída do tools/elcamargo-report.
+# Saída do tools/kiwami-report.
 saida = ".agents/relatorios"
 # Rodapé dos PDFs. {id} é substituído pelo id da atividade.
 rodape = "Atividade {id}"
@@ -531,7 +531,7 @@ original."""
 nome = ""
 razao_social = ""
 # Os três caminhos valem a partir da pasta do arquivo que os declara: aqui, a
-# raiz do projeto; no ~/.config/elcamargo-ai-flow/config.toml, aquela pasta. Uma
+# raiz do projeto; no ~/.config/kiwami-ai-flow/config.toml, aquela pasta. Uma
 # marca só por máquina serve a todos os projetos sem commit em nenhum deles.
 logo = ""             # ex.: "docs/marca/logo.png", relativo à raiz do projeto
 capa = ""             # imagem de fundo da capa
@@ -585,10 +585,10 @@ segundos_por_gate = 1800
 [recursos.memoria]
 # Os limites da fila pesada (`tools/process-guard/fila_pesada.py`). A fila e'
 # UMA por maquina, e por isso esta secao so' e' lida na camada da maquina
-# (`~/.config/elcamargo-ai-flow/config.toml`) ou na da organizacao: declarada no
+# (`~/.config/kiwami-ai-flow/config.toml`) ou na da organizacao: declarada no
 # config do projeto, ninguem a le. `configure.py definir <chave> N --json
 # --maquina` escreve no lugar certo. A variavel de ambiente correspondente
-# (ELCAMARGO_ + o nome em maiusculas) vence, para a decisao de uma janela so'.
+# (KIWAMI_ + o nome em maiusculas) vence, para a decisao de uma janela so'.
 #
 # O portao, antes de soltar a suite: swap que cresce mais que isto (MB/s) e'
 # aperto de agora, e a fila recusa.
@@ -609,11 +609,11 @@ segundos_por_gate = 1800
 # Perfil de cota (desde a 3.7.0). A politica de modelo do pacote e' uma so', e
 # mede qualidade; a cota e' de quem paga, e muda de maquina para maquina. Por
 # isso esta secao, como a [recursos.memoria], so' e' lida na camada da maquina
-# (`~/.config/elcamargo-ai-flow/config.toml`) ou na da organizacao: declarada no
+# (`~/.config/kiwami-ai-flow/config.toml`) ou na da organizacao: declarada no
 # config do projeto, ninguem a le. O mesmo repositorio, aberto em dois
 # computadores, gasta conforme o computador.
 # `configure.py definir cota.perfil enxuto --maquina` escreve no lugar certo;
-# ELCAMARGO_PERFIL_COTA vence, para a decisao de uma janela so'.
+# KIWAMI_PERFIL_COTA vence, para a decisao de uma janela so'.
 # Ver references/model-policy.md, "Perfil de cota".
 # ---------------------------------------------------------------------------
 

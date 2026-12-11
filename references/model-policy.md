@@ -85,7 +85,7 @@ máquina para máquina: a mesma pessoa roda o fluxo num plano que aguenta a
 semana e noutro que acaba em dois dias. Por isso existe `[cota] perfil`, lido
 **só da camada da máquina ou da organização**, nunca do projeto. O mesmo
 repositório, aberto em dois computadores, gasta conforme o computador.
-`ELCAMARGO_PERFIL_COTA` vence, para a decisão de uma janela só.
+`KIWAMI_PERFIL_COTA` vence, para a decisão de uma janela só.
 
 `padrao` é a tabela acima. `enxuto` faz duas coisas, e só duas:
 

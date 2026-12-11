@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# Instala o elcamargo-ai-flow no projeto atual.
+# Instala o kiwami-ai-flow no projeto atual.
 #
 # Cria os symlinks que Claude Code e Codex usam para descobrir skills e agents,
 # confere o config e valida o ferramental. Idempotente: rode quantas vezes
 # quiser.
 #
-#   .agents/elcamargo-ai-flow/install.sh              liga
-#   .agents/elcamargo-ai-flow/install.sh --desligar   desliga
-#   .agents/elcamargo-ai-flow/install.sh --status     mostra em qual estado está
-#   .agents/elcamargo-ai-flow/install.sh --compactar [N|auto]  compactação da máquina (200 mil se omitido)
+#   .agents/kiwami-ai-flow/install.sh              liga
+#   .agents/kiwami-ai-flow/install.sh --desligar   desliga
+#   .agents/kiwami-ai-flow/install.sh --status     mostra em qual estado está
+#   .agents/kiwami-ai-flow/install.sh --compactar [N|auto]  compactação da máquina (200 mil se omitido)
 #                                                    NESTA MÁQUINA (~/.claude/settings.json)
 #
 # Ligar e desligar mexe SÓ nos symlinks de descoberta. O pacote em si nunca é
@@ -72,7 +72,7 @@ contar_links() {
            "$PROJETO"/*/.claude/skills "$PROJETO"/*/.claude/agents \
            "$HOME/.codex/skills"; do
     [[ -d "$d" ]] || continue
-    n=$((n + $(find "$d" -maxdepth 1 -name 'elcamargo*' | wc -l | tr -d ' ')))
+    n=$((n + $(find "$d" -maxdepth 1 -name 'kiwami*' | wc -l | tr -d ' ')))
   done
   echo "$n"
 }
@@ -80,17 +80,17 @@ contar_links() {
 if [[ "$MODO" == "--status" ]]; then
   n="$(contar_links)"
   if [[ "$n" -eq 0 ]]; then
-    echo "elcamargo-ai-flow: DESLIGADO — o pacote está no disco e invisível para as sessões."
+    echo "kiwami-ai-flow: DESLIGADO — o pacote está no disco e invisível para as sessões."
     echo "  Para ligar: $0"
   else
-    echo "elcamargo-ai-flow: LIGADO — $n link(s) de descoberta assets."
+    echo "kiwami-ai-flow: LIGADO — $n link(s) de descoberta assets."
     echo "  Para desligar: $0 --desligar"
   fi
   exit 0
 fi
 
 if [[ "$MODO" == "--desligar" ]]; then
-  echo "elcamargo-ai-flow — desligando"
+  echo "kiwami-ai-flow — desligando"
   removidos=0
   # Com escopo, o desligar respeita o escopo — e o `~/.codex/skills`, que é
   # global, fica de fora: ele não é desta pasta, é da máquina.
@@ -108,7 +108,7 @@ if [[ "$MODO" == "--desligar" ]]; then
       rm -rf "$alvo"
       printf '  removido  %s\n' "${alvo/#$HOME/~}"
       removidos=$((removidos + 1))
-    done < <(find "$d" -maxdepth 1 -name 'elcamargo*')
+    done < <(find "$d" -maxdepth 1 -name 'kiwami*')
   done
   # A âncora e a fila saem junto, nos dois eventos: um hook que aponta para pacote
   # desligado roda a cada mensagem, e a cada Bash, e não acha nada. Só a nossa
@@ -177,7 +177,7 @@ if [[ "$MODO" != "ligar" ]]; then
   exit 2
 fi
 
-echo "elcamargo-ai-flow"
+echo "kiwami-ai-flow"
 echo "  pacote:  $PACOTE"
 echo "  agents:  $AGENTS"
 echo "  projeto: $PROJETO"
@@ -229,14 +229,14 @@ ligar() {
 #
 # Um componente RENOMEADO some da origem e o link antigo continua no destino,
 # apontando para nada. Aconteceu quando a skill do step 1 deixou de se chamar
-# `elcamargo-azure-git-management`: quem já tinha o pacote instalado ficava com
+# `kiwami-azure-git-management`: quem já tinha o pacote instalado ficava com
 # o nome velho pendurado, e a sessão descobria duas skills para o mesmo step —
 # uma delas quebrada. O link só é removido se for symlink QUEBRADO e do
 # prefixo do pacote; arquivo de verdade e link de outro dono não se toca.
 podar() {
   local pasta="$1" removidos=0
   [[ -d "$pasta" ]] || return 0
-  for velho in "$pasta"/elcamargo-*; do
+  for velho in "$pasta"/kiwami-*; do
     [[ -L "$velho" && ! -e "$velho" ]] || continue
     rm -f "$velho"
     removidos=$((removidos + 1))
@@ -253,8 +253,8 @@ podar "$HOME/.codex/skills"
 # por symlink, mas a forma é diferente.
 contagem=0
 # Link de skill que o pacote renomeou fica quebrado (a porta foi de
-# `elcamargo-ai-flow` para `elcamargo` na 3.20.0): sai antes de ligar as atuais.
-for l in "$ESCOPO/.claude/skills"/elcamargo*; do
+# `kiwami-ai-flow` para `kiwami` na 3.20.0): sai antes de ligar as atuais.
+for l in "$ESCOPO/.claude/skills"/kiwami*; do
   [[ -L "$l" && ! -e "$l" ]] && rm "$l"
 done
 for caminho in "$PACOTE/skills"/*/; do
@@ -450,17 +450,17 @@ fi
 # de maior efeito no custo (FLOW.md, "O que custa é o contexto acumulado"), e o
 # único que não viaja com o pacote — então o instalador avisa em toda máquina,
 # em uma linha, sem pergunta: o "sim" que mexer no settings global exige é dado
-# no `/elcamargo-config otimizacao` ou no `--compactar`.
+# no `/kiwami-config otimizacao` ou no `--compactar`.
 COMPACTACAO="$PACOTE/tools/doctor/compactacao.py"
 if python3 "$COMPACTACAO" conferir >/dev/null 2>&1; then
   verde "$(python3 "$COMPACTACAO" conferir | head -1)"
 else
   amarelo "esta máquina só compacta a conversa perto de 1 milhão de tokens"
   echo "       cada resposta relê o contexto inteiro até lá. Para compactar antes:"
-  echo "       /elcamargo-config otimizacao, ou $0 --compactar"
+  echo "       /kiwami-config otimizacao, ou $0 --compactar"
 fi
 
-VENV_RELATORIO="$HOME/.cache/elcamargo-ai-flow/venv"
+VENV_RELATORIO="$HOME/.cache/kiwami-ai-flow/venv"
 if [[ -x "$VENV_RELATORIO/bin/python" ]] &&
    "$VENV_RELATORIO/bin/python" -c "import reportlab" 2>/dev/null; then
   verde "reportlab disponível em $VENV_RELATORIO"

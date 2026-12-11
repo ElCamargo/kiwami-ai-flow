@@ -1,4 +1,4 @@
-# O formato de passagem (`elcamargo-handoff/1`)
+# O formato de passagem (`kiwami-handoff/1`)
 
 O que o step 3 entrega ao 8 e ao 9 **para modelo ler**. A prosa continua
 existindo, para a pessoa que aprova o portão; a passagem é o que o 8 e as seis
@@ -39,7 +39,7 @@ especificação afirma se confere no código.
 TOML (a biblioteca padrão do Python lê; o config do fluxo já é TOML).
 
 ```toml
-formato = "elcamargo-handoff/1"
+formato = "kiwami-handoff/1"
 tipo = "sdd-sistema"          # ou "sdd-negocio"
 atividade = "1234"
 versao = 1

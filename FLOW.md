@@ -19,7 +19,7 @@ lê arquivos, escreve arquivos e termina. O seguinte recebe o artefato, não o
 raciocínio. É o que permite pausar por dias e retomar em outra sessão ou
 worktree.
 
-- **Um step por subagente**, do tipo `elcamargo-step-runner`, nunca um agente
+- **Um step por subagente**, do tipo `kiwami-step-runner`, nunca um agente
   conduzindo vários. É a regra que mais pesa no custo (`subagentes.md`, *O que
   custa é o contexto acumulado*).
 - **A fase A corre numa conversa.** A janela emenda os steps do 1 ao portão 7,
@@ -34,15 +34,15 @@ worktree.
 
 | # | Cargo | Componente | Entrega |
 | --- | --- | --- | --- |
-| 1 | Gestor da Atividade | `elcamargo-board-git-management` | Card lido, trilha decidida, atividade aberta |
-| 2 | Revisor da Análise de Negócio | `elcamargo-business-analysis-reviewer` | Relatório ao analista + SDD de negócio |
-| 3 | Analista de Sistema | `elcamargo-system-analyst` | SDD de sistema, já conferida contra o negócio |
-| 4 | Revisor da Especificação | `elcamargo-system-analysis-reviewer` | Só na trilha `revisao`: a SDD de outra pessoa cobre o card? |
+| 1 | Gestor da Atividade | `kiwami-board-git-management` | Card lido, trilha decidida, atividade aberta |
+| 2 | Revisor da Análise de Negócio | `kiwami-business-analysis-reviewer` | Relatório ao analista + SDD de negócio |
+| 3 | Analista de Sistema | `kiwami-system-analyst` | SDD de sistema, já conferida contra o negócio |
+| 4 | Revisor da Especificação | `kiwami-system-analysis-reviewer` | Só na trilha `revisao`: a SDD de outra pessoa cobre o card? |
 | 5 | **Portão humano · Especificação** | pessoa | A spec descreve o produto certo? |
-| 6 | Revisor de UX | `elcamargo-ux-reviewer` | Decisões de tela documentadas |
+| 6 | Revisor de UX | `kiwami-ux-reviewer` | Decisões de tela documentadas |
 | 7 | **Portão humano · Telas** | pessoa | O visual está certo? |
-| 8 | Desenvolvedor | `elcamargo-developer` | Implementação, com os gates verdes |
-| 9 | Revisor da Entrega | `elcamargo-development-reviewer` | Revisão em frentes + correções aplicadas |
+| 8 | Desenvolvedor | `kiwami-developer` | Implementação, com os gates verdes |
+| 9 | Revisor da Entrega | `kiwami-development-reviewer` | Revisão em frentes + correções aplicadas |
 | 10 | **Portão humano · Entrega** | pessoa | Está aceito? |
 
 A conferência da SDD roda dentro do step 3, num
@@ -72,7 +72,7 @@ e registra em `## Decisões da fase B`. O teste: muda o que o sistema faz para
 quem usa, ou não se desfaz com um commit? Escala. Detalhe: `escalation.md`.
 
 **Fale de cada step pelo cargo**, com o número junto: `9 · Revisor da Entrega`,
-não `step 9`. O endereço (`elcamargo-...`) só aparece onde é acionável — no
+não `step 9`. O endereço (`kiwami-...`) só aparece onde é acionável — no
 comando.
 
 ## Obrigações de todo step de skill
@@ -81,7 +81,7 @@ Antes de tudo, este bloco, literalmente — ele acha o pacote de qualquer lugar,
 worktree inclusive:
 
 ```bash
-PACOTE="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/.agents/elcamargo-ai-flow"
+PACOTE="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/.agents/kiwami-ai-flow"
 F="$PACOTE/tools/flow-state/flow_state.py"
 C="$PACOTE/tools/flow-state/config.py"
 ```
@@ -90,7 +90,7 @@ C="$PACOTE/tools/flow-state/config.py"
 2. Produz os artefatos em Markdown, no local que o `config.toml` define.
 3. Registra cada artefato com `python3 $F artefato <id> --tipo ... --caminho ...`.
 4. Roda o subagente de completude, quando tiver um, **antes** de commitar.
-5. Emite o relatório de fronteira humana com `tools/elcamargo-report`, quando
+5. Emite o relatório de fronteira humana com `tools/kiwami-report`, quando
    o step previr.
 6. Chama a skill de Git do projeto para commitar.
 7. Roda `python3 $F avancar <id> --nota '...'` e **entrega** o próximo step — sem

@@ -9,7 +9,7 @@ repositório VAZIO, ele saía com seis achados altos e seis médios, e todos era
 valor de outro projeto:
 
     [git] skill = "acme-git-management"   ← o pacote entrega
-                                                     `elcamargo-board-git-management`
+                                                     `kiwami-board-git-management`
     [gates] lint/test/build = "npm run ..."        ← script que não existe ali
     [perfis] comando = "npm run perfil ..."        ← nunca foi escrito nem lá
 
@@ -322,7 +322,7 @@ def cmd_conferir(args) -> int:
         origem, caminho, v = copias[0]
         fonte = f"{origem}, versão {v}"
         if origem == "plugin instalado":
-            fonte += " — atualiza com `claude plugin update elcamargo-ai-flow@elcamargo`"
+            fonte += " — atualiza com `claude plugin update kiwami-ai-flow@kiwami`"
     if copias and copias[0][2] == "?":
         medios.append(
             f"o pacote em {copias[0][1]} não declara versão."

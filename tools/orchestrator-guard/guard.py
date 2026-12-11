@@ -22,19 +22,19 @@ from pathlib import Path
 
 PACOTE = Path(__file__).resolve().parents[2]
 FLOW_STATE = PACOTE / "tools" / "flow-state" / "flow_state.py"
-MARCAS = Path(os.environ.get("ELCAMARGO_ORQ_DIR")
-              or Path.home() / ".claude" / "elcamargo-ai-flow" / "orquestradoras")
+MARCAS = Path(os.environ.get("KIWAMI_ORQ_DIR")
+              or Path.home() / ".claude" / "kiwami-ai-flow" / "orquestradoras")
 
 # Só a mensagem digitada pela pessoa liga ou desliga. O modelo não digita
 # mensagem de usuário, então não tem como sair da trava sozinho.
-COMANDO = re.compile(r"^\s*/(?:elcamargo-ai-flow:)?elcamargo\s+orquestrar(\s+sair)?\b")
+COMANDO = re.compile(r"^\s*/(?:kiwami-ai-flow:)?kiwami\s+orquestrar(\s+sair)?\b")
 
 REGRAS = """[orquestradora] Esta janela ORQUESTRA: é o painel das atividades, e não faz o trabalho dos steps.
 - Estado: `python3 {f} painel` (com `--em <pasta> ...` se a pessoa trabalha em mais de um
   repositório) e `status <id>`. Nunca a memória da conversa.
-- Card novo: sugira, sempre, a janela filha: `/elcamargo <id>` numa janela nova, onde a
+- Card novo: sugira, sempre, a janela filha: `/kiwami <id>` numa janela nova, onde a
   fase A corre com a pessoa. Se o painel disser que passou do WIP, diga antes de abrir.
-- Um step por disparo: Agent com subagent_type `elcamargo-ai-flow:elcamargo-step-runner`,
+- Um step por disparo: Agent com subagent_type `kiwami-ai-flow:kiwami-step-runner`,
   prompt com a atividade, o step e a worktree. Várias atividades: em segundo plano.
 - Leia só o retorno curto. Código, navegador e espiar frente (tail/ls/sleep): a trava recusa.
 - Retorno com pendência ou portão: pergunte à pessoa citando o id, e grave a decisão com
@@ -43,9 +43,9 @@ REGRAS = """[orquestradora] Esta janela ORQUESTRA: é o painel das atividades, e
 - Linha `[janela]` da âncora: ofereça à pessoa `/compact` em uma linha, e siga se ela não quiser.
 - Retorno com 403 do guardrail: não retome. `doc_mask.py devolucoes --raiz <worktree>` e
   disparo novo apontando a pasta que ele imprimir; a pasta você não lê.
-- Sair do modo: só a pessoa, com `/elcamargo orquestrar sair`."""
+- Sair do modo: só a pessoa, com `/kiwami orquestrar sair`."""
 
-SAIR = "Sair do modo é da pessoa: `/elcamargo orquestrar sair`."
+SAIR = "Sair do modo é da pessoa: `/kiwami orquestrar sair`."
 
 # Primeiro comando de um pipeline que é trabalho de step: ler código, espiar,
 # esperar, construir. Depois de um `|` o mesmo comando é filtro e passa — cortar
@@ -147,16 +147,16 @@ def motivo(evento: dict) -> str | None:
     entrada = evento.get("tool_input") or {}
     if nome in ("Agent", "Task"):
         tipo = entrada.get("subagent_type") or "general-purpose"
-        if tipo.endswith("elcamargo-step-runner"):
+        if tipo.endswith("kiwami-step-runner"):
             return None
-        return (f"`{tipo}` não é o agente de step. Dispare `elcamargo-ai-flow:elcamargo-step-runner`, "
+        return (f"`{tipo}` não é o agente de step. Dispare `kiwami-ai-flow:kiwami-step-runner`, "
                 "um step por disparo, com a atividade e o step no prompt")
     if nome == "Skill":
         skill = (entrada.get("skill") or "").split(":")[-1]
-        if skill == "elcamargo" and "sair" not in (entrada.get("args") or ""):
+        if skill == "kiwami" and "sair" not in (entrada.get("args") or ""):
             return None
         return (f"rodar `{skill}` aqui põe o step inteiro no contexto desta janela. "
-                "Dispare o step em `elcamargo-ai-flow:elcamargo-step-runner`")
+                "Dispare o step em `kiwami-ai-flow:kiwami-step-runner`")
     if nome in BUSCA:
         alvo = " ".join(str(entrada.get(k) or "") for k in ("file_path", "path", "pattern", "notebook_path"))
         if any(livre in alvo for livre in LIVRE):
@@ -186,7 +186,7 @@ def cmd_pre(evento: dict) -> int:
     # Vale em qualquer janela e dentro de subagente: o step 8 roda justamente
     # num subagente, e é ali que marcar o próprio teste como verde tentaria.
     if contrato_de_casos(evento):
-        print("[elcamargo] recusado: o contrato de casos não se edita à mão. "
+        print("[kiwami] recusado: o contrato de casos não se edita à mão. "
               "`matrix.py casos gerar|vermelho|verde` escreve, a partir da SDD e da "
               "saída do teste.", file=sys.stderr)
         return 2

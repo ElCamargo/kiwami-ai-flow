@@ -9,8 +9,8 @@ import tempfile
 from pathlib import Path
 
 # A camada da máquina (~/.config) nunca entra num teste; os subprocessos herdam.
-os.environ["ELCAMARGO_CONFIG_DIR"] = tempfile.mkdtemp(prefix="handoff-maquina-")
-os.environ.pop("ELCAMARGO_PERFIL_COTA", None)
+os.environ["KIWAMI_CONFIG_DIR"] = tempfile.mkdtemp(prefix="handoff-maquina-")
+os.environ.pop("KIWAMI_PERFIL_COTA", None)
 AQUI = Path(__file__).resolve().parent
 sys.path.insert(0, str(AQUI))
 import handoff as H  # noqa: E402
@@ -28,7 +28,7 @@ def ok(cond, nome, detalhe=""):
 
 
 tmp = Path(tempfile.mkdtemp(prefix="handoff-teste-"))
-CHEIO = """formato = "elcamargo-handoff/1"
+CHEIO = """formato = "kiwami-handoff/1"
 tipo = "sdd-sistema"
 atividade = "H1"
 versao = 1
@@ -168,7 +168,7 @@ ok(r1 == r2, "render é determinístico")
 ok("Por quê: API e tela" in r1 and "## Casos de teste" in r1, "render em pt-BR", r1[:300])
 import tomllib as _t  # noqa: E402
 ok(_t.loads(H.para_toml(doc)) == doc, "para_toml ida e volta preserva o documento")
-delta = """formato = "elcamargo-handoff/1"
+delta = """formato = "kiwami-handoff/1"
 tipo = "sdd-sistema"
 atividade = "H1"
 versao = 2
@@ -214,13 +214,13 @@ print("\nContrato de casos lê a passagem; flow_state segura a saída do 3")
 # --------------------------------------------------------------------------
 proj = tmp / "proj"
 (proj / ".agents" / "atividades").mkdir(parents=True)
-(proj / ".agents" / "elcamargo-ai-flow").mkdir()
+(proj / ".agents" / "kiwami-ai-flow").mkdir()
 (proj / ".agents" / "config.toml").write_text(
     '[projeto]\nnome = "t"\n\n[handoff]\nformato = "estruturado"\n', encoding="utf-8")
 (proj / "docs").mkdir()
 sdd = proj / "docs" / "H1-sdd-sistema.toml"
 sdd.write_text(CHEIO, encoding="utf-8")
-env = {**os.environ, "ELCAMARGO_AGENTS_DIR": str(proj / ".agents"),
+env = {**os.environ, "KIWAMI_AGENTS_DIR": str(proj / ".agents"),
        "HOME": str(tmp / "home")}
 FS = str(AQUI.parent / "flow-state" / "flow_state.py")
 MX = str(AQUI.parent / "matrix" / "matrix.py")
@@ -375,7 +375,7 @@ ok(len(H.fatia(_inv, "dev").get("invariante", [])) == 3
    "o dev recebe todas; o negócio, nenhuma")
 ok("## Invariantes" in H.render(_inv) and "nenhuma linha casa" in H.render(_inv),
    "o render mostra a regra em pt-BR")
-_delta = tomllib.loads('formato = "elcamargo-handoff/1"\ntipo = "sdd-sistema"\n'
+_delta = tomllib.loads('formato = "kiwami-handoff/1"\ntipo = "sdd-sistema"\n'
                        'atividade = "H1"\nversao = 2\nbase = 1\n\n[[invariante]]\n'
                        'id = "INV-02"\nstatus = "removido"\n')
 ok([i["id"] for i in H.juntar(_inv, _delta).get("invariante", [])] == ["INV-01", "INV-03"],

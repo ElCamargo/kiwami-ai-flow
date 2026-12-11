@@ -14,8 +14,8 @@ from __future__ import annotations
 # Nenhum teste lê a camada da máquina de verdade: a pasta vem desta variável,
 # e os subprocessos a herdam (ver `tools/flow-state/config.py`).
 import os as _os, tempfile as _tempfile  # noqa: E401,E402
-_os.environ["ELCAMARGO_CONFIG_DIR"] = _tempfile.mkdtemp(prefix="elcamargo-maquina-")
-_os.environ.pop("ELCAMARGO_ORG_CONFIG", None)
+_os.environ["KIWAMI_CONFIG_DIR"] = _tempfile.mkdtemp(prefix="kiwami-maquina-")
+_os.environ.pop("KIWAMI_ORG_CONFIG", None)
 
 import contextlib
 import io
@@ -138,7 +138,7 @@ def cenario() -> tuple[Path, Path]:
     # o teste escreve no home de mentira e a metrica le o de verdade: tudo
     # zero, e zero se le como resultado.
     os.environ["USERPROFILE"] = str(raiz / "home")
-    os.environ["ELCAMARGO_AGENTS_DIR"] = str(agents)
+    os.environ["KIWAMI_AGENTS_DIR"] = str(agents)
     escrever_config(agents, "")
     return raiz, agents
 
@@ -178,7 +178,7 @@ def linha_de(saida: str, agulha: str) -> str:
 
 def main() -> int:
     ambiente = {k: os.environ.get(k)
-                for k in ('HOME', 'ELCAMARGO_AGENTS_DIR')}
+                for k in ('HOME', 'KIWAMI_AGENTS_DIR')}
     print("\nPapel e step do subagente")
     ok(M.papel_do_agente("Você é o **step 3 · Analista de Sistema** do fluxo")
        == (3, "titular"), "titular sai do destaque em negrito")
@@ -1226,7 +1226,7 @@ def main() -> int:
        "ligado, ele grava os dois arquivos")
     ok("acrescentou" in saida,
        "e ANUNCIA a primeira escrita no README, mesmo calado", saida)
-    ok("ja existia." in readme and M.__name__ and "elcamargo-ai-flow:metricas" in readme,
+    ok("ja existia." in readme and M.__name__ and "kiwami-ai-flow:metricas" in readme,
        "o README de quem estava la' e' preservado, e o bloco entra entre marcas")
 
     print("\nO publicado NAO leva hora humana por atividade")

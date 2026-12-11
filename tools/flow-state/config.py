@@ -10,12 +10,12 @@ Since 3.3.0 the project file is the top of a stack of layers, merged key by key
 (the later one wins):
 
     pacote       the `padrao` each caller passes to `obter` — in the code
-    organização  `$ELCAMARGO_ORG_CONFIG`, or `<pasta da máquina>/organizacao.toml`
+    organização  `$KIWAMI_ORG_CONFIG`, or `<pasta da máquina>/organizacao.toml`
     máquina      `<pasta da máquina>/config.toml`
     projeto      `<.agents>/config.toml` — still the only one that must exist
 
-The machine folder is `$ELCAMARGO_CONFIG_DIR`, or `~/.config/elcamargo-ai-flow`.
-A tool's own `ELCAMARGO_*` variable, where it reads one, still beats every file:
+The machine folder is `$KIWAMI_CONFIG_DIR`, or `~/.config/kiwami-ai-flow`.
+A tool's own `KIWAMI_*` variable, where it reads one, still beats every file:
 that is the window layer. `config.py ver` shows where each value came from.
 
 Stdlib only: `tomllib` ships with Python since 3.11.
@@ -43,11 +43,11 @@ CONFIG_NAME = "config.toml"
 # Onde mora a camada da máquina. A variável existe para os testes, que NUNCA
 # podem ler o `~/.config` de verdade (ver `test_package.py`), e para quem
 # quer a pasta noutro lugar.
-PASTA_ENV = "ELCAMARGO_CONFIG_DIR"
+PASTA_ENV = "KIWAMI_CONFIG_DIR"
 # A camada da organização é um arquivo que a empresa distribui e a pessoa não
 # edita; a variável aponta para ele onde quer que esteja (pasta de rede, cópia
 # sincronizada). Sem ela, vale o `organizacao.toml` da pasta da máquina.
-ORG_ENV = "ELCAMARGO_ORG_CONFIG"
+ORG_ENV = "KIWAMI_ORG_CONFIG"
 ORG_NAME = "organizacao.toml"
 
 # Chaves cujo valor é um caminho de arquivo. Declarado no projeto, o caminho
@@ -74,7 +74,7 @@ def pasta_da_maquina() -> Path:
     bruto = os.environ.get(PASTA_ENV, "").strip()
     if bruto:
         return Path(bruto).expanduser()
-    return Path.home() / ".config" / "elcamargo-ai-flow"
+    return Path.home() / ".config" / "kiwami-ai-flow"
 
 
 def arquivo_da_organizacao() -> Path:
@@ -166,7 +166,7 @@ def carregar_em_camadas(projeto: Path | None) -> tuple[dict[str, Any], dict[str,
     """O config efetivo de um arquivo de projeto, e a camada de cada chave.
 
     Não exige que o projeto exista: quem exige é `carregar`, com a mensagem
-    que manda rodar `/elcamargo-config`. O doutor chama este direto, com o
+    que manda rodar `/kiwami-config`. O doutor chama este direto, com o
     caminho que recebeu em `--config`. `None` lê só organização e máquina.
     """
     lista = camadas(projeto)
@@ -190,7 +190,7 @@ def carregar(agents: Path | None = None) -> dict[str, Any]:
     path = config_path(agents)
     if not path.exists():
         raise FlowStateError(
-            f"Não encontrei {path}. Rode `/elcamargo-config`: ele cria o config "
+            f"Não encontrei {path}. Rode `/kiwami-config`: ele cria o config "
             "a partir do exemplo, com os comentários, e pergunta só o que o "
             "repositório não responde."
         )
@@ -232,7 +232,7 @@ def obter_da_maquina(caminho: str, padrao: Any = None) -> Any:
     try:
         return _buscar(carregar_em_camadas(None)[0], caminho, padrao)
     except FlowStateError as exc:
-        print(f"[elcamargo] aviso: {exc} — `{caminho}` fica no padrão ({padrao}).",
+        print(f"[kiwami] aviso: {exc} — `{caminho}` fica no padrão ({padrao}).",
               file=sys.stderr)
         return padrao
 
@@ -273,11 +273,11 @@ def copias_do_pacote(raiz_do_projeto: Path) -> list[tuple[str, Path, str]]:
     ter uma cópia em `.agents` e o plugin instalado, e usar a cópia sem saber.
     """
     achadas: list[tuple[str, Path, str]] = []
-    copia = raiz_do_projeto / ".agents" / "elcamargo-ai-flow"
+    copia = raiz_do_projeto / ".agents" / "kiwami-ai-flow"
     if copia.is_dir():
         achadas.append(("cópia em .agents", copia, versao(copia)))
     # SÓ a versão mais nova do cache, porque é só ela que as skills usam:
-    # elas resolvem com `ls -d .../elcamargo-ai-flow/*/ | sort -V | tail -1`.
+    # elas resolvem com `ls -d .../kiwami-ai-flow/*/ | sort -V | tail -1`.
     #
     # `claude plugin update` NÃO apaga a versão anterior — o cache guarda
     # 1.0.0, 1.0.1, 1.0.2... lado a lado. Listar todas fazia o doutor gritar
@@ -285,7 +285,7 @@ def copias_do_pacote(raiz_do_projeto: Path) -> list[tuple[str, Path, str]]:
     # acusando de divergência o que é só histórico inerte. Medido no minuto
     # seguinte ao push do 1.0.4.
     cache = Path.home() / ".claude" / "plugins" / "cache"
-    versoes = sorted(cache.glob("*/elcamargo-ai-flow/*/VERSION"),
+    versoes = sorted(cache.glob("*/kiwami-ai-flow/*/VERSION"),
                      key=lambda m: _ordem(m.parent.name))
     if versoes:
         alvo = versoes[-1].parent
@@ -361,7 +361,7 @@ def ver(filtro: str | None = None, agents: Path | None = None) -> str:
         linhas.append(f"  {k:<{largura}}  {origem.get(k, '?'):<12} {texto}")
     linhas += ["",
                "Chave que nenhuma camada declara usa o padrão do pacote. Onde "
-               "uma ferramenta lê uma variável ELCAMARGO_*, a variável vence "
+               "uma ferramenta lê uma variável KIWAMI_*, a variável vence "
                "todas as camadas."]
     return "\n".join(linhas)
 
