@@ -3051,6 +3051,7 @@ def erros_de_passagem(agents: Path, atividade: "Atividade") -> list[str]:
               and not c.lower().endswith(".toml")]
     if passagens and prosas and not erros:
         H = _handoff()
+        extras = H.prefixos_do_projeto(agents)
         for caminho in passagens:
             doc = H.carregar(_onde_esta(agents, atividade, caminho))
             for prosa in prosas:
@@ -3058,7 +3059,7 @@ def erros_de_passagem(agents: Path, atividade: "Atividade") -> list[str]:
                 if arquivo is None:
                     continue
                 try:
-                    erros += [f"{caminho}: {e}" for e in H.cruzar(doc, arquivo)]
+                    erros += [f"{caminho}: {e}" for e in H.cruzar(doc, arquivo, extras)]
                 except Exception as exc:  # prosa ilegível: o lint não decide
                     erros.append(f"{prosa}: não consegui ler para cruzar ({exc})")
     return erros

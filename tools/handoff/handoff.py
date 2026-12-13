@@ -539,9 +539,35 @@ def casos_do_handoff(caminho: Path) -> list[dict]:
 # --------------------------------------------------------------------------
 # Cruzar com a prosa
 # --------------------------------------------------------------------------
-def prefixos_da_prosa(doc: dict) -> list[str]:
-    """`CT`, `CA` e, se a atividade começa por número, `CT<n>` e `CA<n>`."""
-    prefixos = ["CT", "CA"]
+RE_PREFIXO = re.compile(r"[A-Z][A-Z0-9]*\Z")
+
+
+def prefixos_do_projeto(agents: Path | None = None) -> list[str]:
+    """`[handoff] prefixos_casos` do config: como ESTE projeto numera o caso.
+
+    Um projeto que chama o critério de aceite de `SRC-01` tem a prosa sem
+    nenhum `CT`/`CA`, e sem esta chave o `cruzar` recusa toda passagem fiel a
+    ela. Só prefixo bem formado vale (maiúsculas e dígitos); o resto é
+    ignorado, e config ilegível vale lista vazia: o cruzamento nunca morre por
+    causa do config.
+    """
+    try:
+        sys.path.insert(0, str(AQUI.parent / "flow-state"))
+        import config
+        bruto = config.obter("handoff.prefixos_casos", [], agents)
+    except Exception:
+        return []
+    if isinstance(bruto, str):
+        bruto = [bruto]
+    if not isinstance(bruto, list):
+        return []
+    return [p.strip().upper() for p in bruto
+            if isinstance(p, str) and RE_PREFIXO.match(p.strip().upper())]
+
+
+def prefixos_da_prosa(doc: dict, extras: list[str] | None = None) -> list[str]:
+    """`CT`, `CA`, os do projeto e, se a atividade começa por número, `CT<n>` e `CA<n>`."""
+    prefixos = ["CT", "CA"] + [p for p in (extras or []) if p not in ("CT", "CA")]
     numero = re.match(r"\d+", str(doc.get("atividade", "")))
     if numero:
         prefixos += [f"CT{numero.group(0)}", f"CA{numero.group(0)}"]
@@ -556,7 +582,7 @@ def normalizar_caso(ident: str, prefixos: list[str]) -> str:
     return ident
 
 
-def cruzar(doc: dict, prosa: Path) -> list[str]:
+def cruzar(doc: dict, prosa: Path, extras: list[str] | None = None) -> list[str]:
     """A passagem e a SDD em prosa falam dos mesmos casos?
 
     No modo `estruturado` a prosa continua sendo o documento do portão — é ela
@@ -572,7 +598,7 @@ def cruzar(doc: dict, prosa: Path) -> list[str]:
     # três viram o mesmo `CT-01`. Até a 3.9.0 só os dois primeiros eram
     # lidos, e uma SDD real de 54 casos `CA<atividade>-NN` parecia sem caso
     # nenhum — toda passagem fiel a ela era recusada na saída do step 3.
-    prefixos = prefixos_da_prosa(doc)
+    prefixos = prefixos_da_prosa(doc, extras)
     _, ocs = M.varrer(texto, prefixos)
     na_prosa = {normalizar_caso(o.ident, prefixos) for o in ocs
                 if o.tipo == "definicao"}
@@ -781,7 +807,7 @@ def main(argv: list[str] | None = None) -> int:
             print(para_toml_fatia(fatia(doc, a.para)), end="")
             return 0
         if a.cmd == "cruzar":
-            erros = cruzar(doc, Path(a.prosa))
+            erros = cruzar(doc, Path(a.prosa), prefixos_do_projeto())
             for e in erros:
                 print(f"erro: {e}")
             if not erros:

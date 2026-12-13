@@ -223,6 +223,13 @@ mutacao = ""
 # leitor recebe só a fatia do seu papel. A prosa continua sendo o documento do
 # portão humano.
 formato = "prosa"
+# Como ESTE projeto numera o caso (critério de aceite) na SDD em prosa, além de
+# `CT` e `CA`. Um projeto cujo critério se chama `SRC-01` declara ["SRC"]: sem
+# isso o `cruzar` não vê caso nenhum na prosa e recusa a saída do step 3. O
+# número é o que liga `SRC-07` ao `CT-07` da passagem, e o teste que cita
+# `SRC-07` prova o `CT-07` do contrato. Maiúsculas e dígitos; lista vazia = só
+# `CT` e `CA`.
+prefixos_casos = []
 
 # ---------------------------------------------------------------------------
 # A linha de base das falhas conhecidas. Sem ela, um portão vermelho não diz se

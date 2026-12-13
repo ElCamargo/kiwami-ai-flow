@@ -24,6 +24,7 @@ lá e compara a impressão de cada um. Editar o JSON não muda o que a SDD diz.
 """
 from __future__ import annotations
 
+import functools
 import hashlib
 import json
 import os
@@ -92,6 +93,37 @@ def _bloco(linhas: list[str], inicio: int, eh_definicao) -> str:
     return "\n".join(saida)
 
 
+@functools.lru_cache(maxsize=None)
+def _prefixos_do_projeto() -> list[str]:
+    """`[handoff] prefixos_casos` do config; vazio se não houver ou não ler."""
+    try:
+        sys.path.insert(0, str(AQUI.parent / "handoff"))
+        import handoff as H
+        return H.prefixos_do_projeto()
+    except Exception:
+        return []
+
+
+def _padrao_com_proprios(prefixos: list[str]):
+    """O padrão de id e os prefixos do projeto que valem como `CT`.
+
+    A passagem numera o caso `CT-NN`, mas o teste do projeto cita o nome que o
+    projeto usa (`SRC-07`). O `cruzar` já trata os dois como o mesmo caso pelo
+    número; aqui o teste que cita `SRC-07` prova o `CT-07`. Só vale quando o
+    contrato é de `CT` e o prefixo do projeto não é um dos do contrato.
+    """
+    import matrix as M
+    proprios = [p for p in _prefixos_do_projeto() if p not in prefixos] if "CT" in prefixos else []
+    return M.padrao_ident(prefixos + proprios), set(proprios)
+
+
+def _id_do_achado(m, proprios: set) -> str:
+    prefixo = m.group(1).upper()
+    if prefixo in proprios:
+        prefixo = "CT"
+    return f"{prefixo}-{int(m.group(2)):02d}" + (m.group(3) or "")
+
+
 def extrair_casos(caminho: Path, prefixos: list[str] | None) -> tuple[list[str], list[dict]]:
     """Os casos de UMA fonte. Sem prefixo pedido: CT se houver, senão CA.
 
@@ -113,9 +145,14 @@ def extrair_casos(caminho: Path, prefixos: list[str] | None) -> tuple[list[str],
     texto = M.ler_documento(caminho)
     linhas = texto.splitlines()
     if not prefixos:
-        _, ocs = M.varrer(texto, ["CT", "CA"])
+        # CT, senão CA, senão o prefixo que o projeto declara em
+        # `[handoff] prefixos_casos` (ex.: `SRC`): sem ele, uma SDD que numera
+        # o critério de outro jeito não tem caso nenhum a contratar.
+        proprios = _prefixos_do_projeto()
+        _, ocs = M.varrer(texto, ["CT", "CA"] + proprios)
         definidos = {o.prefixo for o in ocs if o.tipo == "definicao"}
-        prefixos = ["CT"] if "CT" in definidos else ["CA"]
+        prefixos = next((p for p in (["CT"], ["CA"], *[[x] for x in proprios])
+                         if p[0] in definidos), ["CA"])
     _, ocorrencias = M.varrer(texto, prefixos)
     padrao = M.padrao_ident(prefixos)
 
@@ -161,8 +198,7 @@ def achar_testes(raiz: Path, ids: list[str], prefixos: list[str]) -> dict[str, l
     Citação no nome do teste ou num comentário vale igual: o que se pede é que
     alguém consiga ir do caso ao teste sem perguntar.
     """
-    import matrix as M
-    padrao = M.padrao_ident(prefixos)
+    padrao, proprios = _padrao_com_proprios(prefixos)
     procurados = set(ids)
     achados: dict[str, list[str]] = {i: [] for i in ids}
     for arq in arquivos_de_teste(raiz):
@@ -174,16 +210,15 @@ def achar_testes(raiz: Path, ids: list[str], prefixos: list[str]) -> dict[str, l
             continue
         for n, linha in enumerate(texto.splitlines(), 1):
             for m in padrao.finditer(linha):
-                ident = f"{m.group(1).upper()}-{int(m.group(2)):02d}" + (m.group(3) or "")
+                ident = _id_do_achado(m, proprios)
                 if ident in procurados:
                     achados[ident].append(f"{arq.relative_to(raiz)}:{n}")
     return achados
 
 
 def ids_em(texto: str, prefixos: list[str]) -> set[str]:
-    import matrix as M
-    return {f"{m.group(1).upper()}-{int(m.group(2)):02d}" + (m.group(3) or "")
-            for m in M.padrao_ident(prefixos).finditer(texto)}
+    padrao, proprios = _padrao_com_proprios(prefixos)
+    return {_id_do_achado(m, proprios) for m in padrao.finditer(texto)}
 
 
 RE_COMENTARIO = re.compile(r"^\s*(?://|#|\*|/\*|--)")

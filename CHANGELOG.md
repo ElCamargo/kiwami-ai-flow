@@ -6,6 +6,34 @@ ferramenta entrega algo que parece completo e não é** — um total que soma
 zero em silêncio, um portão que passa sem ter conferido, um número velho
 servido como novo. Toda correção dessa família ganha um teste que a reprova.
 
+## 3.21.1 — 13/12/2026
+
+**`[handoff] prefixos_casos`: o projeto que numera o caso de outro jeito.**
+
+- **O defeito.** O `cruzar` só lia `CT-NN` e `CA-NN` na prosa (e `CT<n>`/`CA<n>`,
+  desde a 3.9.0). Um projeto cuja SDD chama o critério de aceite de `SRC-01`
+  parecia não ter caso nenhum: numa SDD real de 19 critérios, o `lint` da
+  passagem passou e o `cruzar` recusou os 19 ("CT-01 está na passagem e não
+  está na prosa"). Com `estruturado` ligado, a saída do step 3 de toda
+  atividade desse projeto seria recusada. Era o mesmo defeito da 3.9.0, com
+  outro prefixo.
+- **A correção.** Nova chave `[handoff] prefixos_casos = ["SRC"]`. O `cruzar`
+  passa a ler esses prefixos além de `CT`/`CA`, e `SRC-07` vale `CT-07` pelo
+  número, como já valia `CA34175-07`. Prefixo mal formado é ignorado, e config
+  ilegível vale lista vazia: o cruzamento nunca morre por causa do config.
+- **O contrato de casos do step 8.** Sem isto, a segunda trava apareceria logo
+  depois: a passagem numera `CT-NN`, mas o teste do projeto cita `SRC-NN`, e o
+  `conferir-testes` marcaria todo caso sem prova. Agora o teste que cita
+  `SRC-07` prova o `CT-07`. E o `casos gerar` numa prosa sem `CT`/`CA` contrata
+  os casos do prefixo do projeto, o que antes devolvia "nada a contratar".
+- **O que não mudou.** Sem a chave, nada muda. A passagem continua `CT-NN`, o
+  `lint` continua recusando id fora do padrão, e caso que falta de um lado
+  continua recusado.
+- **Testes.** `tools/handoff/test_smoke.py` ganhou onze verificações: o
+  `cruzar` sem e com a chave, a deriva ainda pega, prefixo inválido e config
+  quebrado, o contrato provado por teste que cita `SRC`, a prosa em `SRC` com
+  contrato, e a saída do step 3 pelo `avancar`, com e sem a chave.
+
 ## 3.21.0 — 11/12/2026
 
 **A ferramenta se chama Kiwami.** Aqui ela se chamava `elcamargo-ai-flow` desde a

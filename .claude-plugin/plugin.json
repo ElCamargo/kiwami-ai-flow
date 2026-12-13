@@ -2,7 +2,7 @@
   "name": "kiwami-ai-flow",
   "displayName": "Kiwami AI Flow",
   "description": "Fluxo de desenvolvimento com IA, da análise de negócio à entrega revisada, com portões humanos nos pontos em que a decisão é de gente. Traz as skills dos 10 steps, os subagentes de revisão e as ferramentas de conferência mecânica.",
-  "version": "3.21.0",
+  "version": "3.21.1",
   "author": {
     "name": "Ederson Luiz Camargo",
     "url": "https://github.com/ElCamargo"

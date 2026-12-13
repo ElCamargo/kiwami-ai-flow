@@ -11,6 +11,20 @@ Ligado por projeto, no `.agents/config.toml`:
 formato = "estruturado"   # padrão: "prosa", o comportamento de antes
 ```
 
+Se a SDD do projeto não numera o caso como `CT-NN` ou `CA-NN` (um critério que
+se chama `SRC-01`, por exemplo), declare o prefixo — sem ele o `cruzar` não vê
+caso nenhum na prosa e recusa a saída do step 3:
+
+```toml
+[handoff]
+formato = "estruturado"
+prefixos_casos = ["SRC"]   # SRC-07 na prosa é o CT-07 da passagem, pelo número
+```
+
+A passagem continua numerando `CT-NN`. A chave diz ao `cruzar`, ao
+`casos gerar` (numa prosa sem `CT`/`CA`) e ao contrato de testes como o projeto
+chama o mesmo caso: o teste que cita `SRC-07` prova o `CT-07`.
+
 ## Por que existe
 
 A SDD de sistema é lida uma vez por quem a escreve e **sete vezes** depois: o

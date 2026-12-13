@@ -453,6 +453,113 @@ ok(c == 0 and "portões verdes" in o, "corrigido o código, o portão fica verde
 c, o = rodar([FS, "avancar", "H5", "--nota", "teste", "--forcar"])
 ok("invariantes" not in o, "e deixa de segurar o 8→9", o)
 
+# --------------------------------------------------------------------------
+print("\nprefixos_casos (3.21.1): o projeto que numera o caso de outro jeito")
+# --------------------------------------------------------------------------
+# A SDD do projeto chama o critério de aceite de `SRC-NN`. Sem a chave, a prosa
+# não tem nenhum CT/CA e o `cruzar` recusa toda passagem fiel a ela.
+src = tmp / "projsrc"
+(src / ".agents").mkdir(parents=True)
+(src / "docs").mkdir()
+(src / "src").mkdir()
+cfg_src = src / ".agents" / "config.toml"
+cfg_src.write_text('[projeto]\nnome = "t"\n\n[handoff]\nformato = "estruturado"\n',
+                   encoding="utf-8")
+prosa_src = src / "docs" / "H6-sdd-sistema.md"
+prosa_src.write_text("# SDD\n\n| Critério | Texto |\n| --- | --- |\n| SRC-01 | total 90 |\n"
+                     "| SRC-02 | cupom aparece |\n", encoding="utf-8")
+pass_src = src / "docs" / "H6-passagem.toml"
+pass_src.write_text(CHEIO.replace('atividade = "H1"', 'atividade = "H6"'), encoding="utf-8")
+env_src = {**os.environ, "KIWAMI_AGENTS_DIR": str(src / ".agents"), "HOME": str(tmp / "home")}
+
+
+def rodar_src(cmd):
+    r = subprocess.run([sys.executable, *cmd], capture_output=True, text=True,
+                       cwd=str(src), env=env_src, encoding="utf-8", timeout=120)
+    return r.returncode, r.stdout + r.stderr
+
+
+c, o = rodar_src([HF, "cruzar", str(pass_src), "--prosa", str(prosa_src)])
+ok(c == 1 and "CT-01 está na passagem e não está na prosa" in o,
+   "sem a chave, a prosa em `SRC` não tem caso e o cruzar recusa", o)
+cfg_src.write_text(cfg_src.read_text(encoding="utf-8").replace(
+    'formato = "estruturado"\n', 'formato = "estruturado"\nprefixos_casos = ["SRC"]\n'),
+    encoding="utf-8")
+c, o = rodar_src([HF, "cruzar", str(pass_src), "--prosa", str(prosa_src)])
+ok(c == 0 and "os mesmos 2 casos" in o, "com `prefixos_casos = [\"SRC\"]` os casos batem pelo número", o)
+prosa_src.write_text(prosa_src.read_text(encoding="utf-8").replace("| SRC-02 | cupom aparece |\n", ""),
+                     encoding="utf-8")
+c, o = rodar_src([HF, "cruzar", str(pass_src), "--prosa", str(prosa_src)])
+ok(c == 1 and "CT-02 está na passagem e não está na prosa" in o,
+   "e a deriva continua pega: caso que falta na prosa é recusado", o)
+prosa_src.write_text("# SDD\n\n| Critério | Texto |\n| --- | --- |\n| SRC-01 | total 90 |\n"
+                     "| SRC-02 | cupom aparece |\n", encoding="utf-8")
+
+import os as _os
+_os.environ["KIWAMI_AGENTS_DIR"] = str(src / ".agents")
+_antes = _os.getcwd()
+_os.chdir(src)
+try:
+    cfg_src.write_text('[projeto]\nnome = "t"\n\n[handoff]\nprefixos_casos = ["src", "x y", 7, "SRC"]\n',
+                       encoding="utf-8")
+    ok(H.prefixos_do_projeto() == ["SRC", "SRC"],
+       "só prefixo bem formado vale (maiúsculas e dígitos); o resto é ignorado", H.prefixos_do_projeto())
+    cfg_src.write_text('[projeto]\nnome = "t"\n\n[handoff]\nprefixos_casos = "SRC"\n', encoding="utf-8")
+    ok(H.prefixos_do_projeto() == ["SRC"], "uma string vale como lista de um", H.prefixos_do_projeto())
+    cfg_src.write_text("[projeto\n", encoding="utf-8")
+    ok(H.prefixos_do_projeto() == [], "config ilegível vale lista vazia, sem levantar")
+finally:
+    _os.chdir(_antes)
+
+# O contrato do step 8: a passagem numera `CT-NN`, o teste do projeto cita `SRC-NN`.
+cfg_src.write_text('[projeto]\nnome = "t"\n\n[handoff]\nformato = "estruturado"\n'
+                   'prefixos_casos = ["SRC"]\n', encoding="utf-8")
+(src / "src" / "x.spec.ts").write_text("it('SRC-01 total', ()=>{})\nit('SRC-02 cupom', ()=>{})\n",
+                                       encoding="utf-8")
+c, o = rodar_src([FS, "iniciar", "H6", "--titulo", "t", "--trilha", "curta"])
+c, o = rodar_src([MX, "casos", "gerar", "--atividade", "H6", "--sdd", str(pass_src)])
+c, o = rodar_src([MX, "conferir-testes", "--atividade", "H6", "--raiz", "."])
+import re as _re
+ok(_re.search(r"CT-01\s+passa=\S+\s+vermelho=\S+\s+src[\\/]x\.spec\.ts:1", o)
+   and _re.search(r"CT-02\s+passa=\S+\s+vermelho=\S+\s+src[\\/]x\.spec\.ts:2", o),
+   "o teste que cita `SRC-01` prova o `CT-01` do contrato, com arquivo e linha", o)
+(src / "src" / "x.spec.ts").write_text("it('sem citar nada', ()=>{})\n", encoding="utf-8")
+c, o = rodar_src([MX, "conferir-testes", "--atividade", "H6", "--raiz", "."])
+ok(_re.search(r"CT-01\s+passa=\S+\s+vermelho=\S+\s+\u2014", o),
+   "sem citar o caso, continua sem prova", o)
+
+# E a prosa de `SRC` ganha contrato: antes não havia caso nenhum a contratar.
+c, o = rodar_src([FS, "iniciar", "H7", "--titulo", "t", "--trilha", "curta"])
+c, o = rodar_src([MX, "casos", "gerar", "--atividade", "H7", "--sdd", str(prosa_src)])
+contr = src / ".agents" / "atividades" / "H7-casos.json"
+d7 = json.loads(contr.read_text(encoding="utf-8")) if contr.is_file() else {}
+ok([x["id"] for x in d7.get("casos", [])] == ["SRC-01", "SRC-02"],
+   "`casos gerar` numa prosa em `SRC` contrata os dois casos", o)
+
+# A saída do step 3 usa a chave: o `avancar` cruza a passagem com a prosa em `SRC`.
+rodar_src([FS, "iniciar", "H8", "--titulo", "t", "--trilha", "sistema"])
+rodar_src([FS, "avancar", "H8", "--step", "3", "--forcar", "--nota", "teste"])
+prosa8 = src / "docs" / "H8-sdd-sistema.md"
+prosa8.write_text(prosa_src.read_text(encoding="utf-8"), encoding="utf-8")
+(src / "docs" / "H8-passagem.toml").write_text(
+    CHEIO.replace('atividade = "H1"', 'atividade = "H8"'), encoding="utf-8")
+rodar_src([FS, "artefato", "H8", "--tipo", "sdd-sistema", "--caminho", "docs/H8-sdd-sistema.md"])
+rodar_src([FS, "artefato", "H8", "--tipo", "passagem", "--caminho", "docs/H8-passagem.toml"])
+c, o = rodar_src([FS, "avancar", "H8", "--nota", "teste"])
+ok("está na passagem e não está na prosa" not in o and "passagem estruturada" not in o.lower(),
+   "o `avancar` que sai do 3 aceita a prosa em `SRC` com a chave declarada", o)
+cfg_src.write_text('[projeto]\nnome = "t"\n\n[handoff]\nformato = "estruturado"\n', encoding="utf-8")
+rodar_src([FS, "iniciar", "H9", "--titulo", "t", "--trilha", "sistema"])
+rodar_src([FS, "avancar", "H9", "--step", "3", "--forcar", "--nota", "teste"])
+(src / "docs" / "H9-sdd-sistema.md").write_text(prosa_src.read_text(encoding="utf-8"), encoding="utf-8")
+(src / "docs" / "H9-passagem.toml").write_text(
+    CHEIO.replace('atividade = "H1"', 'atividade = "H9"'), encoding="utf-8")
+rodar_src([FS, "artefato", "H9", "--tipo", "sdd-sistema", "--caminho", "docs/H9-sdd-sistema.md"])
+rodar_src([FS, "artefato", "H9", "--tipo", "passagem", "--caminho", "docs/H9-passagem.toml"])
+c, o = rodar_src([FS, "avancar", "H9", "--nota", "teste"])
+ok(c != 0 and "CT-01 está na passagem e não está na prosa" in o,
+   "e sem a chave a mesma saída do 3 é recusada", o)
+
 print()
 if falhas:
     print(f"{falhas} FALHA(S)")

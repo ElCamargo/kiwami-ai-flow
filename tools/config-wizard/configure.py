@@ -325,7 +325,8 @@ ROTEIRO = [
         "bloco": "fluxo", "ordem": 2, "essenciais": [],
         "titulo": "Quais steps valem aqui",
         "trava": "nada trava — sem `steps`, valem os dez, e um projeto que não queira algum portão o desliga depois",
-        "chaves": ["fluxo.steps", "fluxo.segundos_de_step_relampago", "handoff.formato"],
+        "chaves": ["fluxo.steps", "fluxo.segundos_de_step_relampago", "handoff.formato",
+                   "handoff.prefixos_casos"],
     },
     {
         "bloco": "git", "ordem": 3, "essenciais": ["board.tipo"],
