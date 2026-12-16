@@ -6,6 +6,45 @@ ferramenta entrega algo que parece completo e não é** — um total que soma
 zero em silêncio, um portão que passa sem ter conferido, um número velho
 servido como novo. Toda correção dessa família ganha um teste que a reprova.
 
+## 3.22.0 — 14/12/2026
+
+**CI que não gasta o pool compartilhado.** O `configure.py otimizar` ganhou o
+item `ci`. Ele lê os pipelines do repositório (Azure Pipelines, GitHub
+Actions, GitLab, Bitbucket) e aponta cinco coisas:
+
+- teste sem filtro de caminho;
+- teste com `docs` inteiro excluído;
+- `batch` no pipeline que implanta;
+- a suíte repetida no deploy;
+- pasta lida por teste excluída do gate.
+
+Só lê: a mudança é commit do projeto, e o filtro na política de PR é pedido a
+quem administra o repositório.
+
+- **`configure.py ci-pastas`** responde qual subpasta de `docs/` algum teste
+  ou script lê. As `[livre]` entram no filtro do gate; as `[lida]` continuam
+  disparando. Sai 1 se um pipeline que testa já exclui uma pasta lida, e por
+  isso serve de passo do próprio pipeline.
+- **Citar não é ler.** Comentário, markdown, frase de mensagem e `e2e/specs/`
+  não prendem `docs/specs`. Em código, conta o caminho como string inteira
+  num `import`, ou junto de uma API de leitura. O erro que sobra é rodar a
+  suíte a mais, nunca a menos.
+- **Arquivo na raiz de `docs/` lido por alguém** aparece à parte: ele prova
+  que `docs` inteiro nunca sai do gate.
+- **`references/ci-pipeline.md`** traz as regras:
+  - a suíte uma vez por mudança (PR e gate);
+  - `batch` só no gate: no deploy, uma execução parada à espera de aprovação
+    segurou o staging por 18h35;
+  - teto de workers, nunca subir: `maxWorkers=50%` levou uma suíte de
+    231–530 s para 63 s;
+  - cache só medido;
+  - medir antes e depois pela duração por job;
+  - nunca apagar, pular ou amostrar teste.
+- **Conferido em três repositórios reais** (só leitura). Num deles, o filtro
+  que o time adotou à mão é exatamente o que o `ci-pastas` lista.
+
+*Conteúdo vindo do pacote de origem 3.21.0, de 14/12/2026; aqui ele é a 3.22.0 porque a 3.21.1 (`prefixos_casos`) já estava publicada.*
+
 ## 3.21.1 — 13/12/2026
 
 **`[handoff] prefixos_casos`: o projeto que numera o caso de outro jeito.**

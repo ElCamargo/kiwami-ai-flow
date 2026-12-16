@@ -25,7 +25,7 @@ python3 $CFG detectar --raiz .          # o que não precisa ser perguntado
 python3 $CFG iniciar  --raiz .          # só se não existir config ainda
 python3 $CFG definir <chave> <valor> --raiz .
 python3 $CFG definir <chave> '<json>' --json --raiz .   # lista, número, booleano
-python3 $CFG otimizar --raiz .          # grafo, janela, workers: detectado e proposto
+python3 $CFG otimizar --raiz .          # grafo, janela, workers, ci: detectado e proposto
 ```
 
 ## Os três modos
@@ -46,7 +46,7 @@ gates`. Vá direto, sem atravessar o resto. `/kiwami-config otimizacao`, ou *"a
 janela está compactando demais"*, *"recalibra o contexto"*, vai direto à
 Otimização.
 
-## Otimização: dois sins e um padrão
+## Otimização: dois sins, um padrão, um aviso
 
 ```bash
 python3 $CFG otimizar --raiz . --json
@@ -74,6 +74,11 @@ uma linha o que gravou.
   máquina (`--maquina`, em `~/.config/kiwami-ai-flow/config.toml`), e vale
   para todo projeto daqui. Só quando o projeto já declara o próprio número a
   proposta vai para ele, porque o projeto vence a máquina.
+- **ci** — os pipelines do repositório, lidos e nunca editados. Diga cada
+  aviso em uma linha; a mudança é commit do projeto, por
+  `$PACOTE/references/ci-pipeline.md`, e o filtro na política de PR é pedido
+  a quem administra o repositório. Pasta só sai do gate se o `ci-pastas` a
+  der como `[livre]`.
 
 Recalibrar depois é o mesmo bloco: a janela muda com o uso do projeto. Se a
 pessoa disser que o `/autocompact` "não pegou", é porque ele grava na máquina
@@ -155,19 +160,10 @@ O `mostra_trava` do bloco diz se o aviso de travamento vale: ele só é verdadei
 quando falta chave **essencial**. Não repita a trava de um bloco que só tem
 opcionais em aberto — o aviso seria sobre chaves que não são o problema.
 
-## Valores que não são texto
+## Chave recusada
 
-Lista, número e booleano vão com `--json`:
-
-```bash
-python3 $CFG definir fluxo.steps '[1,3,4,5,6,7,8,9,10]' --json --raiz .
-python3 $CFG definir metricas.assinaturas_usd_mes '[200.0, 30.0]' --json --raiz .
-python3 $CFG definir metricas.ligado 'false' --json --raiz .
-```
-
-Se o `configure.py` recusar a chave, **ele já sugere a mais parecida** — leia a
-mensagem antes de tentar outra grafia. Chave que não está no
-`config.example.toml` não é lida por ninguém.
+Lista, número e booleano vão com `--json`. Se o `configure.py` recusar a
+chave, **ele já sugere a mais parecida**: leia antes de tentar outra grafia.
 
 ## Termine dizendo o que ainda NÃO dá para fazer
 

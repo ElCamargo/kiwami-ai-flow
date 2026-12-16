@@ -434,12 +434,14 @@ def main() -> int:
         C.shutil.which = lambda nome: None if nome == "graphify" else _which(nome)
         C._memoria_gb = lambda: 32.0
         o = C.otimizar(raiz)
-        g, j, w = o["itens"]
+        g, j, w, ci = o["itens"]
         ok(not g["pronto"] and "graphifyy" in g["comandos"][0]
            and "info/exclude" in g["comandos"][1] and g["comandos"][2].endswith("graphify ."),
            "sem graphify: instala, poe graphify-out/ no exclude ANTES de construir", g["comandos"])
         ok(not (raiz / "graphify-out").exists() and not (raiz / ".claude").exists(),
            "otimizar so' propoe: nao instala, nao constroi, nao grava")
+        ok(ci["pronto"] and "nenhum pipeline" in ci["detectado"],
+           "ci sem pipeline: nada a fazer agora", ci)
         ok(j["pronto"] and "200 mil" in j["detectado"],
            "janela: maquina em 200k e nada medido, nada a mudar", j)
         ok(w["pronto"] and "depois que o config existir" in w["proposta"],
@@ -451,7 +453,7 @@ def main() -> int:
         (raiz / ".agents").mkdir()
         shutil.copyfile(EXEMPLO, raiz / ".agents" / "config.toml")
         o = C.otimizar(raiz)
-        g, _, w = o["itens"]
+        g, _, w, _ = o["itens"]
         ok(g["pronto"] and "fresco" in g["detectado"], "grafo fresco e ignorado: pronto", g)
         ok(not w["pronto"] and "max_workers_teste 4" in w["comandos"][0],
            "workers: 32 GB e config em 2 propoe 4, pelo definir", w)
@@ -491,6 +493,75 @@ def main() -> int:
            "e e' o valor que a fila le")
         maquina.unlink()
         CFG._cache.clear()
+
+        print("\nCI: a suíte uma vez por mudança, e o filtro por pasta (3.21.0)")
+        rc_ = r0 / "ci"
+        for rel, texto in {
+            "docs/contratos/v1.json": "{}",
+            "docs/specs/a.md": "x",
+            "docs/adr/b.md": "x",
+            "docs/receita.md": "x",
+            "src/vetores.spec.ts": "import { readFileSync } from 'fs';\n"
+                                   "const d = readFileSync('../docs/contratos/v1.json');\n",
+            "src/mensagem.spec.ts": "import { readFileSync } from 'fs';\n"
+                                    "// docs/adr/b.md explica\n"
+                                    "expect(m).toContain('ver docs/specs/a.md, secao 2');\n",
+            "e2e/specs/x.spec.ts": "const s = 'e2e/specs/x';\n",
+            "scripts/sobe.sh": "cat docs/receita.md\n",
+            "azure-pipelines-gate.yml": (
+                "trigger:\n  batch: true\n  branches:\n    include: [main]\n"
+                "  paths:\n    exclude:\n      - docs/specs\n      - docs/contratos\n"
+                "steps:\n  - script: npm test\n"),
+            "azure-pipelines-deploy.yml": (
+                "trigger:\n  batch: true\n  branches:\n    include: [main]\n"
+                "stages:\n  - stage: prod\n    jobs:\n      - deployment: api\n"
+                "        environment: prod\n        steps:\n          - script: npm test\n"),
+        }.items():
+            (rc_ / rel).parent.mkdir(parents=True, exist_ok=True)
+            (rc_ / rel).write_text(texto, encoding="utf-8")
+        git(rc_, "init", "-q")
+        git(rc_, "add", "-A")
+        r = C.ci_pastas(rc_)
+        ok(list(r["lidas"]) == ["docs/contratos"]
+           and r["lidas"]["docs/contratos"] == ["src/vetores.spec.ts"],
+           "lida e' so' a pasta que um teste abre de verdade", r["lidas"])
+        ok(r["pode_excluir"] == ["docs/adr", "docs/specs"],
+           "citacao em comentario, em frase ou em e2e/specs/ nao prende a pasta",
+           r["pode_excluir"])
+        ok(r["soltos_lidos"] == {"docs/receita.md": ["scripts/sobe.sh"]},
+           "arquivo na raiz de docs/ lido por script aparece a' parte", r["soltos_lidos"])
+        ok([c["pasta"] for c in r["conflitos"]] == ["docs/contratos"]
+           and r["conflitos"][0]["pipeline"] == "azure-pipelines-gate.yml",
+           "o gate que exclui pasta lida e' conflito", r["conflitos"])
+        ok(C.main(["ci-pastas", "--raiz", str(rc_)]) == 1,
+           "ci-pastas sai 1 com conflito: serve de passo do pipeline")
+        ci = C.otimizar(rc_)["itens"][3]
+        avisos = " | ".join(ci["avisos"])
+        ok(not ci["pronto"] and "deploy.yml implanta com batch" in avisos
+           and "deploy.yml roda teste sem filtro" in avisos
+           and "a suíte roda também no pipeline que implanta" in avisos
+           and "gate.yml exclui docs/contratos" in avisos
+           and "gate.yml implanta" not in avisos
+           and ci["comandos"] and "ci-pastas" in ci["comandos"][0],
+           "ci aponta batch no deploy, suite repetida e a pasta lida excluida", ci["avisos"])
+        (rc_ / "azure-pipelines-gate.yml").write_text(
+            "trigger:\n  batch: true\n  paths:\n    exclude: [docs/adr, docs/specs]\n"
+            "steps:\n  - script: npm test -- --maxWorkers=50%\n", encoding="utf-8")
+        (rc_ / "azure-pipelines-deploy.yml").write_text(
+            "trigger:\n  branches:\n    include: [main]\n  paths:\n    exclude: [docs]\n"
+            "jobs:\n  - deployment: api\n    environment: prod\n", encoding="utf-8")
+        ci = C.otimizar(rc_)["itens"][3]
+        ok(ci["pronto"] and C.main(["ci-pastas", "--raiz", str(rc_)]) == 0,
+           "gate com batch e as pastas livres, deploy sem teste nem batch: pronto",
+           ci.get("avisos"))
+        (rc_ / "azure-pipelines-gate.yml").write_text(
+            "trigger:\n  paths:\n    exclude:\n      - docs/*\n"
+            "steps:\n  - script: npx jest\n", encoding="utf-8")
+        ci = C.otimizar(rc_)["itens"][3]
+        ok(not ci["pronto"] and any("exclui docs inteiro" in a for a in ci["avisos"])
+           and any("docs/receita.md" in a for a in ci["avisos"]),
+           "gate que exclui docs inteiro: aviso, e o arquivo lido na raiz vira conflito",
+           ci["avisos"])
         try:
             C.otimizar(r0 / "nao-existe")
             ok(False, "raiz que nao existe e' recusada")

@@ -19,8 +19,10 @@ O subconjunto de valores que este config usa é pequeno o bastante para caber em
     configure.py detectar                     o que o repositorio responde sozinho
     configure.py estado                       o que falta, e o que trava por faltar
     configure.py definir <chave> <valor>      escreve UMA chave
-    configure.py otimizar [--json]            grafo, janela e workers: o que já
+    configure.py otimizar [--json]            grafo, janela, workers e CI: o que já
                                               está bom e o comando do que não está
+    configure.py ci-pastas [--pasta docs]     quais pastas de docs algum teste lê;
+                                              sai 1 se o pipeline exclui uma delas
 """
 from __future__ import annotations
 
@@ -631,7 +633,7 @@ def estado(raiz: Path) -> dict:
 
 
 # ----------------------------------------------------------------- otimização
-# Três ajustes que mudam custo e resposta e que o projeto não diz sozinho. Cada
+# Quatro ajustes que mudam custo e resposta e que o projeto não diz sozinho. Cada
 # um sai com o que foi DETECTADO, o que se propõe e o comando que faz. Nada aqui
 # grava: quem aplica é a skill, depois do sim da pessoa (desde 2.86.0).
 
@@ -778,6 +780,300 @@ def _item_workers(raiz: Path, dados: dict | None) -> dict:
                          f"(cerca de 8 GB de memória por worker de jest)")}
 
 
+# ------------------------------------------------------------------------- CI
+# O pipeline gasta um pool que é de todos, e três desperdícios se repetem:
+# merge só de documentação rodando a suíte, a mesma suíte no PR, na `main` e
+# no deploy, e `batch` no deploy segurando o staging enquanto a produção
+# espera aprovação. A regra está em `references/ci-pipeline.md`. Daqui só sai
+# o que dá para LER no YAML; mudar o pipeline é commit do projeto.
+#
+# Sem PyYAML (o pacote é stdlib): a leitura é por linha e indentação, e só
+# procura o que importa — a lista de exclusão de caminho, `batch`, e se o
+# arquivo roda teste ou implanta.
+
+PIPELINE = re.compile(r"(^|/)(azure-pipelines[^/]*\.ya?ml|\.gitlab-ci\.ya?ml|"
+                      r"bitbucket-pipelines\.ya?ml)$|^\.github/workflows/[^/]+\.ya?ml$")
+RODA_TESTE = re.compile(r"\b(npm|pnpm|yarn|bun)\s+(run\s+)?test|\bjest\b|\bvitest\b|\bpytest\b|"
+                        r"\bplaywright\s+test|\bgo\s+test\b|\bdotnet\s+test\b|"
+                        r"\b(mvn|mvnw|gradle|gradlew)\b[^\n]*\b(test|verify|check)\b|"
+                        r"PublishTestResults", re.I)
+IMPLANTA = re.compile(r"^\s*-?\s*deployment:|^\s*environment:|\bkubectl\b|\bhelm\s+upgrade|"
+                      r"\bdeploy", re.I | re.M)
+
+
+def _arquivos_do_git(raiz: Path) -> list[str]:
+    saida = _git(raiz, "ls-files")
+    if saida:
+        return saida.splitlines()
+    return [str(p.relative_to(raiz)) for p in raiz.rglob("*")
+            if p.is_file() and ".git" not in p.parts and "node_modules" not in p.parts]
+
+
+def _sem_comentario(texto: str) -> str:
+    return "\n".join(l for l in texto.splitlines() if not l.lstrip().startswith("#"))
+
+
+def _exclusoes(texto: str) -> list[str]:
+    """Os caminhos que o gatilho ignora: `paths: exclude:` (Azure) e
+    `paths-ignore:` (GitHub). A `exclude` de `branches:` não entra."""
+    pilha: list[tuple[int, str]] = []
+    achados: list[str] = []
+    coletando: int | None = None
+    for linha in texto.splitlines():
+        if not linha.strip() or linha.lstrip().startswith("#"):
+            continue
+        recuo = len(linha) - len(linha.lstrip())
+        item = re.match(r"\s*-\s*['\"]?([^'\"#]+?)['\"]?\s*(#.*)?$", linha)
+        if coletando is not None and recuo >= coletando and item:
+            achados.append(item.group(1).strip())
+            continue
+        coletando = None
+        chave = re.match(r"\s*-?\s*([\w-]+):\s*(.*)$", linha)
+        if not chave:
+            continue
+        while pilha and pilha[-1][0] >= recuo:
+            pilha.pop()
+        nome, resto = chave.group(1), chave.group(2).split("#")[0].strip()
+        pai = pilha[-1][1] if pilha else ""
+        if nome == "paths-ignore" or (nome == "exclude" and pai == "paths"):
+            if resto.startswith("["):
+                achados += [p.strip(" '\"") for p in resto.strip("[]").split(",") if p.strip()]
+            else:
+                coletando = recuo
+        pilha.append((recuo, nome))
+    return achados
+
+
+def ler_pipelines(raiz: Path) -> list[dict]:
+    pipelines = []
+    for rel in sorted(f for f in _arquivos_do_git(raiz) if PIPELINE.search(f)):
+        try:
+            texto = (raiz / rel).read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            continue
+        limpo = _sem_comentario(texto)
+        pipelines.append({
+            "arquivo": rel,
+            "exclui": _exclusoes(texto),
+            "filtra": bool(re.search(r"^\s*(paths|paths-ignore|changes):", limpo, re.M)),
+            "batch": bool(re.search(r"^\s*batch:\s*true\b", limpo, re.M)),
+            "testa": bool(RODA_TESTE.search(limpo)),
+            "implanta": bool(IMPLANTA.search(limpo)),
+        })
+    return pipelines
+
+
+def _docs_inteiro(exclui: list[str], pasta: str) -> bool:
+    return any(e.rstrip("/*") == pasta for e in exclui)
+
+
+_COMENTARIO_C = re.compile(r"/\*.*?\*/|(?<![:'\"\w\\])//[^\n]*", re.S)
+_COMENTARIO_HASH = re.compile(r"(?:^|(?<=\s))#[^\n]*", re.M)
+_COMENTARIO_SQL = re.compile(r"/\*.*?\*/|--[^\n]*", re.S)
+_ESTILO_C = {".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".mts", ".cts", ".java", ".kt",
+             ".kts", ".go", ".cs", ".scala", ".swift", ".rs", ".c", ".cc", ".cpp", ".h",
+             ".css", ".scss", ".less", ".groovy", ".dart", ".php"}
+_ESTILO_HASH = {".py", ".sh", ".bash", ".zsh", ".yml", ".yaml", ".toml", ".rb", ".pl",
+                ".tf", ".r", ".ps1", ".cfg", ".ini", ".conf"}
+
+
+def _sem_comentario_de_codigo(rel: str, texto: str) -> str:
+    """Comentário que CITA um documento (`// ver docs/specs/x.md`) não é teste
+    lendo a pasta; sem tirá-lo, toda pasta citada parece lida e o filtro
+    nunca exclui nada. String que só cita continua contando: é o lado seguro."""
+    nome = rel.rsplit("/", 1)[-1].lower()
+    ext = ("." + nome.rsplit(".", 1)[1]) if "." in nome else ""
+    if ext in _ESTILO_C:
+        return _COMENTARIO_C.sub("", texto)
+    if ext in _ESTILO_HASH or nome in ("dockerfile", "makefile") or nome.startswith("dockerfile"):
+        return _COMENTARIO_HASH.sub("", texto)
+    if ext == ".sql":
+        return _COMENTARIO_SQL.sub("", texto)
+    if ext in (".html", ".xml", ".vue", ".svelte"):
+        return re.sub(r"<!--.*?-->", "", _COMENTARIO_C.sub("", texto), flags=re.S)
+    return texto
+
+
+_LEITURA = re.compile(r"readFile|readdir|createReadStream|existsSync|statSync|\bfs\b|"
+                      r"fs/promises|\bopen\(|\bPath\(|\bglob|Files\.|getResource|"
+                      r"read_text|read_bytes|ReadFile|File\.read|\.load\(")
+_IMPORTA = re.compile(r"\b(import|require|from)\b")
+
+
+def _e_codigo(rel: str) -> bool:
+    nome = rel.rsplit("/", 1)[-1].lower()
+    ext = ("." + nome.rsplit(".", 1)[1]) if "." in nome else ""
+    return ext in _ESTILO_C or ext == ".py"
+
+
+def _nao_roda(rel: str) -> bool:
+    """Arquivos que nenhum teste executa: listas de ignorar, exemplo de
+    ambiente, o estado do próprio fluxo."""
+    nome = rel.rsplit("/", 1)[-1]
+    return (rel.startswith(".agents/") or nome.endswith("ignore") and nome.startswith(".")
+            and nome != ".dockerignore" or nome.startswith(".env"))
+
+
+def ci_pastas(raiz: Path, pasta: str = "docs") -> dict:
+    """Quais subpastas de `docs/` algum arquivo fora dela lê.
+
+    Num script de shell, Dockerfile, YAML ou JSON, citar `docs/contratos` já
+    conta. Num arquivo de código, citar não basta: o teste que confere que
+    uma mensagem diz `docs/operacao/x.md` não abre o arquivo, e a pasta
+    seguiria disparando à toa. Ali conta quem cita o caminho num
+    `import`/`require`, ou cita e usa uma API de leitura (`readFile`, `fs`,
+    `open`, `Path`, `glob`...), com o caminho como a string inteira. O nome
+    solto só conta com a origem à vista (`${DOCS}/contratos`,
+    `join(DOCS_DIR, 'contratos')`): `'business'` sozinho é valor, e
+    `e2e/specs/` não é `docs/specs`. Comentário não conta nunca. Arquivo na
+    raiz de `docs/` lido por alguém prova que `docs` inteiro não sai do gate.
+
+    O erro que sobra é para o lado caro e seguro: arquivo que lê alguma
+    coisa e cita a pasta continua fazendo ela disparar a suíte. Pular teste
+    nunca é o erro aceitável. Fica fora da busca o que não roda: markdown, a
+    própria pasta e os pipelines, que citam as pastas justamente para
+    excluí-las."""
+    raiz = Path(raiz).resolve()
+    base = raiz / pasta
+    if not base.is_dir():
+        raise ConfigError(f"`{base}` não existe. Passe a pasta de documentação com --pasta.")
+    arquivos = _arquivos_do_git(raiz)
+    subpastas = sorted(p.name for p in base.iterdir() if p.is_dir() and not p.name.startswith("."))
+    # Arquivo solto na raiz de docs/ que um teste lê é a prova de que `docs`
+    # inteiro nunca pode sair do gate: ele não tem subpasta para listar.
+    soltos = sorted(p.name for p in base.iterdir() if p.is_file() and not p.name.startswith("."))
+    leitores: dict[str, list[str]] = {s: [] for s in subpastas + soltos}
+    q, d = "['\"`]", re.escape(pasta)
+    padroes: dict[str, dict[bool, tuple[re.Pattern, re.Pattern]]] = {}
+    for s in subpastas + soltos:
+        seg = re.escape(s)
+        # Em código, o caminho tem de ser a string inteira, sem espaço:
+        # frase que cita um documento numa mensagem não é leitura.
+        fim = rf"(?:[/\\.][^'\"`\s]*)?{q}"
+        junta = rf"|{q}{d}{q}\s*,\s*{q}{seg}{q}"
+        # O nome solto só com a origem à vista: `${{DOCS}}/contratos` num
+        # template, ou `join(DOCS_DIR, 'contratos')`. Sem isso, `e2e/specs/`
+        # passaria por `docs/specs` e qualquer valor 'business' por pasta.
+        solto = re.compile(rf"{q}[^'\"`\s]*\}}[/\\]{seg}{fim}|\w*{d}\w*\s*,\s*{q}{seg}{q}", re.I)
+        padroes[s] = {
+            True: (re.compile(rf"{q}[^'\"`\s]*{d}[/\\]+{seg}{fim}" + junta), solto),
+            False: (re.compile(rf"{d}[/\\]+{seg}\b" + junta), solto),
+        }
+    for rel in arquivos:
+        if (rel.startswith(pasta + "/") or PIPELINE.search(rel) or _nao_roda(rel)
+                or rel.lower().endswith((".md", ".mdx", ".txt", ".rst"))):
+            continue
+        try:
+            caminho = raiz / rel
+            if caminho.stat().st_size > 2_000_000:
+                continue
+            texto = caminho.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            continue
+        if pasta not in texto:
+            continue
+        texto = _sem_comentario_de_codigo(rel, texto)
+        if pasta not in texto:
+            continue
+        codigo = _e_codigo(rel)
+        le = not codigo or bool(_LEITURA.search(texto))
+        for s in subpastas + soltos:
+            if s not in texto:
+                continue
+            caminho_, solto = padroes[s][codigo]
+            if le and (caminho_.search(texto) or solto.search(texto)):
+                leitores[s].append(rel)
+            elif codigo and any(_IMPORTA.search(l) for l in texto.splitlines()
+                                if caminho_.search(l)):
+                leitores[s].append(rel)
+    pipelines = ler_pipelines(raiz)
+    conflitos = []
+    for p in pipelines:
+        if not p["testa"]:
+            continue
+        for s in subpastas:
+            if leitores[s] and (_docs_inteiro(p["exclui"], pasta)
+                                or any(e.rstrip("/*") == f"{pasta}/{s}" for e in p["exclui"])):
+                conflitos.append({"pipeline": p["arquivo"], "pasta": f"{pasta}/{s}",
+                                  "lida_por": leitores[s][:3]})
+        if _docs_inteiro(p["exclui"], pasta):
+            for s in soltos:
+                if leitores[s]:
+                    conflitos.append({"pipeline": p["arquivo"], "pasta": f"{pasta}/{s}",
+                                      "lida_por": leitores[s][:3]})
+    return {"raiz": str(raiz), "pasta": pasta,
+            "lidas": {f"{pasta}/{s}": leitores[s] for s in subpastas if leitores[s]},
+            "pode_excluir": [f"{pasta}/{s}" for s in subpastas if not leitores[s]],
+            "soltos_lidos": {f"{pasta}/{s}": leitores[s] for s in soltos if leitores[s]},
+            "conflitos": conflitos}
+
+
+def cmd_ci_pastas(args) -> int:
+    r = ci_pastas(Path(args.raiz), args.pasta)
+    if args.json:
+        print(json.dumps(r, ensure_ascii=False, indent=2))
+    else:
+        print(f"\nPastas de {r['pasta']}/ que algum teste ou script lê — {r['raiz']}\n")
+        for p, quem in r["lidas"].items():
+            print(f"  [lida ] {p}  ← {', '.join(quem[:3])}"
+                  + (f" e mais {len(quem) - 3}" if len(quem) > 3 else ""))
+        for p in r["pode_excluir"]:
+            print(f"  [livre] {p}")
+        if r["soltos_lidos"]:
+            print(f"\n  Na raiz de {r['pasta']}/, lidos por teste ou script — por isso {r['pasta']} inteiro "
+                  "nunca sai do gate:")
+            for p, quem in r["soltos_lidos"].items():
+                print(f"  [lido ] {p}  ← {', '.join(quem[:3])}")
+        for c in r["conflitos"]:
+            print(f"\n  [ERRO ] {c['pipeline']} exclui {c['pasta']}, que "
+                  f"{', '.join(c['lida_por'])} lê: mudança só ali não roda o teste")
+        print("\n  O filtro do gate lista só as [livre]. Pasta nova dispara até alguém conferir.\n")
+    return 1 if r["conflitos"] else 0
+
+
+def _item_ci(raiz: Path) -> dict:
+    pipelines = ler_pipelines(raiz)
+    if not pipelines:
+        return {"nome": "ci", "pronto": True, "comandos": [],
+                "detectado": "nenhum pipeline no repositório",
+                "proposta": "nada agora; ao criar, ver references/ci-pipeline.md"}
+    avisos = []
+    for p in pipelines:
+        if p["testa"] and not p["filtra"]:
+            avisos.append(f"{p['arquivo']} roda teste sem filtro de caminho: "
+                          "merge só de documentação ocupa o pool")
+        if p["testa"] and _docs_inteiro(p["exclui"], "docs"):
+            avisos.append(f"{p['arquivo']} roda teste e exclui docs inteiro: "
+                          "liste só as pastas que nenhum teste lê")
+        if p["batch"] and p["implanta"]:
+            avisos.append(f"{p['arquivo']} implanta com batch: enquanto a produção "
+                          "espera aprovação, nenhum merge chega ao staging")
+    if sum(p["testa"] for p in pipelines) > 1 and any(p["testa"] and p["implanta"]
+                                                       for p in pipelines):
+        avisos.append("a suíte roda também no pipeline que implanta: uma vez por "
+                      "mudança, no gate; o deploy só builda e publica")
+    comandos = []
+    if (raiz / "docs").is_dir():
+        try:
+            conflitos = ci_pastas(raiz)["conflitos"]
+        except ConfigError:
+            conflitos = []
+        for c in conflitos:
+            avisos.append(f"{c['pipeline']} exclui {c['pasta']}, que {c['lida_por'][0]} lê")
+        if avisos:
+            comandos.append(f"python3 {Path(__file__).resolve()} ci-pastas --raiz {raiz}")
+    resumo = "; ".join(f"{p['arquivo']} ({'testa' if p['testa'] else 'não testa'}"
+                       f"{', implanta' if p['implanta'] else ''}"
+                       f"{', batch' if p['batch'] else ''}"
+                       f"{', filtra caminho' if p['filtra'] else ''})" for p in pipelines)
+    return {"nome": "ci", "pronto": not avisos, "comandos": comandos, "detectado": resumo,
+            "avisos": avisos,
+            "proposta": ("nada a fazer" if not avisos else
+                         " | ".join(avisos) + ". A mudança é commit do projeto, pela "
+                         "references/ci-pipeline.md; o filtro na política de PR é "
+                         "pedido a quem administra o repositório")}
+
+
 def otimizar(raiz: Path) -> dict:
     raiz = Path(raiz).resolve()
     if not raiz.is_dir():
@@ -786,7 +1082,8 @@ def otimizar(raiz: Path) -> dict:
         dados = ler(raiz)
     except (ConfigError, tomllib.TOMLDecodeError):
         dados = None
-    itens = [_item_grafo(raiz, dados), _item_janela(raiz), _item_workers(raiz, dados)]
+    itens = [_item_grafo(raiz, dados), _item_janela(raiz), _item_workers(raiz, dados),
+             _item_ci(raiz)]
     return {"raiz": str(raiz), "itens": itens,
             "pendentes": [i["nome"] for i in itens if not i["pronto"]]}
 
@@ -990,6 +1287,11 @@ def main(argv=None) -> int:
     s.add_argument("--raiz", default=".")
     s.add_argument("--json", action="store_true")
     s.set_defaults(fn=cmd_otimizar)
+    s = sub.add_parser("ci-pastas")
+    s.add_argument("--raiz", default=".")
+    s.add_argument("--pasta", default="docs")
+    s.add_argument("--json", action="store_true")
+    s.set_defaults(fn=cmd_ci_pastas)
     s = sub.add_parser("definir")
     s.add_argument("chave")
     s.add_argument("valor")
