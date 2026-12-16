@@ -3468,6 +3468,17 @@ def passagem_com_invariantes(agents: Path, atividade: "Atividade") -> Path | Non
     return achada
 
 
+def _citar(argumento: str) -> str:
+    """Cita um argumento para o shell que vai rodar o comando.
+
+    O gate roda com `shell=True`: cmd.exe no Windows, sh no resto. Aspa simples
+    é de sh; cmd não a entende e passa o caminho quebrado.
+    """
+    if os.name == "nt":
+        return subprocess.list2cmdline([argumento])
+    return shlex.quote(argumento)
+
+
 def gates_da_atividade(agents: Path, atividade: "Atividade") -> list[tuple[str, str]]:
     """Os portões do projeto e, se a passagem tem invariantes, o delas.
 
@@ -3482,8 +3493,8 @@ def gates_da_atividade(agents: Path, atividade: "Atividade") -> list[tuple[str, 
     if passagem is None:
         return declarados
     script = Path(__file__).resolve().parent.parent / "handoff" / "handoff.py"
-    comando = (f"{shlex.quote(sys.executable)} {shlex.quote(str(script))} "
-               f"invariantes {shlex.quote(str(passagem))} --raiz .")
+    comando = (f"{_citar(sys.executable)} {_citar(str(script))} "
+               f"invariantes {_citar(str(passagem))} --raiz .")
     todos = dict(declarados)
     todos[GATE_DAS_INVARIANTES] = comando
     ordem = [n for n in ORDEM_DOS_GATES if n in todos]
